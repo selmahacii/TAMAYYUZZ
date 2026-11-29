@@ -202,16 +202,16 @@ export default function StudentExplorePage() {
               {{ ar: "اختر بلدك لعرض المحتوى المخصص:", fr: "Filtrer selon le pays cible :", en: "Target Country:" }[lang]}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none justify-start">
             {COUNTRY_OPTIONS.map((c) => {
               const isSelected = selectedCountry === c.id;
               return (
                 <button
                   key={c.id}
                   onClick={() => setSelectedCountry(c.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-all border ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-all cursor-pointer select-none whitespace-nowrap border ${
                     isSelected
-                      ? "bg-emerald-900 border-emerald-950 text-white shadow-xs font-bold"
+                      ? "bg-[#0c3b2e] border-[#0c3b2e] text-white shadow-xs font-bold"
                       : "bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100 hover:border-neutral-300"
                   }`}
                 >

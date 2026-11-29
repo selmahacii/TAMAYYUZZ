@@ -232,8 +232,8 @@ export default function StudentHomePage() {
         </section>
 
         {/* 2. Country Selector Bar */}
-        <section className="bg-white border border-neutral-200/90 rounded-2xl p-2.5 sm:p-3.5 shadow-2xs">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+        <section className="bg-white border border-neutral-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs">
+          <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
             {/* Title with Globe Icon */}
             <div className="flex items-center gap-2 text-neutral-800 font-bold text-xs sm:text-sm shrink-0">
               <Globe className="w-4 h-4 text-[#0c3b2e]" />
@@ -247,14 +247,14 @@ export default function StudentHomePage() {
             </div>
 
             {/* Country Pills List */}
-            <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none justify-start md:justify-end">
+            <div className="flex items-center gap-2 overflow-x-auto w-full xl:w-auto pb-1 xl:pb-0 scrollbar-none justify-start">
               {countries.map((c) => {
                 const isActive = selectedCountry === c.id;
                 return (
                   <button
                     key={c.id}
                     onClick={() => setSelectedCountry(c.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer select-none whitespace-nowrap ${
                       isActive
                         ? "bg-[#0c3b2e] text-white shadow-xs border border-[#0c3b2e]"
                         : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200/70 border border-neutral-200/60"
@@ -270,10 +270,10 @@ export default function StudentHomePage() {
           </div>
         </section>
 
-        {/* 3. Main 2-Column Section (RTL: Right Sidebar, Left Content / LTR: Left Sidebar, Right Content) */}
+        {/* 3. Main 2-Column Section (Desktop: Sidebar + Main Content / Mobile: Main Content + Sidebar) */}
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* Main Area: 4 Pillar Cards + Featured Courses Grid */}
-          <main className={`flex-1 w-full space-y-6 ${isRTL ? "order-2 lg:order-1" : "order-2 lg:order-2"}`}>
+          <main className={`flex-1 w-full space-y-6 ${isRTL ? "order-1 lg:order-2" : "order-1 lg:order-1"}`}>
             {/* Top 4 3D Pillar Cards */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Card 1: التميز التعليمي (Sky Blue Gradient) */}
@@ -526,7 +526,7 @@ export default function StudentHomePage() {
           </main>
 
           {/* Institutional Sidebar: Dark Green Container + Support Card */}
-          <aside className={`w-full lg:w-64 shrink-0 flex flex-col gap-4 ${isRTL ? "order-1 lg:order-2" : "order-1 lg:order-1"}`}>
+          <aside className={`w-full lg:w-64 shrink-0 flex flex-col gap-4 ${isRTL ? "order-2 lg:order-1" : "order-2 lg:order-2"}`}>
             {/* Dark Green Institutional Navigation Card */}
             <div className="bg-[#0c3b2e] text-white rounded-2xl p-2.5 shadow-md flex flex-col gap-1">
               {sidebarItems.map((item) => {
