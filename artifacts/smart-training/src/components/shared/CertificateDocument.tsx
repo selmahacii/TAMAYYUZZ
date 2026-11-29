@@ -49,8 +49,8 @@ export function CertificateDocument({ studentName, courseName, coachName, issued
         {/* Header */}
         <div className="flex items-center justify-between pb-6 border-b border-neutral-200 relative z-10">
           <div className="flex items-center gap-3.5">
-            {template.logoUrl ? (
-              <img src={template.logoUrl} alt="Logo" className="w-12 h-12 rounded-lg object-contain" />
+            {t.logoUrl ? (
+              <img src={t.logoUrl} alt="Logo" className="w-12 h-12 rounded-lg object-contain" />
             ) : (
               <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-white border border-neutral-200 shadow-xs p-1.5">
                 <img src="/favicon.png" alt="Tamayyuz Logo" className="w-full h-full object-contain" />
@@ -70,7 +70,7 @@ export function CertificateDocument({ studentName, courseName, coachName, issued
 
           <p className="text-sm text-neutral-500 mb-3">{{ ar: "تُمنح هذه الشهادة إلى", fr: "Décerné à", en: "Awarded to" }[lang]}</p>
           <h2 className="text-4xl sm:text-5xl font-bold text-neutral-900 mb-3" style={{ fontFamily: nameFont }}>{studentName}</h2>
-          <div className="w-16 h-px mx-auto mb-8" style={{ backgroundColor: template.accentColor }} />
+          <div className="w-16 h-px mx-auto mb-8" style={{ backgroundColor: t.accentColor }} />
 
           <p className="text-sm text-neutral-500 max-w-md mx-auto leading-relaxed">
             {{ ar: "لإتمامها بنجاح الدورة التدريبية", fr: "pour avoir complété avec succès la formation", en: "for successfully completing the course" }[lang]}
@@ -100,7 +100,7 @@ export function CertificateDocument({ studentName, courseName, coachName, issued
           </div>
 
           <div className="flex flex-col items-center">
-            <CertificateStamp code={code} size={112} color={template.primaryColor} />
+            <CertificateStamp code={code} size={112} color={t.primaryColor} />
           </div>
         </div>
       </div>

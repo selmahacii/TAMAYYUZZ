@@ -482,7 +482,7 @@ export default function CoursePublicDetailPage() {
                   {{ ar: "محتوى الدورة والمنهاج", fr: "Programme et contenu détaillé", en: "Course curriculum" }[lang]}
                 </h2>
                 <span className="text-xs font-semibold text-muted-foreground">
-                  {course.chapters?.length ? `${course.chapters.length} chapitres · ` : ""}{course.lessons.length} {{ ar: "درس", fr: "leçons", en: "lessons" }[lang]}
+                  {(course as any).chapters?.length ? `${(course as any).chapters.length} chapitres · ` : ""}{course.lessons.length} {{ ar: "درس", fr: "leçons", en: "lessons" }[lang]}
                 </span>
               </div>
 
@@ -490,8 +490,8 @@ export default function CoursePublicDetailPage() {
                 <p className="text-muted-foreground text-sm">{{ ar: "لا توجد دروس بعد", fr: "Aucune leçon pour le moment", en: "No lessons yet" }[lang]}</p>
               ) : (
                 <div className="space-y-4">
-                  {course.chapters && course.chapters.length > 0 ? (
-                    course.chapters.map((chap, cIdx) => {
+                  {(course as any).chapters && (course as any).chapters.length > 0 ? (
+                    ((course as any).chapters as any[]).map((chap: any, cIdx: number) => {
                       const chapLessons = course.lessons.filter((l) => l.chapterId === chap.id);
                       if (chapLessons.length === 0) return null;
                       return (
@@ -550,11 +550,11 @@ export default function CoursePublicDetailPage() {
 
                   {/* Lessons without chapter (if any) */}
                   {(() => {
-                    const unassigned = course.chapters?.length ? course.lessons.filter((l) => !l.chapterId) : course.lessons;
+                    const unassigned = (course as any).chapters?.length ? course.lessons.filter((l) => !l.chapterId) : course.lessons;
                     if (unassigned.length === 0) return null;
                     return (
                       <div className="space-y-1.5">
-                        {course.chapters?.length ? (
+                        {(course as any).chapters?.length ? (
                           <div className="text-xs font-bold uppercase text-muted-foreground tracking-wider mb-2 pt-2">
                             {{ ar: "دروس إضافية", fr: "Modules complémentaires", en: "Additional lessons" }[lang]}
                           </div>
