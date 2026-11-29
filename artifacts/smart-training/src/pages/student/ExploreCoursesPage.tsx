@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { useLocation } from "wouter";
+import { useState, useMemo, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { useGetMarketplace, useGetCategories, useGetMyEnrollments } from "@workspace/api-client-react";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
@@ -28,6 +28,7 @@ export default function StudentExplorePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const searchString = useSearch();
 
   const [search, setSearch] = useState("");
   const [selectedCountry, setSelectedCountry] = useState<string>("all");
@@ -35,6 +36,19 @@ export default function StudentExplorePage() {
   const [selectedLevel, setSelectedLevel] = useState<string>("all");
   const [selectedPriceFilter, setSelectedPriceFilter] = useState<string>("all");
   const [enrollingId, setEnrollingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const qSearch = params.get("search");
+    const qCat = params.get("category");
+    const qCountry = params.get("country");
+    const qFilter = params.get("filter");
+
+    if (qSearch !== null) setSearch(qSearch);
+    if (qCat !== null) setSelectedCategory(qCat);
+    if (qCountry !== null) setSelectedCountry(qCountry);
+    else if (qFilter === "country") setSelectedCountry("dz");
+  }, [searchString]);
 
   const { data: rawCourses, isLoading: loadingCourses, refetch } = useGetMarketplace();
   const courses = Array.isArray(rawCourses) ? rawCourses : [];

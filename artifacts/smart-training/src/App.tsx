@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -7,59 +8,68 @@ import { ProtectedRoute } from "@/components/shared/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 
 import SplashPage from "@/pages/SplashPage";
-import OnboardingPage from "@/pages/OnboardingPage";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
-import MarketplacePage from "@/pages/MarketplacePage";
-import CoursePublicDetailPage from "@/pages/CoursePublicDetailPage";
-import CertificatePublicPage from "@/pages/CertificatePublicPage";
 
-import StudentHomePage from "@/pages/student/HomePage";
-import StudentExplorePage from "@/pages/student/ExploreCoursesPage";
-import MyCoursesPage from "@/pages/student/MyCoursesPage";
-import StudentProfilePage from "@/pages/student/ProfilePage";
-import StudentLearningPage from "@/pages/student/LearningPage";
-import StudentExamPage from "@/pages/student/ExamPage";
-import StudentCertificatesPage from "@/pages/student/CertificatesPage";
-import StudentPurchasesPage from "@/pages/student/PurchasesPage";
-import StudentSupportPage from "@/pages/student/SupportPage";
-import CoachesPage from "@/pages/student/CoachesPage";
-import BooksPage from "@/pages/student/BooksPage";
-import LibraryPage from "@/pages/student/LibraryPage";
-import AboutPage from "@/pages/AboutPage";
-import HelpCenterPage from "@/pages/HelpCenterPage";
+const OnboardingPage = lazy(() => import("@/pages/OnboardingPage"));
+const MarketplacePage = lazy(() => import("@/pages/MarketplacePage"));
+const CoursePublicDetailPage = lazy(() => import("@/pages/CoursePublicDetailPage"));
+const CertificatePublicPage = lazy(() => import("@/pages/CertificatePublicPage"));
+const AboutPage = lazy(() => import("@/pages/AboutPage"));
+const HelpCenterPage = lazy(() => import("@/pages/HelpCenterPage"));
 
-import CoachDashboardPage from "@/pages/coach/DashboardPage";
-import CourseFormPage from "@/pages/coach/CourseFormPage";
-import CoachProfilePage from "@/pages/coach/ProfilePage";
-import LessonsPage from "@/pages/coach/LessonsPage";
-import CoachStudentsPage from "@/pages/coach/StudentsPage";
-import CoachPriceRequestsPage from "@/pages/coach/PriceRequestsPage";
-import CoachAnnouncementsPage from "@/pages/coach/AnnouncementsPage";
-import CoachCoursesPage from "@/pages/coach/CoursesPage";
-import CoachEarningsPage from "@/pages/coach/EarningsPage";
+const StudentHomePage = lazy(() => import("@/pages/student/HomePage"));
+const StudentExplorePage = lazy(() => import("@/pages/student/ExploreCoursesPage"));
+const MyCoursesPage = lazy(() => import("@/pages/student/MyCoursesPage"));
+const StudentProfilePage = lazy(() => import("@/pages/student/ProfilePage"));
+const StudentLearningPage = lazy(() => import("@/pages/student/LearningPage"));
+const StudentExamPage = lazy(() => import("@/pages/student/ExamPage"));
+const StudentCertificatesPage = lazy(() => import("@/pages/student/CertificatesPage"));
+const StudentPurchasesPage = lazy(() => import("@/pages/student/PurchasesPage"));
+const StudentSupportPage = lazy(() => import("@/pages/student/SupportPage"));
+const CoachesPage = lazy(() => import("@/pages/student/CoachesPage"));
+const BooksPage = lazy(() => import("@/pages/student/BooksPage"));
+const LibraryPage = lazy(() => import("@/pages/student/LibraryPage"));
 
-import AdminDashboardPage from "@/pages/admin/DashboardPage";
-import AdminAnalyticsPage from "@/pages/admin/AnalyticsPage";
-import AdminCoachesPage from "@/pages/admin/CoachesPage";
-import AdminCoursesPage from "@/pages/admin/CoursesPage";
-import AdminUsersPage from "@/pages/admin/UsersPage";
-import AdminCouponsPage from "@/pages/admin/CouponsPage";
-import AdminReportsPage from "@/pages/admin/ReportsPage";
-import AdminTicketsPage from "@/pages/admin/TicketsPage";
-import AdminCategoriesPage from "@/pages/admin/CategoriesPage";
-import AdminCentersPage from "@/pages/admin/CentersPage";
-import AdminPriceRequestsPage from "@/pages/admin/PriceRequestsPage";
-import AdminPurchasesPage from "@/pages/admin/PurchasesPage";
-import AdminInvoicesPage from "@/pages/admin/InvoicesPage";
-import AdminCommissionsPage from "@/pages/admin/CommissionsPage";
-import AdminPayoutsPage from "@/pages/admin/PayoutsPage";
-import AdminKnowledgeBasePage from "@/pages/admin/KnowledgeBasePage";
-import AdminAnnouncementsPage from "@/pages/admin/AnnouncementsPage";
-import AdminCertTemplatesPage from "@/pages/admin/CertTemplatesPage";
-import AdminPermissionsPage from "@/pages/admin/PermissionsPage";
-import AdminAuditLogPage from "@/pages/admin/AuditLogPage";
-import AdminSettingsPage from "@/pages/admin/SettingsPage";
+const CoachDashboardPage = lazy(() => import("@/pages/coach/DashboardPage"));
+const CourseFormPage = lazy(() => import("@/pages/coach/CourseFormPage"));
+const CoachProfilePage = lazy(() => import("@/pages/coach/ProfilePage"));
+const LessonsPage = lazy(() => import("@/pages/coach/LessonsPage"));
+const CoachStudentsPage = lazy(() => import("@/pages/coach/StudentsPage"));
+const CoachPriceRequestsPage = lazy(() => import("@/pages/coach/PriceRequestsPage"));
+const CoachAnnouncementsPage = lazy(() => import("@/pages/coach/AnnouncementsPage"));
+const CoachCoursesPage = lazy(() => import("@/pages/coach/CoursesPage"));
+const CoachEarningsPage = lazy(() => import("@/pages/coach/EarningsPage"));
+
+const AdminDashboardPage = lazy(() => import("@/pages/admin/DashboardPage"));
+const AdminAnalyticsPage = lazy(() => import("@/pages/admin/AnalyticsPage"));
+const AdminCoachesPage = lazy(() => import("@/pages/admin/CoachesPage"));
+const AdminCoursesPage = lazy(() => import("@/pages/admin/CoursesPage"));
+const AdminUsersPage = lazy(() => import("@/pages/admin/UsersPage"));
+const AdminCouponsPage = lazy(() => import("@/pages/admin/CouponsPage"));
+const AdminReportsPage = lazy(() => import("@/pages/admin/ReportsPage"));
+const AdminTicketsPage = lazy(() => import("@/pages/admin/TicketsPage"));
+const AdminCategoriesPage = lazy(() => import("@/pages/admin/CategoriesPage"));
+const AdminCentersPage = lazy(() => import("@/pages/admin/CentersPage"));
+const AdminPriceRequestsPage = lazy(() => import("@/pages/admin/PriceRequestsPage"));
+const AdminPurchasesPage = lazy(() => import("@/pages/admin/PurchasesPage"));
+const AdminInvoicesPage = lazy(() => import("@/pages/admin/InvoicesPage"));
+const AdminCommissionsPage = lazy(() => import("@/pages/admin/CommissionsPage"));
+const AdminPayoutsPage = lazy(() => import("@/pages/admin/PayoutsPage"));
+const AdminKnowledgeBasePage = lazy(() => import("@/pages/admin/KnowledgeBasePage"));
+const AdminAnnouncementsPage = lazy(() => import("@/pages/admin/AnnouncementsPage"));
+const AdminCertTemplatesPage = lazy(() => import("@/pages/admin/CertTemplatesPage"));
+const AdminPermissionsPage = lazy(() => import("@/pages/admin/PermissionsPage"));
+const AdminAuditLogPage = lazy(() => import("@/pages/admin/AuditLogPage"));
+const AdminSettingsPage = lazy(() => import("@/pages/admin/SettingsPage"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f8faf8]">
+      <div className="w-8 h-8 border-2 border-[#0c3b2e] border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
@@ -76,7 +86,8 @@ function RedirectToPublicCourse() {
 
 function Router() {
   return (
-    <Switch>
+    <Suspense fallback={<PageLoader />}>
+      <Switch>
       <Route path="/" component={SplashPage} />
       <Route path="/onboarding" component={OnboardingPage} />
       <Route path="/login" component={LoginPage} />
@@ -142,7 +153,8 @@ function Router() {
       <Route path="/admin/settings"><ProtectedRoute allowedRoles={["admin"]}><AdminSettingsPage /></ProtectedRoute></Route>
 
       <Route component={NotFound} />
-    </Switch>
+      </Switch>
+    </Suspense>
   );
 }
 

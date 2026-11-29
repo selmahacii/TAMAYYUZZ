@@ -59,7 +59,7 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
     { key: "home", label: { ar: "الرئيسية", fr: "Accueil", en: "Home" }[lang], href: "/student/home" },
     { key: "sections", label: { ar: "الأقسام", fr: "Sections", en: "Sections" }[lang], isDropdown: true },
     { key: "coaches", label: { ar: "المدربون والخبراء", fr: "Formateurs & Experts", en: "Coaches & Experts" }[lang], href: "/student/coaches" },
-    { key: "ebooks", label: { ar: "الكتب الرقمية", fr: "Livres Numériques", en: "Livres Numériques" }[lang], href: "/student/books" },
+    { key: "ebooks", label: { ar: "الكتب الرقمية", fr: "Livres Numériques", en: "Digital Books" }[lang], href: "/student/books" },
     { key: "library", label: { ar: "المكتبة", fr: "Bibliothèque", en: "Library" }[lang], href: "/student/library" },
     { key: "about", label: { ar: "عن المنصة", fr: "À propos", en: "About Us" }[lang], href: "/about" },
     { key: "support", label: { ar: "الدعم والمساعدة", fr: "Support & Aide", en: "Support" }[lang], href: "/student/support" },

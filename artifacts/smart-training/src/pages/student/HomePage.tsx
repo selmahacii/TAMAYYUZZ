@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import {
   useGetMarketplace,
@@ -32,6 +32,91 @@ export default function StudentHomePage() {
 
   const [selectedCountry, setSelectedCountry] = useState("dz");
   const [activeSidebarKey, setActiveSidebarKey] = useState("home");
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+
+  const heroSlides = [
+    {
+      title: {
+        ar: "مرحباً بك في منصة التميز الرقمي",
+        fr: "Bienvenue sur la Plateforme Numérique Tamayuz",
+        en: "Welcome to the Digital Tamayuz Platform",
+      },
+      subtitle: {
+        ar: "منصة عربية رائدة في المعرفة والتعلم والتوجيه،\nلنبني معاً مستقبلاً أكثر تميزاً",
+        fr: "Une plateforme d'excellence dédiée au savoir, à l'apprentissage et au mentorat,\npour bâtir ensemble un avenir plus prometteur.",
+        en: "A leading platform dedicated to knowledge, learning and guidance,\nbuilding a distinguished future together.",
+      },
+      cta: {
+        ar: "ابدأ رحلتك الآن",
+        fr: "Commencer maintenant",
+        en: "Start your journey",
+      },
+      href: "/student/courses",
+    },
+    {
+      title: {
+        ar: "مناهج مخصصة حسب بلدك وتخصصك",
+        fr: "Des parcours adaptés à votre pays et spécialité",
+        en: "Tailored tracks by country and specialty",
+      },
+      subtitle: {
+        ar: "محتوى أكاديمي ومهني مصمم ليلبي متطلبات السوق\nفي الجزائر والعالم العربي",
+        fr: "Un contenu académique et professionnel conçu pour les réalités\ndu marché en Algérie et dans le monde arabe.",
+        en: "Academic and professional content built for real-world\ndemands in Algeria and across the Arab world.",
+      },
+      cta: {
+        ar: "استكشف الدورات",
+        fr: "Explorer le catalogue",
+        en: "Explore courses",
+      },
+      href: `/student/courses?country=${selectedCountry}`,
+    },
+    {
+      title: {
+        ar: "تعلّم على يد نخبة من المدربين المعتمدين",
+        fr: "Apprenez auprès de formateurs et experts certifiés",
+        en: "Learn from certified coaches and industry experts",
+      },
+      subtitle: {
+        ar: "توجيه مباشر، متابعة مستمرة، وشهادات إتمام موثقة\nتعزز مسارك المهني",
+        fr: "Mentorat direct, suivi continu et certificats vérifiables\npour valoriser votre parcours professionnel.",
+        en: "Direct mentorship, continuous tracking, and verifiable certificates\nto boost your career path.",
+      },
+      cta: {
+        ar: "تعرّف على الخبراء",
+        fr: "Découvrir les formateurs",
+        en: "Meet the coaches",
+      },
+      href: "/student/coaches",
+    },
+    {
+      title: {
+        ar: "مكتبة رقمية ثرية بالكتب والمراجع",
+        fr: "Une bibliothèque numérique riche en ouvrages",
+        en: "A rich digital library of books and guides",
+      },
+      subtitle: {
+        ar: "مراجع أكاديمية وكتب رقمية قابلة للتحميل الفوري\nلدعم تعلّمك في أي وقت",
+        fr: "Manuels académiques et guides pratiques téléchargeables\npour accompagner votre progression à tout moment.",
+        en: "Downloadable academic manuals and practical guides\nto support your learning anytime.",
+      },
+      cta: {
+        ar: "تصفح المكتبة الرقمية",
+        fr: "Parcourir les livres",
+        en: "Browse digital books",
+      },
+      href: "/student/books",
+    },
+  ];
+
+  useEffect(() => {
+    if (isCarouselPaused) return;
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % heroSlides.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [isCarouselPaused, heroSlides.length]);
 
   const { data: rawCourses, isLoading } = useGetMarketplace(
     { limit: 30, sortBy: "popular" },
@@ -60,9 +145,9 @@ export default function StudentHomePage() {
     { key: "country_edu", label: { ar: "التعليم حسب البلد", fr: "Enseignement par pays", en: "Education by Country" }[lang], icon: Globe, href: "/student/courses?filter=country" },
     { key: "human_dev", label: { ar: "التنمية البشرية", fr: "Développement personnel", en: "Human Development" }[lang], icon: Users, href: "/student/courses?category=Personal%20Development" },
     { key: "career_dev", label: { ar: "التطوير المهني", fr: "Évolution professionnelle", en: "Career Development" }[lang], icon: Briefcase, href: "/student/courses?category=Entrepreneuriat" },
-    { key: "digital_lib", label: { ar: "المكتبة الرقمية", fr: "Bibliothèque numérique", en: "Digital Library" }[lang], icon: BookOpen, href: "/student/courses?type=ebooks" },
+    { key: "digital_lib", label: { ar: "المكتبة الرقمية", fr: "Bibliothèque numérique", en: "Digital Library" }[lang], icon: BookOpen, href: "/student/books" },
     { key: "featured", label: { ar: "الدورات المميزة", fr: "Formations vedettes", en: "Featured Courses" }[lang], icon: Star, href: "/student/courses?filter=featured" },
-    { key: "coaches", label: { ar: "الخبراء والمدربون", fr: "Formateurs & Experts", en: "Coaches & Experts" }[lang], icon: UserCheck, href: "/student/courses?view=coaches" },
+    { key: "coaches", label: { ar: "الخبراء والمدربون", fr: "Formateurs & Experts", en: "Coaches & Experts" }[lang], icon: UserCheck, href: "/student/coaches" },
     { key: "help", label: { ar: "مركز المساعدة", fr: "Centre d'aide", en: "Help Center" }[lang], icon: Headphones, href: "/help" },
   ];
 
@@ -135,7 +220,11 @@ export default function StudentHomePage() {
     <StudentLayout>
       <div className="space-y-6">
         {/* 1. Academic Hero Banner: Dark forest green academic atmosphere */}
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#07241c] via-[#0c3b2e] to-[#0a2e23] border border-emerald-900/40 shadow-lg text-white">
+        <section
+          onMouseEnter={() => setIsCarouselPaused(true)}
+          onMouseLeave={() => setIsCarouselPaused(false)}
+          className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#07241c] via-[#0c3b2e] to-[#0a2e23] border border-emerald-900/40 shadow-lg text-white"
+        >
           {/* Subtle architectural grid */}
           <div
             className="absolute inset-0 opacity-5 pointer-events-none"
@@ -154,49 +243,44 @@ export default function StudentHomePage() {
             </div>
 
             {/* Center: Main Institutional Welcome & CTA */}
-            <div className="flex-1 text-center max-w-xl mx-auto order-1 lg:order-2">
+            <div key={activeSlide} className="flex-1 text-center max-w-xl mx-auto order-1 lg:order-2 animate-in fade-in duration-300">
               <h1
                 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight mb-3"
                 style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
-                {{
-                  ar: "مرحباً بك في منصة التميز الرقمي",
-                  fr: "Bienvenue sur la Plateforme Numérique Tamayuz",
-                  en: "Welcome to the Digital Tamayuz Platform",
-                }[lang]}
+                {heroSlides[activeSlide].title[lang]}
               </h1>
               <p
                 className="text-white/85 text-xs sm:text-sm lg:text-base leading-relaxed mb-6 font-medium max-w-lg mx-auto whitespace-pre-line"
                 style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
-                {{
-                  ar: "منصة عربية رائدة في المعرفة والتعلم والتوجيه،\nلنبني معاً مستقبلاً أكثر تميزاً",
-                  fr: "Une plateforme d'excellence dédiée au savoir, à l'apprentissage et au mentorat,\npour bâtir ensemble un avenir plus prometteur.",
-                  en: "A leading platform dedicated to knowledge, learning and guidance,\nbuilding a distinguished future together.",
-                }[lang]}
+                {heroSlides[activeSlide].subtitle[lang]}
               </p>
 
               <button
-                onClick={() => setLocation("/student/courses")}
+                onClick={() => setLocation(heroSlides[activeSlide].href)}
                 className="inline-flex items-center gap-2 px-7 py-2.5 rounded-xl bg-[#c59336] hover:bg-[#b5832a] active:bg-[#a07221] text-white font-bold text-sm sm:text-base shadow-md transition-all hover:scale-103 cursor-pointer"
                 style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
-                <span>
-                  {{
-                    ar: "ابدأ رحلتك الآن",
-                    fr: "Commencer maintenant",
-                    en: "Start your journey",
-                  }[lang]}
-                </span>
+                <span>{heroSlides[activeSlide].cta[lang]}</span>
                 <span className="text-base font-mono">{isRTL ? "←" : "→"}</span>
               </button>
 
-              {/* 4 Carousel Pagination Indicator Dots */}
-              <div className="flex items-center justify-center gap-1.5 mt-6">
-                <span className="w-5 h-2 rounded-full bg-white shadow-xs" />
-                <span className="w-2 h-2 rounded-full bg-white/40" />
-                <span className="w-2 h-2 rounded-full bg-white/40" />
-                <span className="w-2 h-2 rounded-full bg-white/40" />
+              {/* 4 Interactive Carousel Pagination Indicator Dots */}
+              <div className="flex items-center justify-center gap-2 mt-6">
+                {heroSlides.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveSlide(idx)}
+                    aria-label={`Slide ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      activeSlide === idx
+                        ? "w-6 bg-white shadow-xs"
+                        : "w-2 bg-white/40 hover:bg-white/70"
+                    }`}
+                  />
+                ))}
               </div>
             </div>
 
