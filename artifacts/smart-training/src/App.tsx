@@ -23,6 +23,10 @@ import StudentExamPage from "@/pages/student/ExamPage";
 import StudentCertificatesPage from "@/pages/student/CertificatesPage";
 import StudentPurchasesPage from "@/pages/student/PurchasesPage";
 import StudentSupportPage from "@/pages/student/SupportPage";
+import CoachesPage from "@/pages/student/CoachesPage";
+import BooksPage from "@/pages/student/BooksPage";
+import LibraryPage from "@/pages/student/LibraryPage";
+import AboutPage from "@/pages/AboutPage";
 import HelpCenterPage from "@/pages/HelpCenterPage";
 
 import CoachDashboardPage from "@/pages/coach/DashboardPage";
@@ -81,11 +85,17 @@ function Router() {
       <Route path="/course/:id" component={CoursePublicDetailPage} />
       <Route path="/certificate/:code" component={CertificatePublicPage} />
       <Route path="/help" component={HelpCenterPage} />
+      <Route path="/about" component={AboutPage} />
+      <Route path="/coaches" component={CoachesPage} />
+      <Route path="/books" component={BooksPage} />
 
       {/* Student */}
       <Route path="/student/home"><ProtectedRoute allowedRoles={["student"]}><StudentHomePage /></ProtectedRoute></Route>
       <Route path="/student/courses"><ProtectedRoute allowedRoles={["student"]}><StudentExplorePage /></ProtectedRoute></Route>
       <Route path="/student/explore"><ProtectedRoute allowedRoles={["student"]}><StudentExplorePage /></ProtectedRoute></Route>
+      <Route path="/student/coaches"><ProtectedRoute allowedRoles={["student"]}><CoachesPage /></ProtectedRoute></Route>
+      <Route path="/student/books"><ProtectedRoute allowedRoles={["student"]}><BooksPage /></ProtectedRoute></Route>
+      <Route path="/student/library"><ProtectedRoute allowedRoles={["student"]}><LibraryPage /></ProtectedRoute></Route>
       <Route path="/student/course/:id"><ProtectedRoute allowedRoles={["student"]}><RedirectToPublicCourse /></ProtectedRoute></Route>
       <Route path="/student/my-courses"><ProtectedRoute allowedRoles={["student"]}><MyCoursesPage /></ProtectedRoute></Route>
       <Route path="/student/learn/:id"><ProtectedRoute allowedRoles={["student"]}><StudentLearningPage /></ProtectedRoute></Route>

@@ -437,7 +437,154 @@ export default {
         }
 
         // ==========================================
-        // 3.1 COACH COURSES & MANAGEMENT
+        // 3.1 PUBLIC COACHES & EXPERTS
+        // ==========================================
+
+        // GET /api/coaches (Public List of Approved Coaches & Experts)
+        if (url.pathname === "/api/coaches" && request.method === "GET") {
+          const domainParam = url.searchParams.get("domain");
+          const searchParam = url.searchParams.get("search");
+
+          let sql = `
+            SELECT u.id, u.name, u.email, u.domain, u.bio, u.avatar_url, u.phone, u.created_at,
+                   COUNT(DISTINCT c.id)::int as courses_count,
+                   COUNT(DISTINCT e.id)::int as students_count
+            FROM users u
+            LEFT JOIN courses c ON c.coach_id = u.id AND c.is_published = true
+            LEFT JOIN enrollments e ON e.course_id = c.id
+            WHERE u.role = 'coach' AND (u.is_approved = true OR u.is_approved IS NULL)
+          `;
+          const params = [];
+          if (domainParam && domainParam !== "all") {
+            params.push(domainParam);
+            sql += ` AND u.domain ILIKE $${params.length}`;
+          }
+          if (searchParam && searchParam.trim()) {
+            params.push(`%${searchParam.trim()}%`);
+            sql += ` AND (u.name ILIKE $${params.length} OR u.bio ILIKE $${params.length} OR u.domain ILIKE $${params.length})`;
+          }
+          sql += ` GROUP BY u.id ORDER BY courses_count DESC, u.id ASC;`;
+
+          const rows = await queryNeon(sql, params);
+          return jsonResponse(rows.map((r) => ({
+            id: r.id,
+            name: r.name,
+            email: r.email,
+            domain: r.domain || "Général",
+            bio: r.bio || "Formateur expert accrédité sur la Plateforme Numérique Tamayuz.",
+            avatarUrl: r.avatar_url || null,
+            phone: r.phone || null,
+            coursesCount: r.courses_count || 0,
+            studentsCount: r.students_count || 0,
+            rating: "4.9",
+            createdAt: r.created_at
+          })));
+        }
+
+        // GET /api/coaches/:id
+        const publicCoachMatch = url.pathname.match(/^\/api\/coaches\/(\d+)$/);
+        if (publicCoachMatch && request.method === "GET") {
+          const coachId = parseInt(publicCoachMatch[1]);
+          const coachRows = await queryNeon(`
+            SELECT u.id, u.name, u.email, u.domain, u.bio, u.avatar_url, u.phone, u.created_at
+            FROM users u
+            WHERE u.id = $1 AND u.role = 'coach' LIMIT 1;
+          `, [coachId]);
+          if (coachRows.length === 0) return jsonResponse({ error: "Formateur introuvable" }, 404);
+          const coach = coachRows[0];
+
+          const courses = await queryNeon(`
+            SELECT c.*, count(DISTINCT e.id)::int as enrollment_count
+            FROM courses c
+            LEFT JOIN enrollments e ON c.id = e.course_id
+            WHERE c.coach_id = $1 AND c.is_published = true
+            GROUP BY c.id
+            ORDER BY c.created_at DESC;
+          `, [coachId]);
+
+          return jsonResponse({
+            id: coach.id,
+            name: coach.name,
+            email: coach.email,
+            domain: coach.domain || "Général",
+            bio: coach.bio || "Formateur expert accrédité sur la Plateforme Numérique Tamayuz.",
+            avatarUrl: coach.avatar_url || null,
+            courses: courses.map((c) => ({
+              id: c.id,
+              title: c.title,
+              subtitle: c.subtitle,
+              category: c.category,
+              country: c.country ?? "dz",
+              level: c.level,
+              isFree: c.is_free,
+              price: c.price,
+              currency: c.currency,
+              imageUrl: c.image_url,
+              enrollmentCount: c.enrollment_count
+            }))
+          });
+        }
+
+        // ==========================================
+        // 3.2 DIGITAL BOOKS & ACADEMIC LIBRARY
+        // ==========================================
+
+        // GET /api/books (Public Digital Academic Books & Guides)
+        if (url.pathname === "/api/books" && request.method === "GET") {
+          const categoryParam = url.searchParams.get("category");
+          const searchParam = url.searchParams.get("search");
+          const countryParam = url.searchParams.get("country");
+
+          let sql = `SELECT * FROM books WHERE 1=1`;
+          const params = [];
+          if (categoryParam && categoryParam !== "all") {
+            params.push(categoryParam);
+            sql += ` AND category = $${params.length}`;
+          }
+          if (countryParam && countryParam !== "all" && countryParam !== "other") {
+            params.push(countryParam.toLowerCase());
+            sql += ` AND (LOWER(country) = $${params.length} OR country = 'all')`;
+          }
+          if (searchParam && searchParam.trim()) {
+            params.push(`%${searchParam.trim()}%`);
+            sql += ` AND (title ILIKE $${params.length} OR author ILIKE $${params.length} OR description ILIKE $${params.length})`;
+          }
+          sql += ` ORDER BY download_count DESC, id ASC;`;
+
+          const books = await queryNeon(sql, params);
+          return jsonResponse(books.map((b) => ({
+            id: b.id,
+            title: b.title,
+            titleAr: b.title_ar,
+            author: b.author,
+            authorAr: b.author_ar,
+            category: b.category,
+            description: b.description,
+            descriptionAr: b.description_ar,
+            coverUrl: b.cover_url,
+            pdfUrl: b.pdf_url,
+            pagesCount: b.pages_count,
+            fileSizeMb: b.file_size_mb,
+            isFree: b.is_free,
+            price: b.price,
+            downloadCount: b.download_count,
+            country: b.country
+          })));
+        }
+
+        // POST /api/books/:id/download
+        const bookDownloadMatch = url.pathname.match(/^\/api\/books\/(\d+)\/download$/);
+        if (bookDownloadMatch && request.method === "POST") {
+          const bookId = parseInt(bookDownloadMatch[1]);
+          const updated = await queryNeon(`
+            UPDATE books SET download_count = download_count + 1 WHERE id = $1 RETURNING *;
+          `, [bookId]);
+          if (updated.length === 0) return jsonResponse({ error: "Livre introuvable" }, 404);
+          return jsonResponse({ success: true, downloadCount: updated[0].download_count, pdfUrl: updated[0].pdf_url });
+        }
+
+        // ==========================================
+        // 3.3 COACH COURSES & MANAGEMENT
         // ==========================================
 
         // GET /api/courses/my or /api/coach/courses (Coach's own courses)
@@ -1165,6 +1312,63 @@ export default {
           );
 
           return jsonResponse({ success: true, message: "Inscription validée", courseId }, 201);
+        }
+
+        // GET /api/student/library (Student Learning Library & Resources)
+        if (url.pathname === "/api/student/library" && request.method === "GET") {
+          const user = await getAuthUser(request);
+          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
+
+          const enrollments = await queryNeon(`
+            SELECT e.id as enrollment_id, e.enrolled_at,
+                   c.id as course_id, c.title, c.subtitle, c.category, c.country, c.level, c.image_url, c.duration_hours,
+                   u.name as coach_name,
+                   COUNT(DISTINCT p.lesson_id) FILTER (WHERE p.is_completed = true)::int as completed_lessons,
+                   (SELECT COUNT(*)::int FROM lessons WHERE course_id = c.id) as total_lessons
+            FROM enrollments e
+            JOIN courses c ON e.course_id = c.id
+            JOIN users u ON c.coach_id = u.id
+            LEFT JOIN lessons l ON l.course_id = c.id
+            LEFT JOIN progress p ON p.user_id = e.user_id AND p.lesson_id = l.id
+            WHERE e.user_id = $1
+            GROUP BY e.id, c.id, u.id
+            ORDER BY e.enrolled_at DESC;
+          `, [user.id]);
+
+          const certificates = await queryNeon(`
+            SELECT cert.*, c.title as course_title
+            FROM certificates cert
+            JOIN courses c ON cert.course_id = c.id
+            WHERE cert.user_id = $1
+            ORDER BY cert.issued_at DESC;
+          `, [user.id]);
+
+          return jsonResponse({
+            courses: enrollments.map((e) => ({
+              id: e.course_id,
+              enrollmentId: e.enrollment_id,
+              title: e.title,
+              subtitle: e.subtitle,
+              category: e.category,
+              country: e.country ?? "dz",
+              level: e.level,
+              imageUrl: e.image_url,
+              durationHours: e.duration_hours,
+              coachName: e.coach_name,
+              completedLessons: e.completed_lessons,
+              totalLessons: e.total_lessons,
+              progressPercent: e.total_lessons > 0 ? Math.round((e.completed_lessons / e.total_lessons) * 100) : 0,
+              enrolledAt: e.enrolled_at
+            })),
+            certificates: certificates.map((cert) => ({
+              id: cert.id,
+              certificateCode: cert.certificate_code,
+              courseId: cert.course_id,
+              courseTitle: cert.course_title,
+              issuedAt: cert.issued_at,
+              examScore: cert.exam_score
+            }))
+          });
         }
 
         // ==========================================

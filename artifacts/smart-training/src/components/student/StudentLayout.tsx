@@ -1,11 +1,12 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
+import { useGetCategories } from "@workspace/api-client-react";
 import {
   Home, Compass, GraduationCap, Award, Wallet,
   UserCircle, ChevronDown, ChevronRight, LogOut, Menu, X, LifeBuoy, HelpCircle,
-  Search, Bell, User, BookOpen, Layers, Users, Headphones
+  Search, Bell, User, BookOpen, Layers, Users, Headphones, ShieldCheck
 } from "lucide-react";
 import { TamayuzDigitalLogo } from "@/components/shared/TamayuzDigitalLogo";
 import { NotificationBell } from "@/components/shared/NotificationBell";
@@ -17,6 +18,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
 interface StudentLayoutProps {
@@ -31,37 +38,61 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
   const { lang, setLang, isRTL } = useI18n();
   const [location, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchDialogOpen, setSearchDialogOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const { data: rawCategories } = useGetCategories();
+  const categories = Array.isArray(rawCategories) ? rawCategories : [
+    "Finance", "Technology", "Marketing", "Entrepreneuriat", "Personal Development", "Design", "Academic Research", "Management"
+  ];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
+      setSearchDialogOpen(false);
       setLocation(`/student/courses?search=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 
   const navLinks = [
     { key: "home", label: { ar: "الرئيسية", fr: "Accueil", en: "Home" }[lang], href: "/student/home" },
-    { key: "sections", label: { ar: "الأقسام", fr: "Sections", en: "Categories" }[lang], href: "/student/courses" },
-    { key: "coaches", label: { ar: "المدربون والخبراء", fr: "Formateurs & Experts", en: "Coaches & Experts" }[lang], href: "/student/courses" },
-    { key: "ebooks", label: { ar: "الكتب الرقمية", fr: "Livres Numériques", en: "E-Books" }[lang], href: "/student/courses" },
-    { key: "library", label: { ar: "المكتبة", fr: "Bibliothèque", en: "Library" }[lang], href: "/student/courses" },
-    { key: "about", label: { ar: "عن المنصة", fr: "À propos", en: "About Us" }[lang], href: "/help" },
+    { key: "sections", label: { ar: "الأقسام", fr: "Sections", en: "Sections" }[lang], isDropdown: true },
+    { key: "coaches", label: { ar: "المدربون والخبراء", fr: "Formateurs & Experts", en: "Coaches & Experts" }[lang], href: "/student/coaches" },
+    { key: "ebooks", label: { ar: "الكتب الرقمية", fr: "Livres Numériques", en: "Livres Numériques" }[lang], href: "/student/books" },
+    { key: "library", label: { ar: "المكتبة", fr: "Bibliothèque", en: "Library" }[lang], href: "/student/library" },
+    { key: "about", label: { ar: "عن المنصة", fr: "À propos", en: "About Us" }[lang], href: "/about" },
     { key: "support", label: { ar: "الدعم والمساعدة", fr: "Support & Aide", en: "Support" }[lang], href: "/student/support" },
   ];
 
-  const isLinkActive = (href: string) => {
+  const isLinkActive = (href?: string, isDropdown?: boolean) => {
+    if (!href) {
+      if (isDropdown) return location.startsWith("/student/courses");
+      return false;
+    }
     if (href === "/student/home") return location === "/student/home";
     return location === href || location.startsWith(href + "?");
   };
 
+  // Keyboard shortcut Ctrl+K to open search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        setSearchDialogOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#f8faf8] text-foreground flex flex-col font-sans" dir={isRTL ? "rtl" : "ltr"}>
-      {/* Top Navigation Bar: Matching the exact Digital Tamayuz brand */}
+      {/* Top Navigation Bar: Exact Match to Screenshot */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-3 sm:gap-6">
-          {/* Right side: Logo & Brand + Desktop Nav links */}
-          <div className="flex items-center gap-6 min-w-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
+          
+          {/* Left: Brand Logo & Desktop Navigation */}
+          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
             <Link href="/student/home">
               <div className="cursor-pointer shrink-0">
                 <TamayuzDigitalLogo />
@@ -69,16 +100,62 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden xl:flex items-center gap-1 shrink-0">
+            <nav className="hidden lg:flex items-center gap-1 shrink-0">
               {navLinks.map((link) => {
+                if (link.isDropdown) {
+                  const active = isLinkActive(undefined, true);
+                  return (
+                    <DropdownMenu key={link.key}>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap focus:outline-none ${
+                            active
+                              ? "text-[#0c3b2e] bg-[#0c3b2e]/5 border-b-2 border-[#0c3b2e] rounded-b-none"
+                              : "text-neutral-700 hover:text-[#0c3b2e] hover:bg-neutral-50"
+                          }`}
+                          style={{ fontFamily: "Cairo, sans-serif" }}
+                        >
+                          <span>{link.label}</span>
+                          <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align={isRTL ? "end" : "start"} className="w-56 bg-white border border-neutral-200 p-1.5 shadow-xl rounded-xl text-xs z-50">
+                        <DropdownMenuLabel className="px-3 py-1.5 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+                          {{ ar: "تصفح حسب التخصص", fr: "Spécialités Disponibles", en: "Available Fields" }[lang]}
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <div className="py-1 space-y-0.5">
+                          <DropdownMenuItem asChild>
+                            <Link href="/student/courses" className="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer hover:bg-neutral-100 font-bold text-neutral-900">
+                              <span>{{ ar: "جميع التخصصات والدورات", fr: "Toutes les formations", en: "All Courses" }[lang]}</span>
+                              <ChevronRight className={`w-3.5 h-3.5 text-neutral-400 ${isRTL ? "rotate-180" : ""}`} />
+                            </Link>
+                          </DropdownMenuItem>
+                          {categories.map((cat) => (
+                            <DropdownMenuItem key={cat} asChild>
+                              <Link
+                                href={`/student/courses?category=${encodeURIComponent(cat)}`}
+                                className="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer hover:bg-neutral-100 font-semibold text-neutral-700"
+                              >
+                                <span>{cat}</span>
+                                <ChevronRight className={`w-3 h-3 text-neutral-400 ${isRTL ? "rotate-180" : ""}`} />
+                              </Link>
+                            </DropdownMenuItem>
+                          ))}
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  );
+                }
+
                 const active = isLinkActive(link.href);
                 return (
-                  <Link key={link.key} href={link.href}>
+                  <Link key={link.key} href={link.href!}>
                     <span
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                         active
                           ? "text-[#0c3b2e] bg-[#0c3b2e]/5 border-b-2 border-[#0c3b2e] rounded-b-none"
-                          : "text-neutral-600 hover:text-[#0c3b2e] hover:bg-neutral-50"
+                          : "text-neutral-700 hover:text-[#0c3b2e] hover:bg-neutral-50"
                       }`}
                       style={{ fontFamily: "Cairo, sans-serif" }}
                     >
@@ -90,25 +167,19 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
             </nav>
           </div>
 
-          {/* Center/Left Search Bar */}
-          <div className="flex-1 max-w-xs sm:max-w-sm hidden md:block">
-            <form onSubmit={handleSearchSubmit} className="relative">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
-              <Input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={{ ar: "ابحث عن دورة، كتاب، أو خبير...", fr: "Rechercher une formation, livre...", en: "Search courses, books, experts..." }[lang]}
-                className="pr-10 pl-4 h-9.5 rounded-full text-xs bg-neutral-100/80 border-neutral-200 text-foreground placeholder:text-neutral-400 focus:bg-white focus:border-[#0c3b2e] shadow-2xs"
-                style={{ fontFamily: "Cairo, sans-serif" }}
-              />
-            </form>
-          </div>
+          {/* Right: Round Search Button, Language Switcher, Notification Bell, User Avatar */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Search Round Button (matching screenshot) */}
+            <button
+              onClick={() => setSearchDialogOpen(true)}
+              className="w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200/80 flex items-center justify-center text-neutral-700 transition-colors focus:outline-none shadow-2xs"
+              title={{ ar: "بحث (Ctrl+K)", fr: "Recherche (Ctrl+K)", en: "Search (Ctrl+K)" }[lang]}
+            >
+              <Search className="w-4 h-4" />
+            </button>
 
-          {/* Left side: Notification bell, User avatar & Language switcher */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-            {/* Language Switcher */}
-            <div className="flex items-center gap-0.5 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200/60 text-[11px] font-bold">
+            {/* Language Switcher Pill (matching screenshot) */}
+            <div className="flex items-center gap-0.5 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px] font-bold">
               {(["ar", "fr", "en"] as const).map((l) => (
                 <button
                   key={l}
@@ -124,23 +195,23 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
               ))}
             </div>
 
-            {/* Notification Bell */}
+            {/* Notification Bell with Red Badge */}
             <NotificationBell />
 
-            {/* User Profile Avatar & Menu */}
+            {/* User Profile Avatar with Gold Border and Initial (matching screenshot) */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 p-1 rounded-full hover:bg-neutral-100 transition-colors focus:outline-none">
-                  <div className="w-9 h-9 rounded-full bg-[#0c3b2e] text-[#d4af37] border-2 border-[#d4af37]/40 flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                <button className="flex items-center gap-2 p-0.5 rounded-full hover:opacity-90 transition-opacity focus:outline-none">
+                  <div className="w-9 h-9 rounded-full bg-[#0c3b2e] text-[#d4af37] border-2 border-[#d4af37]/60 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs">
                     {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
                   </div>
                 </button>
               </DropdownMenuTrigger>
 
-              <DropdownMenuContent align="start" className="w-56 bg-white border border-border p-1.5 shadow-xl rounded-xl text-xs">
-                <DropdownMenuLabel className="p-2 border-b border-border">
-                  <div className="font-bold text-foreground text-sm truncate">{user?.name}</div>
-                  <div className="text-[11px] text-muted-foreground font-mono truncate">{user?.email}</div>
+              <DropdownMenuContent align={isRTL ? "start" : "end"} className="w-56 bg-white border border-neutral-200 p-1.5 shadow-xl rounded-xl text-xs z-50">
+                <DropdownMenuLabel className="p-2 border-b border-neutral-100">
+                  <div className="font-bold text-neutral-900 text-sm truncate">{user?.name}</div>
+                  <div className="text-[11px] text-neutral-500 font-mono truncate">{user?.email}</div>
                   <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                     {{ ar: "فضاء الطالبة المعتمد", fr: "Espace Étudiante", en: "Student Space" }[lang]}
                   </span>
@@ -162,6 +233,13 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                   </DropdownMenuItem>
 
                   <DropdownMenuItem asChild>
+                    <Link href="/student/library" className="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-neutral-50 font-medium">
+                      <BookOpen className="w-4 h-4 text-neutral-600" />
+                      {{ ar: "مكتبتي الرقمية", fr: "Ma Bibliothèque", en: "My Library" }[lang]}
+                    </Link>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem asChild>
                     <Link href="/student/certificates" className="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-neutral-50 font-medium">
                       <Award className="w-4 h-4 text-neutral-600" />
                       {{ ar: "شهاداتي المعتمدة", fr: "Mes Certificats", en: "My Certificates" }[lang]}
@@ -178,17 +256,29 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
 
                 <DropdownMenuSeparator />
 
-                <DropdownMenuItem onClick={logout} className="flex items-center gap-2 p-2 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 font-bold">
-                  <LogOut className="w-4 h-4" />
-                  {{ ar: "تسجيل الخروج", fr: "Se Déconnecter", en: "Sign Out" }[lang]}
-                </DropdownMenuItem>
+                <div className="py-1">
+                  <DropdownMenuItem asChild>
+                    <Link href="/student/support" className="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-neutral-50 font-medium">
+                      <Headphones className="w-4 h-4 text-neutral-600" />
+                      {{ ar: "الدعم والمساعدة", fr: "Support & Aide", en: "Support" }[lang]}
+                    </Link>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    onClick={() => logout()}
+                    className="flex items-center gap-2 p-2 rounded-lg cursor-pointer text-rose-600 hover:bg-rose-50 font-medium"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    {{ ar: "تسجيل الخروج", fr: "Déconnexion", en: "Sign Out" }[lang]}
+                  </DropdownMenuItem>
+                </div>
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Mobile menu toggle */}
+            {/* Mobile Hamburger Button */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="xl:hidden w-8 h-8 rounded-lg flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden p-2 rounded-lg text-neutral-700 hover:bg-neutral-100 focus:outline-none"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -197,52 +287,123 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="xl:hidden border-t border-border bg-white px-4 py-3 space-y-2 shadow-lg animate-in slide-in-from-top-2">
-            <form onSubmit={handleSearchSubmit} className="mb-3">
-              <Input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={{ ar: "ابحث عن دورة، كتاب، أو خبير...", fr: "Rechercher...", en: "Search..." }[lang]}
-                className="h-9 text-xs rounded-lg bg-neutral-50"
-              />
-            </form>
-            <div className="grid grid-cols-2 gap-1 text-xs">
-              {navLinks.map((link) => (
-                <Link key={link.key} href={link.href} onClick={() => setMobileMenuOpen(false)}>
-                  <div className={`p-2.5 rounded-lg font-bold cursor-pointer ${
-                    isLinkActive(link.href) ? "bg-[#0c3b2e] text-white" : "text-neutral-700 hover:bg-neutral-50"
-                  }`}>
-                    {link.label}
+          <div className="lg:hidden border-t border-neutral-200 bg-white px-4 py-3 space-y-1 shadow-lg">
+            {navLinks.map((link) => {
+              if (link.isDropdown) {
+                return (
+                  <div key={link.key} className="py-1 border-b border-neutral-100">
+                    <span className="text-[11px] font-bold text-neutral-400 px-3 uppercase block mb-1">
+                      {link.label}
+                    </span>
+                    <div className="grid grid-cols-2 gap-1 px-1">
+                      {categories.slice(0, 6).map((cat) => (
+                        <Link
+                          key={cat}
+                          href={`/student/courses?category=${encodeURIComponent(cat)}`}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-neutral-700 hover:bg-neutral-100 truncate"
+                        >
+                          {cat}
+                        </Link>
+                      ))}
+                    </div>
                   </div>
+                );
+              }
+
+              const active = isLinkActive(link.href);
+              return (
+                <Link
+                  key={link.key}
+                  href={link.href!}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`block px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                    active ? "bg-[#0c3b2e] text-white" : "text-neutral-700 hover:bg-neutral-100"
+                  }`}
+                  style={{ fontFamily: "Cairo, sans-serif" }}
+                >
+                  {link.label}
                 </Link>
-              ))}
-            </div>
+              );
+            })}
           </div>
         )}
       </header>
 
+      {/* Instant Search Dialog */}
+      <Dialog open={searchDialogOpen} onOpenChange={setSearchDialogOpen}>
+        <DialogContent className="max-w-lg bg-white border border-neutral-200 p-6 rounded-2xl shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-neutral-900 flex items-center gap-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+              <Search className="w-4 h-4 text-emerald-800" />
+              <span>{{ ar: "البحث في منصة التميز الرقمي", fr: "Rechercher sur Tamayuz", en: "Search on Tamayuz" }[lang]}</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSearchSubmit} className="mt-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Input
+                autoFocus
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={{
+                  ar: "ابحث عن دورة، كتاب أكاديمي، أستاذ أو تخصص...",
+                  fr: "Rechercher par titre de formation, manuel, formateur...",
+                  en: "Search course, textbook, instructor...",
+                }[lang]}
+                className="pl-10 pr-4 h-12 rounded-xl bg-neutral-50 border-neutral-300 text-sm focus:bg-white focus:border-[#0c3b2e]"
+                style={{ fontFamily: "Cairo, sans-serif" }}
+              />
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <span className="text-[11px] text-neutral-400">
+                {{ ar: "اضغط Enter للبحث السريع", fr: "Appuyez sur Entrée pour valider", en: "Press Enter to search" }[lang]}
+              </span>
+              <Button type="submit" size="sm" className="bg-[#0c3b2e] hover:bg-[#07241c] text-white font-bold text-xs h-9 px-4 rounded-xl">
+                {{ ar: "بحث", fr: "Rechercher", en: "Search" }[lang]}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {title && (
+          <div className="mb-6">
+            <h1 className="text-xl sm:text-2xl font-bold text-neutral-900" style={{ fontFamily: "Cairo, sans-serif" }}>
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-neutral-500 text-xs sm:text-sm mt-1">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        )}
         {children}
       </main>
 
-      {/* Institutional Footer */}
-      <footer className="border-t border-border bg-white mt-12 py-8 text-xs text-muted-foreground">
+      {/* Footer */}
+      <footer className="bg-white border-t border-neutral-200/80 py-8 text-neutral-600 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <TamayuzDigitalLogo className="w-7 h-7" showText={false} />
-            <span className="font-bold text-[#0c3b2e]" style={{ fontFamily: "Cairo, sans-serif" }}>
-              منصة التميز الرقمي © 2026 — جميع الحقوق محفوظة
-            </span>
+          <div className="flex items-center gap-3">
+            <TamayuzDigitalLogo />
           </div>
 
-          <div className="flex items-center gap-4 text-[11px] font-semibold">
-            <Link href="/help" className="hover:text-[#0c3b2e]">مركز المساعدة</Link>
+          <p className="text-[11px] text-neutral-500 text-center sm:text-left">
+            © 2026 {{ ar: "منصة التميز الرقمي. جميع الحقوق محفوظة.", fr: "Plateforme Numérique Tamayuz. Tous droits réservés.", en: "Tamayuz Digital Platform. All rights reserved." }[lang]}
+          </p>
+
+          <div className="flex items-center gap-4 text-[11px] font-semibold text-neutral-600">
+            <Link href="/about" className="hover:text-[#0c3b2e]">{{ ar: "عن المنصة", fr: "À Propos", en: "About Us" }[lang]}</Link>
             <span>·</span>
-            <Link href="/student/support" className="hover:text-[#0c3b2e]">الدعم الفني</Link>
+            <Link href="/help" className="hover:text-[#0c3b2e]">{{ ar: "مركز المساعدة", fr: "Centre d'Aide", en: "Help Center" }[lang]}</Link>
             <span>·</span>
-            <Link href="/student/courses" className="hover:text-[#0c3b2e]">دليل التخصصات</Link>
+            <Link href="/student/support" className="hover:text-[#0c3b2e]">{{ ar: "الدعم الفني", fr: "Support Technique", en: "Support" }[lang]}</Link>
           </div>
         </div>
       </footer>

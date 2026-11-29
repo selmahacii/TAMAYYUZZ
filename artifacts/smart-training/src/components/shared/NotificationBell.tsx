@@ -90,7 +90,9 @@ export function NotificationBell() {
         >
           <Bell className="w-4 h-4" />
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#e11d48] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white shadow-xs">
+              {unreadCount}
+            </span>
           )}
         </button>
       </DropdownMenuTrigger>
