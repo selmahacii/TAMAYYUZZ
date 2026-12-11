@@ -10,26 +10,26 @@ import NotFound from "@/pages/not-found";
 import SplashPage from "@/pages/SplashPage";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
+import AboutPage from "@/pages/AboutPage";
+import HelpCenterPage from "@/pages/HelpCenterPage";
+import CoursePublicDetailPage from "@/pages/CoursePublicDetailPage";
+
+import StudentHomePage from "@/pages/student/HomePage";
+import StudentExplorePage from "@/pages/student/ExploreCoursesPage";
+import StudentSupportPage from "@/pages/student/SupportPage";
+import CoachesPage from "@/pages/student/CoachesPage";
+import BooksPage from "@/pages/student/BooksPage";
+import LibraryPage from "@/pages/student/LibraryPage";
+import MyCoursesPage from "@/pages/student/MyCoursesPage";
+import StudentProfilePage from "@/pages/student/ProfilePage";
+import StudentCertificatesPage from "@/pages/student/CertificatesPage";
+import StudentPurchasesPage from "@/pages/student/PurchasesPage";
 
 const OnboardingPage = lazy(() => import("@/pages/OnboardingPage"));
 const MarketplacePage = lazy(() => import("@/pages/MarketplacePage"));
-const CoursePublicDetailPage = lazy(() => import("@/pages/CoursePublicDetailPage"));
 const CertificatePublicPage = lazy(() => import("@/pages/CertificatePublicPage"));
-const AboutPage = lazy(() => import("@/pages/AboutPage"));
-const HelpCenterPage = lazy(() => import("@/pages/HelpCenterPage"));
-
-const StudentHomePage = lazy(() => import("@/pages/student/HomePage"));
-const StudentExplorePage = lazy(() => import("@/pages/student/ExploreCoursesPage"));
-const MyCoursesPage = lazy(() => import("@/pages/student/MyCoursesPage"));
-const StudentProfilePage = lazy(() => import("@/pages/student/ProfilePage"));
 const StudentLearningPage = lazy(() => import("@/pages/student/LearningPage"));
 const StudentExamPage = lazy(() => import("@/pages/student/ExamPage"));
-const StudentCertificatesPage = lazy(() => import("@/pages/student/CertificatesPage"));
-const StudentPurchasesPage = lazy(() => import("@/pages/student/PurchasesPage"));
-const StudentSupportPage = lazy(() => import("@/pages/student/SupportPage"));
-const CoachesPage = lazy(() => import("@/pages/student/CoachesPage"));
-const BooksPage = lazy(() => import("@/pages/student/BooksPage"));
-const LibraryPage = lazy(() => import("@/pages/student/LibraryPage"));
 
 const CoachDashboardPage = lazy(() => import("@/pages/coach/DashboardPage"));
 const CourseFormPage = lazy(() => import("@/pages/coach/CourseFormPage"));
