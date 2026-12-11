@@ -371,124 +371,156 @@ export default function StudentExplorePage() {
             return (
               <div
                 key={course.id}
-                className="group flex flex-col bg-white border border-neutral-200 hover:border-neutral-400 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200"
+                onClick={() => setLocation(`/course/${course.id}`)}
+                className="group flex flex-col bg-white border border-neutral-200/90 hover:border-[#0c3b2e]/40 rounded-2xl overflow-hidden shadow-2xs hover:shadow-lg transition-all duration-200 cursor-pointer"
               >
-                {/* Course Image & Badges */}
-                <div className="relative aspect-video w-full overflow-hidden bg-neutral-100">
+                {/* Course Image & Minimalist Status Badges */}
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-100">
                   <img
                     src={course.imageUrl || `https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80`}
                     alt={course.title}
-                    className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+                    className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                    loading="lazy"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/15 pointer-events-none" />
 
-                  {/* Top Badges */}
-                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 flex-wrap">
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/95 text-neutral-900 shadow-xs">
-                        {course.category}
-                      </span>
-                      {countryMeta && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-900/80 text-white backdrop-blur-xs flex items-center gap-1">
-                          <span>{countryMeta.flag}</span>
-                          <span>{countryMeta.name[lang]}</span>
-                        </span>
-                      )}
-                    </div>
-                    {isEnrolled && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-700 text-white shadow-xs">
-                        <CheckCircle2 className="w-3 h-3" />
+                  {/* Top Row: Category + Enrollment/Price Badge */}
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/95 backdrop-blur-xs text-[#0c3b2e] shadow-xs truncate max-w-[60%]">
+                      {course.category}
+                    </span>
+
+                    {isEnrolled ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0c3b2e]/95 text-white shadow-xs shrink-0">
+                        <CheckCircle2 className="w-3 h-3 text-[#d4af37]" />
                         {{ ar: "مسجّل", fr: "Inscrit(e)", en: "Enrolled" }[lang]}
                       </span>
+                    ) : (
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shadow-xs shrink-0 ${
+                          isFree ? "bg-[#1b7348]/95" : "bg-[#c59336]/95"
+                        }`}
+                      >
+                        {isFree
+                          ? { ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]
+                          : { ar: "مدفوع", fr: "Certifiant", en: "Certified" }[lang]}
+                      </span>
                     )}
-                  </div>
-
-                  {/* Bottom Image Stats */}
-                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-white text-xs font-semibold">
-                    <div className="flex items-center gap-1 bg-black/50 px-2 py-0.5 rounded backdrop-blur-xs">
-                      <Clock className="w-3.5 h-3.5 text-amber-300" />
-                      <span>{course.durationHours || 12} {{ ar: "ساعة", fr: "heures", en: "hrs" }[lang]}</span>
-                    </div>
-                    <div className="flex items-center gap-1 bg-black/50 px-2 py-0.5 rounded backdrop-blur-xs text-amber-300 font-bold">
-                      <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
-                      <span>5.0</span>
-                    </div>
                   </div>
                 </div>
 
                 {/* Content */}
-                <div className="p-4 flex-1 flex flex-col justify-between">
+                <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
+                    {/* Clean Metadata Row: Country, Duration, Rating */}
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-neutral-500 mb-2.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {countryMeta && (
+                          <span className="inline-flex items-center gap-1.5 text-neutral-700 font-bold truncate">
+                            {countryMeta.flag}
+                            <span>{countryMeta.name[lang]}</span>
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 shrink-0">
+                          <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                          <span>{course.durationHours || 12}h</span>
+                        </span>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1 font-bold text-neutral-800 shrink-0">
+                        <Star className="w-3.5 h-3.5 fill-[#d4af37] text-[#d4af37]" />
+                        <span>{(course as any).avgRating ? Number((course as any).avgRating).toFixed(1) : "4.8"}</span>
+                      </div>
+                    </div>
+
                     <h3
-                      className="font-bold text-neutral-900 text-sm leading-snug line-clamp-2 mb-1.5"
+                      className="font-bold text-neutral-900 text-[15px] leading-snug line-clamp-2 mb-1.5 group-hover:text-[#0c3b2e] transition-colors"
                       style={{ fontFamily: "Cairo, sans-serif" }}
                     >
                       {course.title}
                     </h3>
 
-                    <p className="text-neutral-500 text-xs line-clamp-2 mb-3 leading-relaxed">
+                    <p className="text-neutral-500 text-xs line-clamp-2 leading-relaxed">
                       {course.subtitle || course.description}
                     </p>
-
-                    {/* Coach Info */}
-                    <div className="flex items-center gap-2 mb-3 pt-2.5 border-t border-neutral-100">
-                      <div className="w-6 h-6 rounded-full bg-neutral-200 flex items-center justify-center text-xs font-bold text-neutral-700 shrink-0">
-                        <User className="w-3 h-3" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-neutral-800 truncate">{course.coachName || "Formateur Tamayuz"}</p>
-                        <p className="text-[10px] text-neutral-500">{{ ar: "مدرب معتمد", fr: "Formateur certifié", en: "Certified Coach" }[lang]}</p>
-                      </div>
-                    </div>
                   </div>
 
-                  {/* Price & Action Button */}
-                  <div className="pt-2.5 border-t border-neutral-100 flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-[9px] uppercase font-bold text-neutral-400">
-                        {{ ar: "الرسوم", fr: "Tarif", en: "Fee" }[lang]}
-                      </p>
-                      <p className={`text-sm font-bold ${isFree ? "text-emerald-700" : "text-neutral-900"}`}>
-                        {priceFormatted}
-                      </p>
+                  <div className="space-y-3">
+                    {/* Coach Info */}
+                    <div className="flex items-center gap-2.5 pt-3 border-t border-neutral-100">
+                      <div className="w-7 h-7 rounded-full bg-[#0c3b2e] text-[#d4af37] border border-[#d4af37]/50 flex items-center justify-center text-[11px] font-extrabold shrink-0">
+                        {(course.coachName || "T").charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <p className="text-xs font-bold text-neutral-800 truncate">{course.coachName || "Formateur Tamayuz"}</p>
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#0c3b2e] shrink-0" />
+                        </div>
+                      </div>
                     </div>
 
-                    {isEnrolled ? (
-                      <Button
-                        onClick={() => setLocation(`/student/learn/${course.id}`)}
-                        size="sm"
-                        className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs gap-1 shadow-xs h-8"
-                      >
-                        {{ ar: "متابعة", fr: "Continuer", en: "Continue" }[lang]}
-                        <ArrowIcon className="w-3.5 h-3.5" />
-                      </Button>
-                    ) : isFree ? (
-                      <Button
-                        onClick={() => handleEnrollFree(course.id, course.title)}
-                        disabled={enrollingId === course.id}
-                        size="sm"
-                        className="bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs gap-1 shadow-xs h-8"
-                      >
-                        {enrollingId === course.id ? (
-                          ({ ar: "جاري...", fr: "En cours...", en: "Enrolling..." }[lang])
-                        ) : (
-                          <>
-                            {{ ar: "تسجيل مجاني", fr: "S'inscrire", en: "Enroll Free" }[lang]}
-                            <ArrowIcon className="w-3.5 h-3.5" />
-                          </>
-                        )}
-                      </Button>
-                    ) : (
-                      <Button
-                        onClick={() => setLocation(`/course/${course.id}`)}
-                        size="sm"
-                        variant="outline"
-                        className="border-neutral-300 hover:bg-neutral-900 hover:text-white font-bold text-xs gap-1 transition-all h-8"
-                      >
-                        {{ ar: "التفاصيل", fr: "Détails", en: "Details" }[lang]}
-                        <ArrowIcon className="w-3.5 h-3.5" />
-                      </Button>
-                    )}
+                    {/* Footer: Status/Price & Action Button */}
+                    <div
+                      className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-3"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {isEnrolled ? (
+                        <div>
+                          <p className="text-[10px] uppercase tracking-wider font-bold text-emerald-700">
+                            {{ ar: "وصول مفتوح", fr: "Accès actif", en: "Active access" }[lang]}
+                          </p>
+                          <p className="text-xs font-semibold text-neutral-500">
+                            {{ ar: "متابعة التعلم", fr: "Formation débloquée", en: "Ready to learn" }[lang]}
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-400">
+                            {{ ar: "الرسوم", fr: "Tarif", en: "Fee" }[lang]}
+                          </p>
+                          <p className={`text-sm font-black ${isFree ? "text-[#1b7348]" : "text-neutral-900"}`}>
+                            {priceFormatted}
+                          </p>
+                        </div>
+                      )}
+
+                      {isEnrolled ? (
+                        <Button
+                          onClick={() => setLocation(`/student/learn/${course.id}`)}
+                          size="sm"
+                          className="bg-[#0c3b2e] hover:bg-[#082920] text-white font-bold text-xs gap-1.5 shadow-xs h-9 px-4 rounded-xl cursor-pointer"
+                        >
+                          {{ ar: "متابعة", fr: "Continuer", en: "Continue" }[lang]}
+                          <ArrowIcon className="w-3.5 h-3.5" />
+                        </Button>
+                      ) : isFree ? (
+                        <Button
+                          onClick={() => handleEnrollFree(course.id, course.title)}
+                          disabled={enrollingId === course.id}
+                          size="sm"
+                          className="bg-[#0c3b2e] hover:bg-[#082920] text-white font-bold text-xs gap-1.5 shadow-xs h-9 px-4 rounded-xl cursor-pointer"
+                        >
+                          {enrollingId === course.id ? (
+                            ({ ar: "جاري...", fr: "En cours...", en: "Enrolling..." }[lang])
+                          ) : (
+                            <>
+                              {{ ar: "تسجيل مجاني", fr: "S'inscrire", en: "Enroll Free" }[lang]}
+                              <ArrowIcon className="w-3.5 h-3.5" />
+                            </>
+                          )}
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={() => setLocation(`/course/${course.id}`)}
+                          size="sm"
+                          variant="outline"
+                          className="border-[#0c3b2e]/30 text-[#0c3b2e] hover:bg-[#0c3b2e] hover:text-white font-bold text-xs gap-1.5 h-9 px-4 rounded-xl cursor-pointer transition-colors"
+                        >
+                          {{ ar: "التفاصيل", fr: "Découvrir", en: "View Details" }[lang]}
+                          <ArrowIcon className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
