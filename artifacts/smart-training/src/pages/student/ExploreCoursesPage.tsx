@@ -11,16 +11,19 @@ import {
   Compass, Search, BookOpen, Clock, Award, Star,
   CheckCircle2, ArrowRight, ArrowLeft, Filter, Tag, ShieldCheck, User, Globe
 } from "lucide-react";
+import {
+  FlagDZ, FlagSA, FlagEG, FlagMA, FlagTN, FlagKW, FlagJO
+} from "@/components/student/PortalIllustrations";
 
-const COUNTRY_OPTIONS = [
-  { id: "all", name: { ar: "جميع الدول", fr: "Tous les pays", en: "All Countries" }, flag: "🌐" },
-  { id: "dz", name: { ar: "الجزائر", fr: "Algérie", en: "Algeria" }, flag: "🇩🇿" },
-  { id: "sa", name: { ar: "السعودية", fr: "Arabie Saoudite", en: "Saudi Arabia" }, flag: "🇸🇦" },
-  { id: "eg", name: { ar: "مصر", fr: "Égypte", en: "Egypt" }, flag: "🇪🇬" },
-  { id: "ma", name: { ar: "المغرب", fr: "Maroc", en: "Morocco" }, flag: "🇲🇦" },
-  { id: "tn", name: { ar: "تونس", fr: "Tunisie", en: "Tunisia" }, flag: "🇹🇳" },
-  { id: "kw", name: { ar: "الكويت", fr: "Koweït", en: "Kuwait" }, flag: "🇰🇼" },
-  { id: "jo", name: { ar: "الأردن", fr: "Jordanie", en: "Jordan" }, flag: "🇯🇴" },
+const COUNTRY_OPTIONS: Array<{ id: string; name: { ar: string; fr: string; en: string }; flag: React.ReactNode }> = [
+  { id: "all", name: { ar: "جميع الدول", fr: "Tous les pays", en: "All Countries" }, flag: <Globe className="w-3.5 h-3.5 shrink-0" /> },
+  { id: "dz", name: { ar: "الجزائر", fr: "Algérie", en: "Algeria" }, flag: <FlagDZ className="w-4 h-3 rounded-[2px] shrink-0" /> },
+  { id: "sa", name: { ar: "السعودية", fr: "Arabie Saoudite", en: "Saudi Arabia" }, flag: <FlagSA className="w-4 h-3 rounded-[2px] shrink-0" /> },
+  { id: "eg", name: { ar: "مصر", fr: "Égypte", en: "Egypt" }, flag: <FlagEG className="w-4 h-3 rounded-[2px] shrink-0" /> },
+  { id: "ma", name: { ar: "المغرب", fr: "Maroc", en: "Morocco" }, flag: <FlagMA className="w-4 h-3 rounded-[2px] shrink-0" /> },
+  { id: "tn", name: { ar: "تونس", fr: "Tunisie", en: "Tunisia" }, flag: <FlagTN className="w-4 h-3 rounded-[2px] shrink-0" /> },
+  { id: "kw", name: { ar: "الكويت", fr: "Koweït", en: "Kuwait" }, flag: <FlagKW className="w-4 h-3 rounded-[2px] shrink-0" /> },
+  { id: "jo", name: { ar: "الأردن", fr: "Jordanie", en: "Jordan" }, flag: <FlagJO className="w-4 h-3 rounded-[2px] shrink-0" /> },
 ];
 
 export default function StudentExplorePage() {

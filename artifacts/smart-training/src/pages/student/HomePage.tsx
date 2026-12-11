@@ -234,11 +234,11 @@ export default function StudentHomePage() {
             }}
           />
 
-          <div className="relative z-10 px-6 py-6 sm:py-8 lg:py-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-8">
+          <div className="relative z-10 px-4 sm:px-6 py-6 sm:py-8 lg:py-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-8">
             {/* Academic Cap, Stack of Books & Diploma Certificate Graphic */}
             <div className={`w-full lg:w-auto flex justify-center shrink-0 ${isRTL ? "order-2 lg:order-1" : "order-2 lg:order-1"}`}>
-              <div className="relative group transition-transform duration-300 hover:scale-102">
-                <HeroAcademicGraphic className="w-64 h-56 sm:w-80 sm:h-64 lg:w-92 lg:h-72 drop-shadow-2xl" />
+              <div className="relative group transition-transform duration-300 hover:scale-102 w-full max-w-[230px] sm:max-w-[300px] lg:max-w-[360px]">
+                <HeroAcademicGraphic className="w-full h-auto drop-shadow-2xl" />
               </div>
             </div>
 
@@ -316,12 +316,12 @@ export default function StudentHomePage() {
         </section>
 
         {/* 2. Country Selector Bar */}
-        <section className="bg-white border border-neutral-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs">
-          <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
+        <section className="bg-white border border-neutral-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs w-full overflow-hidden">
+          <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 min-w-0">
             {/* Title with Globe Icon */}
-            <div className="flex items-center gap-2 text-neutral-800 font-bold text-xs sm:text-sm shrink-0">
-              <Globe className="w-4 h-4 text-[#0c3b2e]" />
-              <span style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+            <div className="flex items-center gap-2 text-neutral-800 font-bold text-xs sm:text-sm min-w-0">
+              <Globe className="w-4 h-4 text-[#0c3b2e] shrink-0" />
+              <span className="leading-snug" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
                 {{
                   ar: "اختر بلدك لعرض المحتوى المناسب",
                   fr: "Sélectionnez votre pays pour afficher le contenu adapté",
@@ -589,7 +589,7 @@ export default function StudentHomePage() {
                           <div className="flex items-center justify-between text-xs text-neutral-600 pt-2 border-t border-neutral-100">
                             {/* Rating */}
                             <div className="flex items-center gap-1 font-bold text-neutral-800">
-                              <span className="text-[#d4af37] font-black">★</span>
+                              <Star className="w-3.5 h-3.5 fill-[#d4af37] text-[#d4af37] shrink-0" />
                               <span>{course.avgRating ? Number(course.avgRating).toFixed(1) : "4.8"}</span>
                             </div>
 

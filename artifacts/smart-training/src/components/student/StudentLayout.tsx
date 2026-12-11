@@ -87,15 +87,15 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f8faf8] text-foreground flex flex-col font-sans" dir={isRTL ? "rtl" : "ltr"}>
-      {/* Top Navigation Bar: Exact Match to Screenshot */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#f8faf8] text-foreground flex flex-col font-sans" dir={isRTL ? "rtl" : "ltr"}>
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-neutral-200/80 shadow-2xs">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Left: Brand Logo & Desktop Navigation */}
-          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-            <Link href="/student/home">
-              <div className="cursor-pointer shrink-0">
+          <div className="flex items-center gap-3 lg:gap-5 min-w-0">
+            <Link href="/student/home" className="min-w-0">
+              <div className="cursor-pointer min-w-0">
                 <TamayuzDigitalLogo />
               </div>
             </Link>
@@ -169,23 +169,23 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
           </div>
 
           {/* Right: Round Search Button, Language Switcher, Notification Bell, User Avatar */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Search Round Button (matching screenshot) */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {/* Search Round Button */}
             <button
               onClick={() => setSearchDialogOpen(true)}
-              className="w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200/80 flex items-center justify-center text-neutral-700 transition-colors focus:outline-none shadow-2xs"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200/80 flex items-center justify-center text-neutral-700 transition-colors focus:outline-none shadow-2xs"
               title={{ ar: "بحث (Ctrl+K)", fr: "Recherche (Ctrl+K)", en: "Search (Ctrl+K)" }[lang]}
             >
               <Search className="w-4 h-4" />
             </button>
 
-            {/* Language Switcher Pill (matching screenshot) */}
-            <div className="flex items-center gap-0.5 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[11px] font-bold">
+            {/* Language Switcher Pill */}
+            <div className="flex items-center gap-0.5 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[10px] sm:text-[11px] font-bold">
               {(["ar", "fr", "en"] as const).map((l) => (
                 <button
                   key={l}
                   onClick={() => setLang(l)}
-                  className={`px-2 py-0.5 rounded-md uppercase transition-all ${
+                  className={`px-1.5 sm:px-2 py-0.5 rounded-md uppercase transition-all ${
                     lang === l
                       ? "bg-white text-[#0c3b2e] shadow-2xs font-extrabold"
                       : "text-neutral-500 hover:text-neutral-900"
@@ -199,11 +199,11 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
             {/* Notification Bell with Red Badge */}
             <NotificationBell />
 
-            {/* User Profile Avatar with Gold Border and Initial (matching screenshot) */}
+            {/* User Profile Avatar with Gold Border and Initial */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2 p-0.5 rounded-full hover:opacity-90 transition-opacity focus:outline-none">
-                  <div className="w-9 h-9 rounded-full bg-[#0c3b2e] text-[#d4af37] border-2 border-[#d4af37]/60 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0c3b2e] text-[#d4af37] border-2 border-[#d4af37]/60 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs">
                     {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
                   </div>
                 </button>
@@ -372,7 +372,7 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
       </Dialog>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main className="flex-1 max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-6 py-5 sm:py-8">
         {title && (
           <div className="mb-6">
             <h1 className="text-xl sm:text-2xl font-bold text-neutral-900" style={{ fontFamily: "Cairo, sans-serif" }}>

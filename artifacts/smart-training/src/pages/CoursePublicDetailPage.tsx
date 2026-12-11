@@ -663,7 +663,10 @@ export default function CoursePublicDetailPage() {
                 <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
                   {realReviewCount > 0 ? (
                     <>
-                      <span className="text-amber-500">★ {realAvgRating}</span>
+                      <span className="text-amber-500 inline-flex items-center gap-1">
+                        <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                        {realAvgRating}
+                      </span>
                       <span className="text-muted-foreground text-xs font-normal">
                         ({realReviewCount} {{ ar: "تقييم", fr: "avis", en: "reviews" }[lang]})
                       </span>

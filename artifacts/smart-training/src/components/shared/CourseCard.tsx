@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n";
-import { Clock, Users, Star, Lock, CheckCircle2, Briefcase, Megaphone, Wallet, Laptop, MessageCircle, Rocket, BarChart3, Palette, Sprout, BookOpen, type LucideIcon } from "lucide-react";
+import { Clock, Users, Star, Lock, CheckCircle2, Briefcase, Megaphone, Wallet, Laptop, MessageCircle, Rocket, BarChart3, Palette, Sprout, BookOpen, Globe, type LucideIcon } from "lucide-react";
+import { FlagDZ, FlagSA, FlagEG, FlagMA, FlagTN, FlagKW, FlagJO } from "@/components/student/PortalIllustrations";
 
 interface Course {
   id: number;
@@ -21,15 +22,15 @@ interface Course {
   isPurchased?: boolean;
 }
 
-const countryFlagMap: Record<string, string> = {
-  dz: "🇩🇿",
-  sa: "🇸🇦",
-  eg: "🇪🇬",
-  ma: "🇲🇦",
-  tn: "🇹🇳",
-  kw: "🇰🇼",
-  jo: "🇯🇴",
-  all: "🌐",
+const countryFlagMap: Record<string, React.ReactNode> = {
+  dz: <FlagDZ className="w-4 h-3 rounded-[2px]" />,
+  sa: <FlagSA className="w-4 h-3 rounded-[2px]" />,
+  eg: <FlagEG className="w-4 h-3 rounded-[2px]" />,
+  ma: <FlagMA className="w-4 h-3 rounded-[2px]" />,
+  tn: <FlagTN className="w-4 h-3 rounded-[2px]" />,
+  kw: <FlagKW className="w-4 h-3 rounded-[2px]" />,
+  jo: <FlagJO className="w-4 h-3 rounded-[2px]" />,
+  all: <Globe className="w-3.5 h-3.5 text-white" />,
 };
 
 interface CourseCardProps {

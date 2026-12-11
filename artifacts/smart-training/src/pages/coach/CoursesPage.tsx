@@ -12,17 +12,18 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, BookOpen, Users, Search, Edit, Trash2, List, CreditCard, Clock } from "lucide-react";
+import { Plus, BookOpen, Users, Search, Edit, Trash2, List, CreditCard, Clock, Globe } from "lucide-react";
+import { FlagDZ, FlagSA, FlagEG, FlagMA, FlagTN, FlagKW, FlagJO } from "@/components/student/PortalIllustrations";
 
-const countryFlagMap: Record<string, { ar: string; fr: string; en: string; flag: string }> = {
-  dz: { ar: "الجزائر", fr: "Algérie", en: "Algeria", flag: "🇩🇿" },
-  sa: { ar: "السعودية", fr: "Arabie Saoudite", en: "Saudi Arabia", flag: "🇸🇦" },
-  eg: { ar: "مصر", fr: "Égypte", en: "Egypt", flag: "🇪🇬" },
-  ma: { ar: "المغرب", fr: "Maroc", en: "Morocco", flag: "🇲🇦" },
-  tn: { ar: "تونس", fr: "Tunisie", en: "Tunisia", flag: "🇹🇳" },
-  kw: { ar: "الكويت", fr: "Koweït", en: "Kuwait", flag: "🇰🇼" },
-  jo: { ar: "الأردن", fr: "Jordanie", en: "Jordan", flag: "🇯🇴" },
-  all: { ar: "جميع الدول", fr: "Tous pays", en: "All countries", flag: "🌐" },
+const countryFlagMap: Record<string, { ar: string; fr: string; en: string; flag: React.ReactNode }> = {
+  dz: { ar: "الجزائر", fr: "Algérie", en: "Algeria", flag: <FlagDZ className="w-3.5 h-2.5 rounded-[1px]" /> },
+  sa: { ar: "السعودية", fr: "Arabie Saoudite", en: "Saudi Arabia", flag: <FlagSA className="w-3.5 h-2.5 rounded-[1px]" /> },
+  eg: { ar: "مصر", fr: "Égypte", en: "Egypt", flag: <FlagEG className="w-3.5 h-2.5 rounded-[1px]" /> },
+  ma: { ar: "المغرب", fr: "Maroc", en: "Morocco", flag: <FlagMA className="w-3.5 h-2.5 rounded-[1px]" /> },
+  tn: { ar: "تونس", fr: "Tunisie", en: "Tunisia", flag: <FlagTN className="w-3.5 h-2.5 rounded-[1px]" /> },
+  kw: { ar: "الكويت", fr: "Koweït", en: "Kuwait", flag: <FlagKW className="w-3.5 h-2.5 rounded-[1px]" /> },
+  jo: { ar: "الأردن", fr: "Jordanie", en: "Jordan", flag: <FlagJO className="w-3.5 h-2.5 rounded-[1px]" /> },
+  all: { ar: "جميع الدول", fr: "Tous pays", en: "All countries", flag: <Globe className="w-3 h-3 text-emerald-700" /> },
 };
 
 export default function CoachCoursesPage() {

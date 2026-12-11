@@ -15,6 +15,12 @@ export function TamayuzDigitalLogo({ className = "h-10", showText = true, light 
     en: "Digital Tamayuz Platform",
   }[lang];
 
+  const shortName = {
+    ar: "التميز",
+    fr: "Tamayuz",
+    en: "Tamayuz",
+  }[lang];
+
   const brandMotto = {
     ar: "معرفة · تقدم · توجيه",
     fr: "Savoir · Progrès · Mentorat",
@@ -22,11 +28,11 @@ export function TamayuzDigitalLogo({ className = "h-10", showText = true, light 
   }[lang];
 
   return (
-    <div className={`flex items-center gap-2.5 ${light ? "text-white" : "text-[#0c3b2e]"}`}>
+    <div className={`flex items-center gap-2 sm:gap-2.5 min-w-0 ${light ? "text-white" : "text-[#0c3b2e]"}`}>
       {/* Official Emblem: Book with sprouting wisdom branches */}
       <svg
         viewBox="0 0 100 100"
-        className={`w-10 h-10 shrink-0 ${className}`}
+        className={`w-8 h-8 sm:w-10 sm:h-10 shrink-0 ${className}`}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
@@ -62,15 +68,16 @@ export function TamayuzDigitalLogo({ className = "h-10", showText = true, light 
       </svg>
 
       {showText && (
-        <div className={`flex flex-col leading-tight ${isRTL ? "text-right" : "text-left"}`}>
+        <div className={`flex flex-col leading-tight min-w-0 ${isRTL ? "text-right" : "text-left"}`}>
           <span
-            className="text-base font-black tracking-tight"
+            className="text-sm sm:text-base font-black tracking-tight whitespace-nowrap"
             style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
           >
-            {brandName}
+            <span className="xl:hidden">{shortName}</span>
+            <span className="hidden xl:inline">{brandName}</span>
           </span>
           <span
-            className={`text-[10px] font-semibold tracking-wider ${
+            className={`hidden sm:block text-[10px] font-semibold tracking-wider whitespace-nowrap ${
               light ? "text-neutral-300" : "text-[#1b5e43]"
             }`}
             style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
