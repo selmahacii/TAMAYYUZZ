@@ -166,7 +166,8 @@ export default function AdminCoachesPage() {
     approveMutation.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetAdminCoachesQueryKey() });
-        toast({ title: `${name} ${{ ar: "تمت الموافقة عليه", fr: "approuvée", en: "approved" }[lang]}` });
+        setInspectCoach((prev: any) => (prev && prev.id === id ? { ...prev, isApproved: true } : prev));
+        toast({ title: `${name} ${{ ar: "تم تأكيد انضمامه", fr: "adhésion confirmée", en: "membership confirmed" }[lang]}` });
       },
       onError: () => toast({ title: "Erreur", variant: "destructive" }),
     });
@@ -227,7 +228,7 @@ export default function AdminCoachesPage() {
           </div>
         </div>
         
-        <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start md:justify-end">
           <Button
             size="sm"
             variant="outline"
@@ -240,15 +241,22 @@ export default function AdminCoachesPage() {
 
           {showActions && (
             <>
-              <Button size="sm" className="gap-1.5 text-xs font-bold bg-neutral-900 hover:bg-neutral-800 text-white"
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 text-xs font-bold bg-[#0c3b2e] hover:bg-[#082920] text-white shadow-xs"
                 onClick={() => handleApprove(coach.id, coach.name)}
-                disabled={approveMutation.isPending}>
+                disabled={approveMutation.isPending}
+              >
                 <CheckCircle className="w-3.5 h-3.5" />
-                {{ ar: "موافقة", fr: "Approuver", en: "Approve" }[lang]}
+                {{ ar: "تأكيد الانضمام", fr: "Confirmer l'adhésion", en: "Confirm Membership" }[lang]}
               </Button>
-              <Button size="sm" variant="outline" className="gap-1.5 text-xs border-red-200 text-red-700 hover:bg-red-50 bg-red-50/30"
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 text-xs border-red-200 text-red-700 hover:bg-red-50 bg-red-50/30"
                 onClick={() => setPendingReject({ id: coach.id, name: coach.name })}
-                disabled={rejectMutation.isPending}>
+                disabled={rejectMutation.isPending}
+              >
                 <XCircle className="w-3.5 h-3.5" />
                 {{ ar: "رفض", fr: "Rejeter", en: "Reject" }[lang]}
               </Button>
@@ -1340,13 +1348,40 @@ export default function AdminCoachesPage() {
               </div>
 
               {/* Footer */}
-              <div className="p-4 border-t border-border bg-neutral-50 flex justify-between items-center shrink-0">
+              <div className="p-4 border-t border-border bg-neutral-50 flex flex-wrap justify-between items-center gap-3 shrink-0">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span>Dossier formateur certifié Tamayuz</span>
                 </div>
-                <Button onClick={() => setInspectCoach(null)} size="sm" variant="outline" className="text-xs font-semibold bg-white">
-                  {{ ar: "إغلاق", fr: "Fermer le dossier", en: "Close" }[lang]}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!inspectCoach.isApproved && (
+                    <>
+                      <Button
+                        size="sm"
+                        className="h-8 gap-1.5 text-xs font-bold bg-[#0c3b2e] hover:bg-[#082920] text-white shadow-xs"
+                        onClick={() => handleApprove(inspectCoach.id, inspectCoach.name)}
+                        disabled={approveMutation.isPending}
+                      >
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        {{ ar: "تأكيد الانضمام", fr: "Confirmer l'adhésion", en: "Confirm Membership" }[lang]}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1.5 text-xs border-red-200 text-red-700 hover:bg-red-50 bg-red-50/30"
+                        onClick={() => {
+                          setPendingReject({ id: inspectCoach.id, name: inspectCoach.name });
+                        }}
+                        disabled={rejectMutation.isPending}
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        {{ ar: "رفض", fr: "Rejeter", en: "Reject" }[lang]}
+                      </Button>
+                    </>
+                  )}
+                  <Button onClick={() => setInspectCoach(null)} size="sm" variant="outline" className="h-8 text-xs font-semibold bg-white">
+                    {{ ar: "إغلاق", fr: "Fermer le dossier", en: "Close" }[lang]}
+                  </Button>
+                </div>
               </div>
             </div>
           )}

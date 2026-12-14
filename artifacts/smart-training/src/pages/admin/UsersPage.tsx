@@ -40,6 +40,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [changingRole, setChangingRole] = useState<number | null>(null);
+  const [approvingCoachId, setApprovingCoachId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AppUser | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -106,6 +107,37 @@ export default function AdminUsersPage() {
     } finally {
       setDeleting(null);
       setPendingDelete(null);
+    }
+  };
+
+  const handleApproveCoach = async (targetUser: AppUser, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setApprovingCoachId(targetUser.id);
+    try {
+      const res = await fetch(`${BASE}/api/admin/coaches/${targetUser.id}/approve`, {
+        method: "POST",
+        headers,
+      });
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, isApproved: true } : u)));
+        setUserActivities((prev: any) =>
+          prev && prev.user?.id === targetUser.id
+            ? { ...prev, user: { ...prev.user, isApproved: true } }
+            : prev
+        );
+        toast({
+          title: `${targetUser.name} ${{
+            ar: "تم تأكيد انضمامه",
+            fr: "adhésion confirmée",
+            en: "membership confirmed",
+          }[lang]}`,
+        });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast({ title: "Erreur", description: err.error || "Échec", variant: "destructive" });
+      }
+    } finally {
+      setApprovingCoachId(null);
     }
   };
 
@@ -277,6 +309,23 @@ export default function AdminUsersPage() {
                   <span>#{user.id} · {formatDateOnly(user.createdAt)}</span>
                 </div>
 
+                {/* Direct Coach Membership Confirmation Button */}
+                {user.role === "coach" && !user.isApproved && (
+                  <Button
+                    size="sm"
+                    onClick={(e) => handleApproveCoach(user, e)}
+                    disabled={approvingCoachId === user.id}
+                    className="h-8 gap-1.5 text-xs font-bold bg-[#0c3b2e] hover:bg-[#082920] text-white shrink-0 shadow-xs"
+                  >
+                    {approvingCoachId === user.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    )}
+                    {{ ar: "تأكيد الانضمام", fr: "Confirmer l'adhésion", en: "Confirm Membership" }[lang]}
+                  </Button>
+                )}
+
                 {/* Inspect Action Badge */}
                 <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-100 group-hover:bg-black group-hover:text-white text-neutral-800 text-xs font-bold transition-colors shrink-0">
                   <Activity className="w-3.5 h-3.5" />
@@ -364,9 +413,26 @@ export default function AdminUsersPage() {
                               <CheckCircle2 className="w-3 h-3" />{{ ar: "حساب معتمد", fr: "Compte vérifié", en: "Verified account" }[lang]}
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                              <Clock className="w-3 h-3" />{{ ar: "قيد المراجعة", fr: "En attente d'approbation", en: "Pending review" }[lang]}
-                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <Clock className="w-3 h-3" />{{ ar: "قيد المراجعة", fr: "En attente d'approbation", en: "Pending review" }[lang]}
+                              </span>
+                              {userActivities.user.role === "coach" && (
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleApproveCoach(userActivities.user)}
+                                  disabled={approvingCoachId === userActivities.user.id}
+                                  className="h-7 gap-1 text-[11px] font-bold bg-[#0c3b2e] hover:bg-[#082920] text-white shadow-xs"
+                                >
+                                  {approvingCoachId === userActivities.user.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  )}
+                                  {{ ar: "تأكيد الانضمام", fr: "Confirmer l'adhésion", en: "Confirm Membership" }[lang]}
+                                </Button>
+                              )}
+                            </div>
                           )}
                         </div>
 
