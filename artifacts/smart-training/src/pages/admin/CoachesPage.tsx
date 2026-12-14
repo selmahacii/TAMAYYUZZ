@@ -169,7 +169,17 @@ export default function AdminCoachesPage() {
         setInspectCoach((prev: any) => (prev && prev.id === id ? { ...prev, isApproved: true } : prev));
         toast({ title: `${name} ${{ ar: "تم تأكيد انضمامه", fr: "adhésion confirmée", en: "membership confirmed" }[lang]}` });
       },
-      onError: () => toast({ title: "Erreur", variant: "destructive" }),
+      onError: (err: any) => {
+        queryClient.invalidateQueries({ queryKey: getGetAdminCoachesQueryKey() });
+        if (err?.status === 409 || String(err?.message || "").includes("409")) {
+          setInspectCoach((prev: any) => (prev && prev.id === id ? { ...prev, isApproved: true } : prev));
+          toast({
+            title: { ar: "تمت المعالجة مسبقاً", fr: "Déjà confirmé par un autre administrateur", en: "Already confirmed by another admin" }[lang],
+          });
+        } else {
+          toast({ title: "Erreur", variant: "destructive" });
+        }
+      },
     });
   };
 

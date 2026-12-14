@@ -1,6 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, MutationCache } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/context/AuthContext";
@@ -71,8 +71,31 @@ function PageLoader() {
   );
 }
 
+const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tamayuz_sync") : null;
+
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      syncChannel?.postMessage({ type: "invalidate" });
+    },
+    onError: (error: any) => {
+      // On 409 Conflict (already processed by another admin/user), immediately refresh stale data
+      if (error?.status === 409 || String(error?.message || "").includes("409")) {
+        queryClient.invalidateQueries();
+        syncChannel?.postMessage({ type: "invalidate" });
+      }
+    },
+  }),
+  defaultOptions: {
+    queries: {
+      retry: false,
+      staleTime: 5_000,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      refetchInterval: 10_000,
+      refetchIntervalInBackground: false,
+    },
+  },
 });
 
 // The public course detail page (/course/:id) is the single, canonical
@@ -159,6 +182,17 @@ function Router() {
 }
 
 function App() {
+  useEffect(() => {
+    if (!syncChannel) return;
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.data?.type === "invalidate") {
+        queryClient.invalidateQueries();
+      }
+    };
+    syncChannel.addEventListener("message", onMessage);
+    return () => syncChannel.removeEventListener("message", onMessage);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

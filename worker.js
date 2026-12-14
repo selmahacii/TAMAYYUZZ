@@ -2097,9 +2097,13 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const coachId = parseInt(coachApproveMatch[1]);
-          const updated = await queryNeon("UPDATE users SET is_approved = true WHERE id = $1 RETURNING *;", [coachId]);
-          if (updated.length === 0) return jsonResponse({ error: "Coach introuvable" }, 404);
-          
+          const updated = await queryNeon("UPDATE users SET is_approved = true WHERE id = $1 AND is_approved = false RETURNING *;", [coachId]);
+          if (updated.length === 0) {
+            const existing = await queryNeon("SELECT id, is_approved FROM users WHERE id = $1 LIMIT 1;", [coachId]);
+            if (existing.length === 0) return jsonResponse({ error: "Coach introuvable" }, 404);
+            return jsonResponse({ error: "L'adhésion de ce formateur a déjà été confirmée par un autre administrateur.", alreadyProcessed: true }, 409);
+          }
+
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES ($1, 'APPROVE_COACH', 'user', $2, NOW());", [user.id, coachId]);
           await queryNeon("INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at) VALUES ($1, 'Profil Coach Validé !', 'Félicitations, votre candidature coach a été validée par le Superadmin Tamayuz.', 'success', '/coach/dashboard', false, NOW());", [coachId]);
           return jsonResponse(formatUser(updated[0]));
@@ -2475,8 +2479,12 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const courseId = parseInt(coursePubMatch[1]);
-          const updated = await queryNeon("UPDATE courses SET is_published = true WHERE id = $1 RETURNING *;", [courseId]);
-          if (updated.length === 0) return jsonResponse({ error: "Cours introuvable" }, 404);
+          const updated = await queryNeon("UPDATE courses SET is_published = true WHERE id = $1 AND is_published = false RETURNING *;", [courseId]);
+          if (updated.length === 0) {
+            const existing = await queryNeon("SELECT id FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
+            if (existing.length === 0) return jsonResponse({ error: "Cours introuvable" }, 404);
+            return jsonResponse({ error: "Ce cours a déjà été publié par un autre administrateur.", alreadyProcessed: true }, 409);
+          }
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES ($1, 'PUBLISH_COURSE', 'course', $2, NOW());", [user.id, courseId]);
           return jsonResponse(updated[0]);
         }
@@ -2487,8 +2495,12 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const courseId = parseInt(courseUnpubMatch[1]);
-          const updated = await queryNeon("UPDATE courses SET is_published = false WHERE id = $1 RETURNING *;", [courseId]);
-          if (updated.length === 0) return jsonResponse({ error: "Cours introuvable" }, 404);
+          const updated = await queryNeon("UPDATE courses SET is_published = false WHERE id = $1 AND is_published = true RETURNING *;", [courseId]);
+          if (updated.length === 0) {
+            const existing = await queryNeon("SELECT id FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
+            if (existing.length === 0) return jsonResponse({ error: "Cours introuvable" }, 404);
+            return jsonResponse({ error: "Ce cours a déjà été dépublié par un autre administrateur.", alreadyProcessed: true }, 409);
+          }
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES ($1, 'UNPUBLISH_COURSE', 'course', $2, NOW());", [user.id, courseId]);
           return jsonResponse(updated[0]);
         }
@@ -3205,15 +3217,21 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const purchaseId = parseInt(purchaseVerifyMatch[1]);
-          const pRows = await queryNeon("SELECT * FROM purchases WHERE id = $1 LIMIT 1;", [purchaseId]);
-          if (pRows.length === 0) return jsonResponse({ error: "Achat introuvable" }, 404);
-          const purchase = pRows[0];
+          const updated = await queryNeon(
+            "UPDATE purchases SET status = 'paid', rejection_reason = NULL, paid_at = NOW() WHERE id = $1 AND status != 'paid' RETURNING *;",
+            [purchaseId]
+          );
+          if (updated.length === 0) {
+            const pRows = await queryNeon("SELECT id, status FROM purchases WHERE id = $1 LIMIT 1;", [purchaseId]);
+            if (pRows.length === 0) return jsonResponse({ error: "Achat introuvable" }, 404);
+            return jsonResponse({ error: "Ce paiement a déjà été validé par un autre administrateur.", alreadyProcessed: true }, 409);
+          }
+          const purchase = updated[0];
 
-          await queryNeon("UPDATE purchases SET status = 'paid', rejection_reason = NULL, paid_at = NOW() WHERE id = $1;", [purchaseId]);
           await queryNeon("INSERT INTO enrollments (user_id, course_id, enrolled_at) VALUES ($1, $2, NOW()) ON CONFLICT DO NOTHING;", [purchase.user_id, purchase.course_id]);
           await queryNeon("UPDATE invoices SET status = 'paid', paid_at = NOW() WHERE purchase_id = $1;", [purchaseId]);
 
-          // Coach commission
+          // Coach commission (only inserted once due to atomic status guard above)
           const [cRow] = await queryNeon("SELECT coach_id FROM courses WHERE id = $1 LIMIT 1;", [purchase.course_id]);
           if (cRow) {
             const commAmount = (parseFloat(purchase.amount) * 0.70).toFixed(2);
@@ -3243,11 +3261,17 @@ export default {
           const body = await request.json().catch(() => ({}));
           const reason = body.reason || "Reçu non conforme ou illisible";
 
-          const pRows = await queryNeon("SELECT * FROM purchases WHERE id = $1 LIMIT 1;", [purchaseId]);
-          if (pRows.length === 0) return jsonResponse({ error: "Achat introuvable" }, 404);
-          const purchase = pRows[0];
+          const updated = await queryNeon(
+            "UPDATE purchases SET status = 'rejected', rejection_reason = $1, updated_at = NOW() WHERE id = $2 AND status NOT IN ('paid', 'rejected') RETURNING *;",
+            [reason, purchaseId]
+          );
+          if (updated.length === 0) {
+            const pRows = await queryNeon("SELECT id, status FROM purchases WHERE id = $1 LIMIT 1;", [purchaseId]);
+            if (pRows.length === 0) return jsonResponse({ error: "Achat introuvable" }, 404);
+            return jsonResponse({ error: "Cette transaction a déjà été traitée par un autre administrateur.", alreadyProcessed: true }, 409);
+          }
+          const purchase = updated[0];
 
-          await queryNeon("UPDATE purchases SET status = 'rejected', rejection_reason = $1, updated_at = NOW() WHERE id = $2;", [reason, purchaseId]);
           await queryNeon("UPDATE invoices SET status = 'cancelled' WHERE purchase_id = $1;", [purchaseId]);
 
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'REJECT_PURCHASE', 'purchase', $2, $3, NOW());", [
@@ -3546,9 +3570,13 @@ export default {
           const updated = await queryNeon(`
             UPDATE price_requests
             SET status = $1, admin_response = $2, counter_price = $3, resolved_at = NOW()
-            WHERE id = $4
+            WHERE id = $4 AND status = 'pending'
             RETURNING *;
           `, [status, adminResponse || null, counterPrice || null, prId]);
+
+          if (updated.length === 0) {
+            return jsonResponse({ error: "Cette demande de tarif a déjà été traitée par un autre administrateur.", alreadyProcessed: true }, 409);
+          }
 
           return jsonResponse(updated[0]);
         }
@@ -3714,9 +3742,15 @@ export default {
           const updated = await queryNeon(`
             UPDATE payouts
             SET status = $1, processed_at = CASE WHEN $1 = 'processed' THEN NOW() ELSE processed_at END
-            WHERE id = $2
+            WHERE id = $2 AND status IS DISTINCT FROM $1
             RETURNING *;
           `, [status, payoutId]);
+
+          if (updated.length === 0) {
+            const existing = await queryNeon("SELECT id FROM payouts WHERE id = $1 LIMIT 1;", [payoutId]);
+            if (existing.length === 0) return jsonResponse({ error: "Versement introuvable" }, 404);
+            return jsonResponse({ error: "Ce versement a déjà ce statut (mis à jour par un autre administrateur).", alreadyProcessed: true }, 409);
+          }
 
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'UPDATE_PAYOUT_STATUS', 'payout', $2, $3, NOW());", [
             user.id,

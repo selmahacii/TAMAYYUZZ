@@ -57,16 +57,38 @@ export default function AdminUsersPage() {
   const token = localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
   const headers = { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
 
-  const fetchUsers = async () => {
-    setLoading(true);
+  const fetchUsers = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(`${BASE}/api/admin/users`, { headers });
       const data = await res.json();
       if (Array.isArray(data)) setUsers(data);
-    } finally { setLoading(false); }
+    } finally {
+      if (!silent) setLoading(false);
+    }
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => {
+    fetchUsers();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") fetchUsers(true);
+    }, 10_000);
+    const onFocus = () => fetchUsers(true);
+    window.addEventListener("focus", onFocus);
+
+    const ch = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tamayuz_sync") : null;
+    const onSync = (ev: MessageEvent) => {
+      if (ev.data?.type === "invalidate") fetchUsers(true);
+    };
+    ch?.addEventListener("message", onSync);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      ch?.removeEventListener("message", onSync);
+      ch?.close();
+    };
+  }, []);
 
   const loadUserActivities = async (userId: number) => {
     setSelectedUserId(userId);
@@ -125,6 +147,11 @@ export default function AdminUsersPage() {
             ? { ...prev, user: { ...prev.user, isApproved: true } }
             : prev
         );
+        if (typeof BroadcastChannel !== "undefined") {
+          const ch = new BroadcastChannel("tamayuz_sync");
+          ch.postMessage({ type: "invalidate" });
+          ch.close();
+        }
         toast({
           title: `${targetUser.name} ${{
             ar: "تم تأكيد انضمامه",
@@ -134,7 +161,15 @@ export default function AdminUsersPage() {
         });
       } else {
         const err = await res.json().catch(() => ({}));
-        toast({ title: "Erreur", description: err.error || "Échec", variant: "destructive" });
+        if (res.status === 409) {
+          fetchUsers(true);
+          toast({
+            title: { ar: "تمت المعالجة مسبقاً", fr: "Déjà traité", en: "Already processed" }[lang],
+            description: err.error,
+          });
+        } else {
+          toast({ title: "Erreur", description: err.error || "Échec", variant: "destructive" });
+        }
       }
     } finally {
       setApprovingCoachId(null);
