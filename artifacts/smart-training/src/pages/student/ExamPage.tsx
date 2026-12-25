@@ -37,7 +37,7 @@ export default function StudentExamPage() {
     try {
       const res = await fetch(`${BASE}/api/courses/${courseId}/exam`, { headers });
       const data = await res.json();
-      if (!res.ok) { setLoadError(data.error ?? "Erreur"); return; }
+      if (!res.ok) { setLoadError(data.error ?? ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang])); return; }
       setExam(data);
       setAnswers(new Array(data.questions.length).fill(null));
     } catch {
@@ -82,7 +82,7 @@ export default function StudentExamPage() {
 
   if (loading) return (
     <StudentLayout>
-      <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>
+      <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>
     </StudentLayout>
   );
 
@@ -91,7 +91,7 @@ export default function StudentExamPage() {
       <div className="text-center py-24 bg-white border border-border rounded-2xl">
         <XCircle className="w-12 h-12 text-rose-400 mx-auto mb-4" />
         <h3 className="text-lg font-bold text-foreground mb-2">{loadError}</h3>
-        <Button onClick={() => setLocation(`/student/learn/${courseId}`)} className="mt-4 bg-black hover:bg-black/90 text-white font-bold">
+        <Button onClick={() => setLocation(`/student/learn/${courseId}`)} className="mt-4 bg-primary hover:bg-primary/90 text-white font-bold">
           {{ ar: "العودة إلى الدورة", fr: "Retour à la formation", en: "Back to course" }[lang]}
         </Button>
       </div>
@@ -107,7 +107,7 @@ export default function StudentExamPage() {
           ) : (
             <XCircle className="w-16 h-16 text-rose-400 mx-auto mb-4" />
           )}
-          <h2 className="text-2xl font-black text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h2 className="text-2xl font-black text-foreground mb-2">
             {result.passed
               ? { ar: "مبروك، لقد نجحتِ!", fr: "Félicitations, vous avez réussi !", en: "Congratulations, you passed!" }[lang]
               : { ar: "لم تحصلي على النسبة المطلوبة", fr: "Vous n'avez pas atteint le seuil requis", en: "You didn't reach the required score" }[lang]}
@@ -118,15 +118,15 @@ export default function StudentExamPage() {
           </p>
 
           {result.passed && result.certificate ? (
-            <Button onClick={() => setLocation(`/certificate/${result.certificate!.certificateCode}`)} className="mt-6 gap-2 font-bold bg-neutral-900 hover:bg-neutral-800 text-white">
+            <Button onClick={() => setLocation(`/certificate/${result.certificate!.certificateCode}`)} className="mt-6 gap-2 font-bold bg-primary hover:bg-primary/90 text-white">
               <Award className="w-4 h-4" /> {{ ar: "عرض شهادتي", fr: "Voir mon certificat", en: "View my certificate" }[lang]}
             </Button>
           ) : (
             <div className="flex items-center justify-center gap-3 mt-6">
               <Button onClick={() => setLocation(`/student/learn/${courseId}`)} variant="outline" className="gap-2 font-bold">
-                <ArrowLeft className="w-4 h-4" /> {{ ar: "مراجعة الدروس", fr: "Revoir les leçons", en: "Review lessons" }[lang]}
+                <ArrowLeft className="rtl:rotate-180 w-4 h-4" /> {{ ar: "مراجعة الدروس", fr: "Revoir les leçons", en: "Review lessons" }[lang]}
               </Button>
-              <Button onClick={retake} className="gap-2 font-bold bg-neutral-900 hover:bg-neutral-800 text-white">
+              <Button onClick={retake} className="gap-2 font-bold bg-primary hover:bg-primary/90 text-white">
                 <RotateCcw className="w-4 h-4" /> {{ ar: "إعادة المحاولة", fr: "Retenter l'examen", en: "Retake the exam" }[lang]}
               </Button>
             </div>
@@ -140,11 +140,11 @@ export default function StudentExamPage() {
     <StudentLayout>
       <div className="max-w-2xl mx-auto">
         <button onClick={() => setLocation(`/student/learn/${courseId}`)} className="flex items-center gap-2 text-muted-foreground hover:text-foreground text-sm mb-6 transition-colors">
-          <ArrowLeft className="w-4 h-4" /> {{ ar: "رجوع", fr: "Retour", en: "Back" }[lang]}
+          <ArrowLeft className="rtl:rotate-180 w-4 h-4" /> {{ ar: "رجوع", fr: "Retour", en: "Back" }[lang]}
         </button>
 
         <div className="bg-white border border-border rounded-2xl p-6 mb-6">
-          <h1 className="text-lg font-black text-foreground mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h1 className="text-lg font-black text-foreground mb-1">
             {{ ar: "الامتحان النهائي", fr: "Examen final", en: "Final exam" }[lang]}
           </h1>
           <p className="text-muted-foreground text-xs">
@@ -155,7 +155,7 @@ export default function StudentExamPage() {
         <div className="space-y-4">
           {exam?.questions.map((q, qi) => (
             <div key={qi} className="bg-white border border-border rounded-2xl p-5">
-              <h3 className="text-sm font-bold text-foreground mb-3" style={{ fontFamily: "Cairo, sans-serif" }}>
+              <h3 className="text-sm font-bold text-foreground mb-3">
                 {qi + 1}. {q.question}
               </h3>
               <div className="space-y-2">
@@ -163,7 +163,7 @@ export default function StudentExamPage() {
                   const selected = answers[qi] === oi;
                   return (
                     <button key={oi} onClick={() => setAnswers((a) => a.map((v, i) => i === qi ? oi : v))}
-                      className={`w-full flex items-center gap-2 text-left px-4 py-3 rounded-xl text-sm transition-all border ${selected ? "border-neutral-900 bg-neutral-50 font-semibold text-foreground" : "border-border bg-white text-foreground/70 hover:bg-muted/40"}`}>
+                      className={`w-full flex items-center gap-2 text-start px-4 py-3 rounded-xl text-sm transition-all border ${selected ? "border-primary bg-neutral-50 font-semibold text-foreground" : "border-border bg-white text-foreground/70 hover:bg-muted/40"}`}>
                       {selected ? <CheckCircle className="w-4 h-4 shrink-0" /> : <Circle className="w-4 h-4 shrink-0 text-muted-foreground/40" />}
                       <span>{opt}</span>
                     </button>
@@ -174,7 +174,7 @@ export default function StudentExamPage() {
           ))}
         </div>
 
-        <Button onClick={submit} disabled={submitting} className="w-full mt-6 py-3 font-bold bg-neutral-900 hover:bg-neutral-800 text-white gap-2">
+        <Button onClick={submit} disabled={submitting} className="w-full mt-6 py-3 font-bold bg-primary hover:bg-primary/90 text-white gap-2">
           {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
           {{ ar: "إرسال الامتحان", fr: "Soumettre l'examen", en: "Submit exam" }[lang]}
         </Button>

@@ -2,15 +2,14 @@ import { Request, Response, NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import jwt from "jsonwebtoken";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
-if (!process.env.SESSION_SECRET && process.env.NODE_ENV === "production") {
-  throw new Error("SESSION_SECRET must be set in production — refusing to start with an insecure default JWT secret.");
+// Sans secret configuré on refuse de démarrer, sauf en développement où un secret
+// aléatoire est tiré à chaque lancement : jamais de valeur connue d'avance.
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV !== "development") {
+  throw new Error("SESSION_SECRET doit être défini.");
 }
-if (!process.env.SESSION_SECRET) {
-  console.warn("[auth] SESSION_SECRET is not set — using an insecure default. Set SESSION_SECRET before deploying.");
-}
-export const JWT_SECRET = process.env.SESSION_SECRET ?? "dev-secret-change-me";
+export const JWT_SECRET: string = process.env.SESSION_SECRET ?? randomBytes(32).toString("hex");
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -34,6 +33,34 @@ export function signToken(userId: number, tokenVersion: number = 1): string {
   return jwt.sign({ sub: userId, v: tokenVersion, jti: randomUUID() }, JWT_SECRET, { expiresIn: "7d" });
 }
 
+async function userFromToken(token: string): Promise<AuthenticatedRequest["user"] | null> {
+  if (revokedTokens.has(token)) return null;
+  let payload: { sub: number; v?: number };
+  try {
+    payload = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] }) as unknown as { sub: number; v?: number };
+  } catch {
+    return null;
+  }
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      name: usersTable.name,
+      avatarUrl: usersTable.avatarUrl,
+      role: usersTable.role,
+      isApproved: usersTable.isApproved,
+      tokenVersion: usersTable.tokenVersion,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, payload.sub));
+  return user && payload.v === user.tokenVersion ? user : null;
+}
+
+/** Utilisateur connecté, ou null pour une visite anonyme. */
+export async function optionalUser(req: Request) {
+  const header = req.headers.authorization;
+  return header?.startsWith("Bearer ") ? userFromToken(header.slice(7)) : null;
+}
+
 export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
@@ -50,41 +77,14 @@ export async function requireAuth(
     return;
   }
 
-  if (revokedTokens.has(token)) {
-    res.status(401).json({ error: "Session révoquée, veuillez vous reconnecter" });
+  const user = await userFromToken(token);
+  if (!user) {
+    res.status(401).json({ error: "Session expirée, veuillez vous reconnecter" });
     return;
   }
 
-  try {
-    const payload = jwt.verify(token, JWT_SECRET) as unknown as { sub: number; v?: number };
-    const [user] = await db
-      .select({
-        id: usersTable.id,
-        name: usersTable.name,
-        avatarUrl: usersTable.avatarUrl,
-        role: usersTable.role,
-        isApproved: usersTable.isApproved,
-        tokenVersion: usersTable.tokenVersion,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.id, payload.sub));
-
-    if (!user) {
-      res.status(401).json({ error: "Unauthorized" });
-      return;
-    }
-
-    // Check token version if present in token payload
-    if (payload.v !== undefined && payload.v !== user.tokenVersion) {
-      res.status(401).json({ error: "Session invalidée suite à un changement de sécurité" });
-      return;
-    }
-
-    req.user = user;
-    next();
-  } catch {
-    res.status(401).json({ error: "Invalid token" });
-  }
+  req.user = user;
+  next();
 }
 
 export function requireRole(...roles: string[]) {

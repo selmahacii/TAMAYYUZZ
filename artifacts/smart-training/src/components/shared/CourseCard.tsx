@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n";
-import { Clock, Users, Star, Lock, CheckCircle2, Briefcase, Megaphone, Wallet, Laptop, MessageCircle, Rocket, BarChart3, Palette, Sprout, BookOpen, Globe, type LucideIcon } from "lucide-react";
+import { Clock, Users, Star, CheckCircle2, Briefcase, Megaphone, Wallet, Laptop, MessageCircle, Rocket, BarChart3, Palette, Sprout, BookOpen, Globe, type LucideIcon } from "lucide-react";
 import { FlagDZ, FlagSA, FlagEG, FlagMA, FlagTN, FlagKW, FlagJO } from "@/components/student/PortalIllustrations";
 
 interface Course {
@@ -15,11 +15,8 @@ interface Course {
   enrollmentCount: number;
   durationHours?: number | null;
   level: string;
-  isFree?: boolean;
-  price?: string | null;
-  currency?: string | null;
+  avgRating?: number | null;
   isEnrolled?: boolean;
-  isPurchased?: boolean;
 }
 
 const countryFlagMap: Record<string, React.ReactNode> = {
@@ -40,14 +37,14 @@ interface CourseCardProps {
 }
 
 const categoryConfig: Record<string, { color: string; bg: string; icon: LucideIcon }> = {
-  Business:             { color: "text-violet-700", bg: "bg-violet-100",  icon: Briefcase },
+  Business:             { color: "text-emerald-700", bg: "bg-emerald-100",  icon: Briefcase },
   Marketing:            { color: "text-pink-700",   bg: "bg-pink-100",    icon: Megaphone },
   Finance:              { color: "text-emerald-700", bg: "bg-emerald-100", icon: Wallet },
   Technology:           { color: "text-blue-700",   bg: "bg-blue-100",    icon: Laptop },
   Communication:        { color: "text-orange-700", bg: "bg-orange-100",  icon: MessageCircle },
   Entrepreneuriat:      { color: "text-amber-700",  bg: "bg-amber-100",   icon: Rocket },
   Management:           { color: "text-teal-700",   bg: "bg-teal-100",    icon: BarChart3 },
-  Design:               { color: "text-purple-700", bg: "bg-purple-100",  icon: Palette },
+  Design:               { color: "text-emerald-700", bg: "bg-emerald-100",  icon: Palette },
   "Personal Development": { color: "text-rose-700", bg: "bg-rose-100",   icon: Sprout },
 };
 
@@ -73,26 +70,13 @@ const gradients = [
 
 function getGradient(id: number) { return gradients[id % gradients.length]; }
 
-function PriceBadge({ isFree, price, currency, isEnrolled, isPurchased, lang }: { isFree?: boolean; price?: string | null; currency?: string | null; isEnrolled?: boolean; isPurchased?: boolean; lang: "ar" | "fr" | "en" }) {
-  if (isEnrolled || isPurchased) {
-    return (
-      <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 shadow-2xs">
-        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-        {{ ar: "مسجّلة", fr: "Inscrite", en: "Enrolled" }[lang]}
-      </span>
-    );
-  }
-  if (isFree === false && price && parseFloat(price) > 0) {
-    return (
-      <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100 shadow-2xs">
-        <Lock className="w-3 h-3 text-amber-600" />
-        {parseFloat(price).toLocaleString("fr-DZ")} {currency ?? "DZD"}
-      </span>
-    );
-  }
+function EnrolmentBadge({ enrolled, lang }: { enrolled?: boolean; lang: "ar" | "fr" | "en" }) {
   return (
-    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 shadow-2xs">
-      {{ ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]}
+    <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-100 shadow-2xs">
+      {enrolled && <CheckCircle2 className="w-3 h-3" />}
+      {enrolled
+        ? { ar: "مسجّلة", fr: "Inscrite", en: "Enrolled" }[lang]
+        : { ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]}
     </span>
   );
 }
@@ -105,12 +89,12 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
 
   const cardContent = (
     <div
-      className="group bg-card rounded-2xl border border-card-border overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5 cursor-pointer flex flex-col"
+      className="group bg-card rounded-2xl border border-card-border overflow-hidden hover:shadow-xl transition-all duration-300 motion-safe:hover:-translate-y-1 cursor-pointer flex flex-col h-full"
       data-testid={`card-course-${course.id}`}
     >
       <div className={`relative h-44 bg-gradient-to-br ${getGradient(course.id)} overflow-hidden`}>
         {course.imageUrl ? (
-          <img src={course.imageUrl} alt={course.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" />
+          <img src={course.imageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
             <CatIcon className="w-12 h-12 text-white/90" />
@@ -119,7 +103,7 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
 
-        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+        <div className="absolute top-3 start-3 flex items-center gap-1.5">
           <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${cat?.bg ?? "bg-gray-100"} ${cat?.color ?? "text-gray-700"} shadow-sm`}>
             {course.category}
           </span>
@@ -130,30 +114,25 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
           )}
         </div>
 
-        <div className="absolute top-3 right-3">
-          <PriceBadge
-            isFree={course.isFree}
-            price={course.price}
-            currency={course.currency}
-            isEnrolled={showPurchaseState ? course.isEnrolled : undefined}
-            isPurchased={showPurchaseState ? course.isPurchased : undefined}
-            lang={lang}
-          />
+        <div className="absolute top-3 end-3">
+          <EnrolmentBadge enrolled={showPurchaseState && course.isEnrolled} lang={lang} />
         </div>
 
-        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+        <div className="absolute bottom-3 start-3 end-3 flex items-center justify-between">
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg ${levelColors[course.level] ?? "bg-gray-100 text-gray-700"}`}>
             {levelLabel[course.level]?.[lang] ?? course.level}
           </span>
-          <div className="flex items-center gap-1 text-amber-300 text-xs">
-            <Star className="w-3 h-3 fill-current" />
-            <span className="font-semibold">4.{((course.id * 3 + 7) % 10)}</span>
-          </div>
+          {course.avgRating != null && (
+            <div className="flex items-center gap-1 text-gold text-xs">
+              <Star className="w-3 h-3 fill-current" />
+              <span className="font-semibold">{course.avgRating}</span>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-bold text-foreground line-clamp-2 mb-1.5 group-hover:text-primary transition-colors leading-snug" style={{ fontFamily: "Cairo, sans-serif" }}>
+        <h3 className="font-bold text-foreground line-clamp-2 mb-1.5 group-hover:text-primary transition-colors leading-snug">
           {course.title}
         </h3>
         <p className="text-muted-foreground text-xs mb-2 font-medium">
@@ -174,13 +153,9 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
             </span>
           </div>
           <div className="flex items-center gap-1 text-xs font-semibold text-primary">
-            {showPurchaseState && (course.isEnrolled || course.isPurchased) ? (
-              <span>{{ ar: "متابعة ←", fr: "Continuer →", en: "Continue →" }[lang]}</span>
-            ) : course.isFree === false && course.price && parseFloat(course.price) > 0 ? (
-              <span>{{ ar: "شراء ←", fr: "Acheter →", en: "Buy →" }[lang]}</span>
-            ) : (
-              <span>{{ ar: "التسجيل ←", fr: "S'inscrire →", en: "Enroll →" }[lang]}</span>
-            )}
+            {showPurchaseState && course.isEnrolled
+              ? { ar: "متابعة ←", fr: "Continuer →", en: "Continue →" }[lang]
+              : { ar: "التسجيل ←", fr: "S'inscrire →", en: "Enroll →" }[lang]}
           </div>
         </div>
       </div>

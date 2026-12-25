@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
 import { ArrowRight, ArrowLeft, GraduationCap, Users, TrendingUp } from "lucide-react";
-import { LogoMark } from "@/components/shared/LogoMark";
+import { Logo } from "@/components/shared/Logo";
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 
 const slides = [
   {
@@ -55,8 +56,10 @@ export default function OnboardingPage() {
   const [current, setCurrent] = useState(0);
   const [, setLocation] = useLocation();
   const { user, isLoading } = useAuth();
-  const { lang, setLang, isRTL } = useI18n();
+  const { lang, isRTL } = useI18n();
   const slide = slides[current];
+  useEffect(() => localStorage.setItem("onboarding_seen", "1"), []);
+
   const isLast = current === slides.length - 1;
 
   useEffect(() => {
@@ -67,28 +70,12 @@ export default function OnboardingPage() {
   }, [user, isLoading, setLocation]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white" dir={isRTL ? "rtl" : "ltr"}>
-      <div className="flex flex-col items-center justify-center flex-1 px-6 py-12">
+    <div className="min-h-dvh flex flex-col bg-background" dir={isRTL ? "rtl" : "ltr"}>
+      <div className="flex flex-col items-center justify-center flex-1 px-5 py-8 sm:py-12">
         <div className="w-full max-w-sm">
-          <div className="flex items-center justify-between mb-10">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white border border-border shadow-xs p-1">
-                <LogoMark className="w-full h-full object-contain" />
-              </div>
-              <span className="text-lg font-black text-foreground" style={{ fontFamily: "Cairo, sans-serif" }}>Tamayyuz</span>
-            </div>
-            <div className="flex items-center gap-1 rounded-lg p-0.5 bg-muted">
-              {(["ar", "fr", "en"] as const).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setLang(l)}
-                  className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase transition-all ${lang === l ? "bg-white text-black shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
+          <div className="flex items-center justify-between mb-8">
+            <Logo />
+            <LanguageSwitcher />
           </div>
 
           <div className="flex items-center justify-between mb-8">
@@ -110,21 +97,21 @@ export default function OnboardingPage() {
             </button>
           </div>
 
-          <div key={current} className="animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-8 mx-auto bg-black">
-              <slide.icon className="w-7 h-7 text-white" />
+          <div key={current} className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-8 mx-auto bg-primary">
+              <slide.icon className="w-7 h-7 text-gold" />
             </div>
 
             <div className="text-center mb-6">
-              <h2 className="text-2xl font-bold text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>{slide.title[lang]}</h2>
+              <h2 className="text-2xl font-bold text-foreground mb-2">{slide.title[lang]}</h2>
               <p className="text-muted-foreground text-sm leading-relaxed">{slide.description[lang]}</p>
             </div>
 
             <div className="space-y-2 mb-8">
               {slide.features[lang].map((f) => (
                 <div key={f} className="flex items-center gap-3 rounded-lg border border-border px-4 py-2.5">
-                  <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-black" />
-                  <span className="text-foreground text-sm" style={{ fontFamily: "Cairo, sans-serif" }}>{f}</span>
+                  <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-primary" />
+                  <span className="text-foreground text-sm">{f}</span>
                 </div>
               ))}
             </div>
@@ -134,9 +121,11 @@ export default function OnboardingPage() {
             {slides.map((_, i) => (
               <button
                 key={i}
+                type="button"
+                data-compact
                 onClick={() => setCurrent(i)}
                 className="h-1.5 rounded-full transition-all duration-300"
-                style={{ width: i === current ? "2.5rem" : "0.5rem", background: i === current ? "#000" : "hsl(var(--border))" }}
+                style={{ width: i === current ? "2.5rem" : "0.5rem", background: i === current ? "hsl(var(--primary))" : "hsl(var(--border))" }}
                 data-testid={`onboarding-dot-${i}`}
                 aria-label={`Slide ${i + 1}`}
               />
@@ -151,17 +140,17 @@ export default function OnboardingPage() {
                 onClick={() => setCurrent((c) => c - 1)}
                 data-testid="button-onboarding-back"
               >
-                <ArrowLeft className="w-4 h-4 mr-2" />
+                <ArrowLeft className="rtl:rotate-180 w-4 h-4 me-2" />
                 {{ ar: "السابق", fr: "Précédent", en: "Back" }[lang]}
               </Button>
             )}
             <Button
-              className="flex-1 h-11 rounded-lg font-bold text-sm bg-black hover:bg-black/90 text-white transition-all shadow-sm"
+              className="flex-1 h-11 rounded-lg font-bold text-sm bg-primary hover:bg-primary/90 text-white transition-all shadow-sm"
               onClick={() => isLast ? setLocation("/register") : setCurrent((c) => c + 1)}
               data-testid="button-onboarding-next"
             >
               {isLast ? { ar: "ابدأي الآن", fr: "Commencer", en: "Get started" }[lang] : { ar: "التالي", fr: "Suivant", en: "Next" }[lang]}
-              <ArrowRight className="w-4 h-4 ml-2" />
+              <ArrowRight className="rtl:rotate-180 w-4 h-4 ms-2" />
             </Button>
           </div>
         </div>

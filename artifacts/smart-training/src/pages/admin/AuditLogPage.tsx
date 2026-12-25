@@ -43,7 +43,7 @@ const ACTION_COLORS: Record<string, string> = {
   CREATE: "bg-emerald-50 text-emerald-700 border-emerald-200",
   UPDATE: "bg-blue-50 text-blue-700 border-blue-200",
   DELETE: "bg-rose-50 text-rose-700 border-rose-200",
-  APPROVE: "bg-purple-50 text-purple-700 border-purple-200",
+  APPROVE: "bg-emerald-50 text-emerald-700 border-emerald-200",
   REJECT: "bg-amber-50 text-amber-700 border-amber-200",
   PUBLISH: "bg-teal-50 text-teal-700 border-teal-200",
   UNPUBLISH: "bg-neutral-100 text-neutral-800 border-neutral-300",
@@ -116,22 +116,22 @@ export default function AdminAuditLogPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Search Input */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={{ ar: "البحث في السجل...", fr: "Filtrer les actions...", en: "Filter actions..." }[lang]}
-              className="pl-9 bg-white border-border text-foreground text-xs"
+              className="ps-9 bg-white border-border text-foreground text-xs"
             />
           </div>
 
           {/* Action Filter */}
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase shrink-0">Action:</span>
+            <span className="text-xs font-bold text-muted-foreground uppercase shrink-0">{{ ar: "العملية:", fr: "Action :", en: "Action:" }[lang]}</span>
             <select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-black text-xs capitalize"
+              className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-primary text-xs capitalize"
             >
               {uniqueActions.map((act) => (
                 <option key={act} value={act}>{act}</option>
@@ -141,11 +141,11 @@ export default function AdminAuditLogPage() {
 
           {/* Entity Filter */}
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase shrink-0">Entity:</span>
+            <span className="text-xs font-bold text-muted-foreground uppercase shrink-0">{{ ar: "العنصر:", fr: "Élément :", en: "Entity:" }[lang]}</span>
             <select
               value={entityFilter}
               onChange={(e) => setEntityFilter(e.target.value)}
-              className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-black text-xs capitalize"
+              className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-primary text-xs capitalize"
             >
               {uniqueEntities.map((ent) => (
                 <option key={ent} value={ent}>{ent}</option>
@@ -154,9 +154,9 @@ export default function AdminAuditLogPage() {
           </div>
         </div>
 
-        <div className="flex justify-between items-center text-[10px] text-muted-foreground font-semibold pt-1 border-t">
+        <div className="flex justify-between items-center text-xs text-muted-foreground font-semibold pt-1 border-t">
           <span>{filtered.length} / {logs.length} {{ ar: "إجراء معروض", fr: "actions affichées", en: "actions shown" }[lang]}</span>
-          <span>Page {page + 1}</span>
+          <span>{{ ar: "صفحة", fr: "Page", en: "Page" }[lang]} {page + 1}</span>
         </div>
       </div>
 
@@ -175,33 +175,33 @@ export default function AdminAuditLogPage() {
         <div className="space-y-4">
           <div className="bg-white border border-border rounded-xl overflow-hidden shadow-2xs">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-start border-collapse text-xs">
                 <thead>
                   <tr className="bg-muted/40 border-b border-border text-muted-foreground font-bold">
                     <th className="p-4">{{ ar: "الإجراء", fr: "Action", en: "Action" }[lang]}</th>
                     <th className="p-4">{{ ar: "الكيان", fr: "Entité", en: "Entity" }[lang]}</th>
                     <th className="p-4">{{ ar: "المستخدم", fr: "Utilisateur", en: "User" }[lang]}</th>
                     <th className="p-4">{{ ar: "التاريخ", fr: "Date", en: "Date" }[lang]}</th>
-                    <th className="p-4 text-right">{{ ar: "تفاصيل", fr: "Détails", en: "Details" }[lang]}</th>
+                    <th className="p-4 text-end">{{ ar: "تفاصيل", fr: "Détails", en: "Details" }[lang]}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border text-foreground">
                   {filtered.map((log) => (
                     <tr key={log.id} className="hover:bg-muted/20 transition-colors">
                       <td className="p-4">
-                        <Badge variant="outline" className={`font-mono text-[9px] uppercase ${getActionColor(log.action)}`}>
+                        <Badge variant="outline" className={`font-mono text-xs uppercase ${getActionColor(log.action)}`}>
                           {log.action}
                         </Badge>
                       </td>
                       <td className="p-4 font-semibold text-muted-foreground">
                         {log.entity}
-                        {log.entityId && <span className="text-[10px] text-muted-foreground/45 ml-1">#{log.entityId}</span>}
+                        {log.entityId && <span className="text-xs text-muted-foreground/45 ms-1">#{log.entityId}</span>}
                       </td>
                       <td className="p-4 font-bold">{log.userName}</td>
                       <td className="p-4 text-muted-foreground font-semibold">
                         {new Date(log.createdAt).toLocaleString()}
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="p-4 text-end">
                         <Button
                           variant="outline"
                           size="sm"
@@ -228,10 +228,10 @@ export default function AdminAuditLogPage() {
               disabled={page === 0}
               className="gap-1 border-border text-foreground"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="rtl:rotate-180 w-4 h-4" />
               Précédent
             </Button>
-            <span className="text-xs font-bold text-muted-foreground">Page {page + 1}</span>
+            <span className="text-xs font-bold text-muted-foreground">{{ ar: "صفحة", fr: "Page", en: "Page" }[lang]} {page + 1}</span>
             <Button
               variant="outline"
               size="sm"
@@ -240,7 +240,7 @@ export default function AdminAuditLogPage() {
               className="gap-1 border-border text-foreground"
             >
               Suivant
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="rtl:rotate-180 w-4 h-4" />
             </Button>
           </div>
         </div>
@@ -255,7 +255,7 @@ export default function AdminAuditLogPage() {
               {{ ar: "تفاصيل سجل التدقيق", fr: "Inspecter le log d'audit", en: "Inspect Audit Log" }[lang]}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              Log ID: #{selectedLog?.id} · Action tracée sur la plateforme
+              {{ ar: "رقم السجل: #", fr: "Journal n° #", en: "Log ID: #" }[lang]}{selectedLog?.id} {{ ar: "· عملية مسجلة على المنصة", fr: "· Action tracée sur la plateforme", en: "· Action recorded on the platform" }[lang]}
             </DialogDescription>
           </DialogHeader>
 
@@ -265,9 +265,9 @@ export default function AdminAuditLogPage() {
               {/* Row 1: Who & When */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-3 bg-neutral-50 rounded-lg border">
-                  <span className="text-[9px] text-muted-foreground block uppercase font-bold">{{ ar: "المستخدم المبادر", fr: "Auteur de l'action", en: "Triggered By" }[lang]}</span>
+                  <span className="text-xs text-muted-foreground block uppercase font-bold">{{ ar: "المستخدم المبادر", fr: "Auteur de l'action", en: "Triggered By" }[lang]}</span>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <div className="w-6 h-6 rounded-full bg-neutral-900 text-white flex items-center justify-center font-bold text-[9px]">
+                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs">
                       {getInitials(selectedLog.userName)}
                     </div>
                     <span className="font-bold text-foreground">{selectedLog.userName}</span>
@@ -275,7 +275,7 @@ export default function AdminAuditLogPage() {
                 </div>
 
                 <div className="p-3 bg-neutral-50 rounded-lg border">
-                  <span className="text-[9px] text-muted-foreground block uppercase font-bold">{{ ar: "التوقيت", fr: "Date & Heure", en: "Timestamp" }[lang]}</span>
+                  <span className="text-xs text-muted-foreground block uppercase font-bold">{{ ar: "التوقيت", fr: "Date & Heure", en: "Timestamp" }[lang]}</span>
                   <div className="flex items-center gap-2 mt-2 text-foreground font-bold">
                     <Calendar className="w-4 h-4 text-muted-foreground" />
                     <span>{new Date(selectedLog.createdAt).toLocaleString()}</span>
@@ -285,21 +285,21 @@ export default function AdminAuditLogPage() {
 
               {/* Row 2: Action details */}
               <div className="p-3 bg-neutral-50 rounded-lg border space-y-2">
-                <span className="text-[9px] text-muted-foreground block uppercase font-bold">{{ ar: "تفاصيل العملية", fr: "Caractéristiques", en: "Attributes" }[lang]}</span>
+                <span className="text-xs text-muted-foreground block uppercase font-bold">{{ ar: "تفاصيل العملية", fr: "Caractéristiques", en: "Attributes" }[lang]}</span>
                 <div className="flex flex-wrap items-center gap-4">
                   <div>
-                    <span className="text-muted-foreground block text-[9px] font-bold">ACTION</span>
-                    <Badge variant="outline" className={`font-mono text-[9px] mt-1 ${getActionColor(selectedLog.action)}`}>
+                    <span className="text-muted-foreground block text-xs font-bold">{{ ar: "العملية", fr: "ACTION", en: "ACTION" }[lang]}</span>
+                    <Badge variant="outline" className={`font-mono text-xs mt-1 ${getActionColor(selectedLog.action)}`}>
                       {selectedLog.action}
                     </Badge>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[9px] font-bold">ENTITY</span>
+                    <span className="text-muted-foreground block text-xs font-bold">{{ ar: "العنصر", fr: "ÉLÉMENT", en: "ENTITY" }[lang]}</span>
                     <span className="text-foreground font-bold text-xs mt-1 block">{selectedLog.entity}</span>
                   </div>
                   {selectedLog.entityId && (
                     <div>
-                      <span className="text-muted-foreground block text-[9px] font-bold">ENTITY ID</span>
+                      <span className="text-muted-foreground block text-xs font-bold">{{ ar: "معرّف العنصر", fr: "ID ÉLÉMENT", en: "ENTITY ID" }[lang]}</span>
                       <span className="text-foreground font-mono font-bold text-xs mt-1 block">#{selectedLog.entityId}</span>
                     </div>
                   )}
@@ -309,36 +309,36 @@ export default function AdminAuditLogPage() {
               {/* Row 3: Client info IP & User Agent */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-3 bg-neutral-50 rounded-lg border">
-                  <span className="text-[9px] text-muted-foreground block uppercase font-bold flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground block uppercase font-bold flex items-center gap-1">
                     <Globe className="w-3.5 h-3.5 text-muted-foreground" />
-                    IP Address
+                    {{ ar: "عنوان IP", fr: "Adresse IP", en: "IP address" }[lang]}
                   </span>
                   <span className="font-mono font-bold text-foreground text-xs block mt-1.5">{selectedLog.ipAddress ?? "127.0.0.1"}</span>
                 </div>
                 <div className="p-3 bg-neutral-50 rounded-lg border">
-                  <span className="text-[9px] text-muted-foreground block uppercase font-bold flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground block uppercase font-bold flex items-center gap-1">
                     <Monitor className="w-3.5 h-3.5 text-muted-foreground" />
-                    User Agent
+                    {{ ar: "المتصفح", fr: "Navigateur", en: "User agent" }[lang]}
                   </span>
-                  <span className="text-muted-foreground font-semibold text-[10px] block mt-1.5 truncate" title={selectedLog.userAgent ?? "N/A"}>
-                    {selectedLog.userAgent ?? "System Process"}
+                  <span className="text-muted-foreground font-semibold text-xs block mt-1.5 truncate" title={selectedLog.userAgent ?? "N/A"}>
+                    {selectedLog.userAgent ?? ({ ar: "عملية النظام", fr: "Processus système", en: "System process" }[lang])}
                   </span>
                 </div>
               </div>
 
               {/* Row 4: JSON metadata payload codeblock */}
               <div className="space-y-1.5">
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block flex items-center gap-1">
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block flex items-center gap-1">
                   <FileCode className="w-3.5 h-3.5 text-muted-foreground" />
                   {{ ar: "البيانات الوصفية", fr: "Métadonnées de l'action (JSON)", en: "Action Metadata (JSON)" }[lang]}
                 </label>
-                <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-3 overflow-x-auto max-h-40 font-mono text-[9px] text-emerald-500 leading-normal whitespace-pre">
+                <div className="bg-primary border border-neutral-800 rounded-lg p-3 overflow-x-auto max-h-40 font-mono text-xs text-emerald-500 leading-normal whitespace-pre">
                   {selectedLog.details ? JSON.stringify(selectedLog.details, null, 2) : "{\n  \"message\": \"No detailed payload recorded\"\n}"}
                 </div>
               </div>
 
               <div className="flex justify-end pt-4 border-t">
-                <Button type="button" onClick={() => setSelectedLog(null)} className="bg-black hover:bg-black/90 text-white font-bold">
+                <Button type="button" onClick={() => setSelectedLog(null)} className="bg-primary hover:bg-primary/90 text-white font-bold">
                   {{ ar: "إغلاق", fr: "Fermer", en: "Close" }[lang]}
                 </Button>
               </div>

@@ -92,7 +92,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
           setExpanded((e) => ({ ...e, [ch.id]: true }));
           setNewChapterName("");
         },
-        onError: () => toast({ title: "Erreur", variant: "destructive" }),
+        onError: () => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" }),
       }
     );
   };
@@ -111,7 +111,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
           setPendingDeleteChapter(null);
           toast({ title: { ar: "تم حذف الفصل", fr: "Chapitre supprimé", en: "Chapter deleted" }[lang] });
         },
-        onError: () => toast({ title: "Erreur", variant: "destructive" }),
+        onError: () => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" }),
       }
     );
   };
@@ -266,12 +266,12 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
     if (editingLesson) {
       updateLessonMutation.mutate(
         { id: courseId, lessonId: editingLesson.id, data: payload as any },
-        { onSuccess: onOk, onError: () => toast({ title: "Erreur", variant: "destructive" }) }
+        { onSuccess: onOk, onError: () => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" }) }
       );
     } else {
       createLessonMutation.mutate(
         { id: courseId, data: payload as any },
-        { onSuccess: onOk, onError: () => toast({ title: "Erreur", variant: "destructive" }) }
+        { onSuccess: onOk, onError: () => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" }) }
       );
     }
   };
@@ -302,13 +302,13 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   return (
     <div>
       {/* Add chapter bar */}
-      <div className="flex items-center gap-2 mb-5">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 mb-5">
         <Input
           value={newChapterName}
           onChange={(e) => setNewChapterName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addChapter(); } }}
           placeholder={{ ar: "اسم الفصل الجديد...", fr: "Nom du nouveau chapitre...", en: "New chapter name..." }[lang]}
-          className="bg-white max-w-sm"
+          className="bg-white min-w-0 basis-full sm:basis-auto sm:max-w-sm"
         />
         <Button type="button" onClick={addChapter} disabled={!newChapterName.trim() || createChapterMutation.isPending} variant="outline" className="gap-2 font-bold text-xs shrink-0">
           <FolderPlus className="w-4 h-4" />
@@ -330,23 +330,24 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
             const isExpanded = expanded[group.key] ?? true;
             return (
               <div key={group.key} className="bg-white border border-border rounded-xl overflow-hidden shadow-2xs">
-                <div className="flex items-center gap-2 p-3 bg-muted/30">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-3 bg-muted/30">
                   <button type="button" onClick={() => setExpanded((e) => ({ ...e, [group.key]: !isExpanded }))} className="text-muted-foreground hover:text-foreground shrink-0">
-                    {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="rtl:rotate-180 w-4 h-4" />}
                   </button>
-                  <Folder className={`w-4 h-4 shrink-0 ${group.isUnassigned ? "text-muted-foreground" : "text-violet-600"}`} />
+                  <Folder className={`w-4 h-4 shrink-0 ${group.isUnassigned ? "text-muted-foreground" : "text-emerald-600"}`} />
                   {!group.isUnassigned ? (
                     <input
                       defaultValue={group.title}
                       onBlur={(e) => e.target.value.trim() && e.target.value !== group.title && renameChapter(group.key, e.target.value.trim())}
-                      className="flex-1 bg-transparent text-sm font-bold text-foreground outline-none focus:underline min-w-0"
+                      aria-label={{ ar: "عنوان الفصل", fr: "Titre du chapitre", en: "Chapter title" }[lang]}
+                      className="flex-1 basis-32 min-h-10 bg-transparent text-sm font-bold text-foreground outline-none focus:underline min-w-0"
                     />
                   ) : (
                     <span className="flex-1 text-sm font-bold text-muted-foreground italic">{group.title}</span>
                   )}
-                  <span className="text-[10px] font-bold text-muted-foreground shrink-0">{group.lessons.length} {{ ar: "درس", fr: "leçon(s)", en: "lesson(s)" }[lang]}</span>
+                  <span className="text-xs font-bold text-muted-foreground shrink-0">{group.lessons.length} {{ ar: "درس", fr: "leçon(s)", en: "lesson(s)" }[lang]}</span>
                   {!group.isUnassigned && (
-                    <div className="flex items-center gap-0.5 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0 ms-auto sm:ms-0">
                       <button type="button" onClick={() => moveChapter(group.key, -1)} disabled={gi === 0} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30">
                         <ChevronUp className="w-3.5 h-3.5" />
                       </button>
@@ -365,14 +366,14 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                     {group.lessons.map((lesson, li) => {
                       const tc = typeConfig[lesson.type as LessonKind] ?? typeConfig.text;
                       return (
-                        <div key={lesson.id} className="flex items-center gap-3 p-3 bg-[#fafafa] border border-border rounded-lg">
+                        <div key={lesson.id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 bg-[#fafafa] border border-border rounded-lg">
                           <GripVertical className="w-3.5 h-3.5 text-muted-foreground/40 shrink-0" />
                           <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tc.bg} ${tc.color}`}>{tc.icon}</div>
-                          <div className="flex-1 min-w-0">
+                          <div className="flex-1 basis-40 min-w-0">
                             <div className="text-xs font-bold text-foreground truncate">{lesson.title}</div>
                             {lesson.durationMinutes && (
-                              <span className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
-                                <Clock className="w-3 h-3" />{lesson.durationMinutes}min
+                              <span className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                                <Clock className="w-3 h-3" />{lesson.durationMinutes}{{ ar: "دقيقة", fr: "min", en: "min" }[lang]}
                               </span>
                             )}
                           </div>
@@ -380,13 +381,13 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                             <select
                               value={lesson.chapterId ? String(lesson.chapterId) : UNASSIGNED}
                               onChange={(e) => assignLessonToChapter(lesson.id, e.target.value)}
-                              className="text-[10px] px-2 py-1 rounded-md border border-border bg-white text-foreground shrink-0"
+                              className="text-xs px-2 py-1 rounded-md border border-border bg-white text-foreground min-w-0 max-w-[10rem] ms-auto sm:ms-0"
                             >
                               <option value={UNASSIGNED}>{{ ar: "بدون فصل", fr: "Sans chapitre", en: "No chapter" }[lang]}</option>
                               {realChapters.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                             </select>
                           )}
-                          <div className="flex items-center gap-0.5 shrink-0">
+                          <div className="flex items-center gap-0.5 shrink-0 ms-auto sm:ms-0">
                             <button type="button" onClick={() => moveLessonWithinChapter(group.lessons, lesson.id, -1)} disabled={li === 0} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30">
                               <ChevronUp className="w-3.5 h-3.5" />
                             </button>
@@ -421,7 +422,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6 bg-white border border-border shadow-lg">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-bold text-foreground" style={{ fontFamily: "Cairo, sans-serif" }}>
+              <h2 className="text-base font-bold text-foreground">
                 {editingLesson ? { ar: "تعديل الدرس", fr: "Modifier la leçon", en: "Edit Lesson" }[lang] : { ar: "درس جديد", fr: "Nouvelle leçon", en: "New Lesson" }[lang]}
               </h2>
               <button onClick={() => setShowForm(false)} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
@@ -430,11 +431,11 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               {/* Type selector */}
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1.5">{{ ar: "نوع الدرس", fr: "Type de leçon", en: "Lesson Type" }[lang]}</label>
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">{{ ar: "نوع الدرس", fr: "Type de leçon", en: "Lesson Type" }[lang]}</label>
                 <div className="grid grid-cols-4 gap-2">
                   {(Object.keys(typeConfig) as LessonKind[]).map((key) => (
                     <button key={key} type="button" onClick={() => setType(key)}
-                      className={`flex flex-col items-center gap-1 py-2.5 rounded-lg text-[10px] font-bold transition-all border ${type === key ? "border-black bg-black text-white" : "border-border bg-white text-muted-foreground hover:bg-muted"}`}>
+                      className={`flex flex-col items-center gap-1 py-2.5 rounded-lg text-xs font-bold transition-all border ${type === key ? "border-primary bg-primary text-white" : "border-border bg-white text-muted-foreground hover:bg-muted"}`}>
                       <span className={type === key ? "text-white" : typeConfig[key].color}>{typeConfig[key].icon}</span>
                       {LESSON_TYPE_LABELS[key]?.[lang] ?? key}
                     </button>
@@ -443,12 +444,12 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
               </div>
 
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">{{ ar: "العنوان", fr: "Titre", en: "Title" }[lang]} *</label>
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">{{ ar: "العنوان", fr: "Titre", en: "Title" }[lang]} *</label>
                 <Input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder={{ ar: "عنوان الدرس", fr: "Titre de la leçon", en: "Lesson title" }[lang]} className="bg-white" />
               </div>
 
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">
                   {type === "text" ? { ar: "المحتوى النصي", fr: "Contenu texte", en: "Text content" }[lang] : { ar: "وصف (اختياري)", fr: "Description (optionnel)", en: "Description (optional)" }[lang]}
                 </label>
                 <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={type === "text" ? 5 : 2} className="bg-white" />
@@ -456,14 +457,14 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
 
               {(type === "video" || type === "pdf") && (
                 <div className="space-y-2">
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                     {type === "video" ? { ar: "مصدر الفيديو", fr: "Source vidéo", en: "Video source" }[lang] : { ar: "ملف PDF", fr: "Fichier PDF", en: "PDF file" }[lang]}
                   </label>
                   <div className="flex rounded-lg p-0.5 bg-muted w-fit">
-                    <button type="button" onClick={() => setUrlMode("link")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[10px] font-bold transition-all ${urlMode === "link" ? "bg-white text-black shadow-sm" : "text-muted-foreground"}`}>
+                    <button type="button" onClick={() => setUrlMode("link")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${urlMode === "link" ? "bg-white text-primary shadow-sm" : "text-muted-foreground"}`}>
                       <LinkIcon className="w-3 h-3" />{{ ar: "رابط", fr: "Lien", en: "Link" }[lang]}
                     </button>
-                    <button type="button" onClick={() => setUrlMode("upload")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[10px] font-bold transition-all ${urlMode === "upload" ? "bg-white text-black shadow-sm" : "text-muted-foreground"}`}>
+                    <button type="button" onClick={() => setUrlMode("upload")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${urlMode === "upload" ? "bg-white text-primary shadow-sm" : "text-muted-foreground"}`}>
                       <Upload className="w-3 h-3" />{{ ar: "رفع ملف", fr: "Téléverser", en: "Upload" }[lang]}
                     </button>
                   </div>
@@ -483,8 +484,8 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                         {uploadMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                         {uploadInfo ? uploadInfo.name : { ar: "اختيار ملف من الجهاز", fr: "Choisir un fichier", en: "Choose a file" }[lang]}
                       </button>
-                      {uploadInfo && <p className="text-[10px] text-muted-foreground mt-1">{formatBytes(uploadInfo.size)} · {{ ar: "تم الرفع", fr: "Téléversé", en: "Uploaded" }[lang]}</p>}
-                      <p className="text-[10px] text-muted-foreground mt-1.5 leading-relaxed">
+                      {uploadInfo && <p className="text-xs text-muted-foreground mt-1">{formatBytes(uploadInfo.size)} · {{ ar: "تم الرفع", fr: "Téléversé", en: "Uploaded" }[lang]}</p>}
+                      <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
                         {{
                           ar: `الحد الأقصى ${formatBytes(type === "video" ? MAX_UPLOAD_BYTES.video : MAX_UPLOAD_BYTES.pdf)}. للملفات الأكبر استخدمي رابط يوتيوب أو استضافة خارجية.`,
                           fr: `Max ${formatBytes(type === "video" ? MAX_UPLOAD_BYTES.video : MAX_UPLOAD_BYTES.pdf)}. Pour un fichier plus lourd, utilisez un lien YouTube ou un hébergement externe.`,
@@ -498,11 +499,11 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
 
               {type === "quiz" && (
                 <div className="space-y-3">
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">{{ ar: "أسئلة الاختبار", fr: "Questions du quiz", en: "Quiz Questions" }[lang]}</label>
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block">{{ ar: "أسئلة الاختبار", fr: "Questions du quiz", en: "Quiz Questions" }[lang]}</label>
                   {quizQuestions.map((q, qi) => (
                     <div key={qi} className="p-3 bg-[#fafafa] border border-border rounded-lg space-y-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold text-muted-foreground shrink-0">Q{qi + 1}</span>
+                        <span className="text-xs font-bold text-muted-foreground shrink-0">Q{qi + 1}</span>
                         <Input value={q.question} onChange={(e) => setQuizQuestions((qs) => qs.map((x, i) => i === qi ? { ...x, question: e.target.value } : x))}
                           placeholder={{ ar: "نص السؤال", fr: "Texte de la question", en: "Question text" }[lang]} className="bg-white flex-1" />
                         {quizQuestions.length > 1 && (
@@ -511,7 +512,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                           </button>
                         )}
                       </div>
-                      <div className="space-y-1.5 pl-5">
+                      <div className="space-y-1.5 ps-5">
                         {q.options.map((opt, oi) => (
                           <div key={oi} className="flex items-center gap-2">
                             <input type="radio" name={`correct-${qi}`} checked={q.answer === oi}
@@ -525,7 +526,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                           </div>
                         ))}
                         {q.options.length < 6 && (
-                          <button type="button" onClick={() => addOption(qi)} className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
+                          <button type="button" onClick={() => addOption(qi)} className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
                             <Plus className="w-3 h-3" />{{ ar: "إضافة خيار", fr: "Ajouter une option", en: "Add option" }[lang]}
                           </button>
                         )}
@@ -539,13 +540,13 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
               )}
 
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">{{ ar: "المدة (دقائق، اختياري)", fr: "Durée (minutes, optionnel)", en: "Duration (minutes, optional)" }[lang]}</label>
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">{{ ar: "المدة (دقائق، اختياري)", fr: "Durée (minutes, optionnel)", en: "Duration (minutes, optional)" }[lang]}</label>
                 <Input type="number" min="1" value={durationMinutes ?? ""} onChange={(e) => setDurationMinutes(e.target.value ? parseInt(e.target.value) : null)} className="bg-white" />
               </div>
 
               {realChapters.length > 0 && (
                 <div>
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">{{ ar: "الفصل", fr: "Chapitre", en: "Chapter" }[lang]}</label>
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">{{ ar: "الفصل", fr: "Chapitre", en: "Chapter" }[lang]}</label>
                   <select value={formChapterId} onChange={(e) => setFormChapterId(e.target.value)} className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground text-xs">
                     <option value={UNASSIGNED}>{{ ar: "بدون فصل", fr: "Sans chapitre", en: "No chapter" }[lang]}</option>
                     {realChapters.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -554,7 +555,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
               )}
 
               <div className="flex gap-3 pt-3 border-t border-border">
-                <Button type="submit" disabled={isPending || uploadMutation.isPending} className="flex-1 font-bold bg-black hover:bg-black/90 text-white">
+                <Button type="submit" disabled={isPending || uploadMutation.isPending} className="flex-1 font-bold bg-primary hover:bg-primary/90 text-white">
                   {isPending ? { ar: "جارٍ الحفظ...", fr: "Enregistrement...", en: "Saving..." }[lang] : editingLesson ? { ar: "حفظ", fr: "Enregistrer", en: "Save" }[lang] : { ar: "إنشاء", fr: "Créer", en: "Create" }[lang]}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setShowForm(false)} className="flex-1">{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}</Button>

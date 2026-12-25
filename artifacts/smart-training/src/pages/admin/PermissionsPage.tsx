@@ -38,14 +38,13 @@ const ROLES: RoleConfig[] = [
   {
     roleKey: "coach",
     name: { ar: "مدربة", fr: "Coach", en: "Coach" },
-    badgeBg: "bg-purple-50 border-purple-100",
-    badgeText: "text-purple-700",
+    badgeBg: "bg-emerald-50 border-emerald-100",
+    badgeText: "text-emerald-700",
     permissions: [
       { key: "create_courses", label: { ar: "إنشاء وتحرير الدورات", fr: "Créer et modifier des formations", en: "Create & edit courses" }, allowed: true },
       { key: "manage_lessons", label: { ar: "إدارة الدروس والفصول", fr: "Gérer les leçons et chapitres", en: "Manage lessons & chapters" }, allowed: true },
       { key: "track_progress", label: { ar: "متابعة تقدم الطلاب", fr: "Suivre la progression des étudiantes", en: "Track student progress" }, allowed: true },
       { key: "post_ads", label: { ar: "نشر إعلانات", fr: "Publier des annonces", en: "Post announcements" }, allowed: true },
-      { key: "request_prices", label: { ar: "طلب تعديل السعر", fr: "Demander modification de prix", en: "Request price changes" }, allowed: true },
       { key: "manage_users", label: { ar: "إدارة المستخدمين", fr: "Gérer les utilisateurs", en: "Manage users" }, allowed: false },
       { key: "access_admin", label: { ar: "الوصول للوحة الإدارة", fr: "Accéder au panneau admin", en: "Access admin panel" }, allowed: false },
     ],
@@ -59,7 +58,6 @@ const ROLES: RoleConfig[] = [
       { key: "coach_permissions", label: { ar: "جميع صلاحيات المدربة", fr: "Toutes les permissions coach", en: "All coach permissions" }, allowed: true },
       { key: "manage_users", label: { ar: "إدارة المستخدمين", fr: "Gérer les utilisateurs", en: "Manage users" }, allowed: true },
       { key: "approve_coaches", label: { ar: "الموافقة على المدربين", fr: "Approuver les coachs", en: "Approve coaches" }, allowed: true },
-      { key: "manage_revenue", label: { ar: "إدارة الإيرادات", fr: "Gérer les revenus", en: "Manage revenue" }, allowed: true },
       { key: "access_admin", label: { ar: "الوصول للوحة الإدارة", fr: "Accéder au panneau admin", en: "Access admin panel" }, allowed: true },
       { key: "view_audit", label: { ar: "عرض سجل المراجعة", fr: "Voir le journal d'audit", en: "View audit log" }, allowed: true },
       { key: "manage_certs", label: { ar: "إدارة قوالب الشهادات", fr: "Gérer les modèles de certificats", en: "Manage cert templates" }, allowed: true },
@@ -97,11 +95,11 @@ export default function AdminPermissionsPage() {
                 <div className="p-4 border-b border-border bg-muted/30 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Shield className="w-4 h-4 text-foreground shrink-0" />
-                    <h3 className="font-bold text-foreground text-sm" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <h3 className="font-bold text-foreground text-sm">
                       {role.name[lang]}
                     </h3>
                   </div>
-                  <Badge variant="outline" className={`${role.badgeBg} ${role.badgeText} text-[10px] py-0`}>
+                  <Badge variant="outline" className={`${role.badgeBg} ${role.badgeText} text-xs py-0`}>
                     {allowedCount}/{totalCount}
                   </Badge>
                 </div>
@@ -122,7 +120,7 @@ export default function AdminPermissionsPage() {
                 </div>
               </div>
 
-              <div className="p-4 bg-[#fafafa] border-t border-border flex items-center gap-2 text-[10px] text-muted-foreground font-semibold">
+              <div className="p-4 bg-[#fafafa] border-t border-border flex items-center gap-2 text-xs text-muted-foreground font-semibold">
                 {allowedCount === totalCount ? (
                   <>
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

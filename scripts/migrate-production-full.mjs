@@ -1,7 +1,17 @@
 import bcrypt from "bcrypt";
+if (!process.env.ACCOUNT_PASSWORD) {
+  console.error("Définissez ACCOUNT_PASSWORD (mot de passe du compte) avant de lancer ce script.");
+  process.exit(1);
+}
 
-const NEON_HOST = "ep-spring-mode-ba1olrfk.c-8.eu-central-1.aws.neon.tech";
-const NEON_CONN = process.env.DATABASE_URL || "postgresql://neondb_owner:npg_9uXMe4xpLZoC@ep-spring-mode-ba1olrfk-pooler.c-8.eu-central-1.aws.neon.tech/neondb?sslmode=require";
+if (!process.env.DATABASE_URL) {
+  console.error("Définissez DATABASE_URL avant de lancer ce script.");
+  process.exit(1);
+}
+
+
+const NEON_HOST = new URL(process.env.DATABASE_URL).hostname.replace("-pooler", "");
+const NEON_CONN = process.env.DATABASE_URL;
 
 async function queryNeon(sql, params = []) {
   const res = await fetch(`https://${NEON_HOST}/sql`, {
@@ -57,10 +67,10 @@ async function run() {
 
   // 2. Hash des mots de passe
   console.log("\n2. Génération des hachages sécurisés...");
-  const passDefault = await bcrypt.hash("Password123!", 10);
-  const passAdmin = await bcrypt.hash("Admin@2026!", 10);
-  const passCoach = await bcrypt.hash("Coach123!", 10);
-  const passStudent = await bcrypt.hash("Student123!", 10);
+  const passDefault = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
+  const passAdmin = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
+  const passCoach = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
+  const passStudent = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
 
   // 3. Insertion des Catégories
   console.log("\n3. Création des catégories professionnelles...");

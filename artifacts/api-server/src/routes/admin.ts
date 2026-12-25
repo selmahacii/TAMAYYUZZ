@@ -15,6 +15,7 @@ import { requireRole, type AuthenticatedRequest } from "../middlewares/auth";
 import { formatCourse } from "./courses";
 import { createNotification } from "./notifications";
 import bcrypt from "bcrypt";
+import { randomBytes } from "node:crypto";
 
 const router: IRouter = Router();
 
@@ -297,6 +298,25 @@ router.post("/admin/courses/:id/unpublish", requireRole("admin"), async (req: Au
   res.json(formatCourse(course, coach.name, countRow?.cnt ?? 0));
 });
 
+// ─── ENROLLMENTS ──────────────────────────────────────────────────────────────
+router.get("/admin/enrollments", requireRole("admin"), async (req, res): Promise<void> => {
+  const limit = Math.min(Math.max(parseInt(String(req.query.limit), 10) || 50, 1), 200);
+  const rows = await db
+    .select({ e: enrollmentsTable, student: usersTable, course: coursesTable })
+    .from(enrollmentsTable)
+    .innerJoin(usersTable, eq(enrollmentsTable.userId, usersTable.id))
+    .innerJoin(coursesTable, eq(enrollmentsTable.courseId, coursesTable.id))
+    .orderBy(desc(enrollmentsTable.enrolledAt))
+    .limit(limit);
+  const coaches = await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(eq(usersTable.role, "coach"));
+  const coachNames = new Map(coaches.map((c) => [c.id, c.name]));
+  res.json(rows.map(({ e, student, course }) => ({
+    id: e.id, enrolledAt: e.enrolledAt.toISOString(),
+    studentId: student.id, studentName: student.name, studentEmail: student.email, studentPhone: student.phone ?? null,
+    courseId: course.id, courseTitle: course.title, coachName: coachNames.get(course.coachId) ?? null,
+  })));
+});
+
 // ─── USERS ────────────────────────────────────────────────────────────────────
 router.get("/admin/users", requireRole("admin"), async (_req, res): Promise<void> => {
   const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
@@ -313,6 +333,20 @@ router.patch("/admin/users/:id/role", requireRole("admin"), async (req: Authenti
   if (!user) { res.status(404).json({ error: "Not found" }); return; }
   await db.insert(auditLogsTable).values({ userId: req.user!.id, action: "CHANGE_ROLE", entity: "user", entityId: id, details: { role } });
   res.json(formatUser(user));
+});
+
+router.post("/admin/users/:id/reset-password", requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
+  const id = parseInt(String(req.params.id));
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid ID" }); return; }
+  const [target] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!target) { res.status(404).json({ error: "Not found" }); return; }
+  if (target.role === "admin") { res.status(403).json({ error: "Impossible de réinitialiser un compte administrateur" }); return; }
+  const temporaryPassword = randomBytes(9).toString("base64url");
+  await db.update(usersTable)
+    .set({ passwordHash: await bcrypt.hash(temporaryPassword, 10), tokenVersion: sql`${usersTable.tokenVersion} + 1` })
+    .where(eq(usersTable.id, id));
+  await db.insert(auditLogsTable).values({ userId: req.user!.id, action: "ADMIN_RESET_PASSWORD", entity: "user", entityId: id });
+  res.json({ email: target.email, temporaryPassword });
 });
 
 router.delete("/admin/users/:id", requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n";
 import { CoachLayout } from "@/components/coach/CoachLayout";
 import { Button } from "@/components/ui/button";
+import { ChangePassword } from "@/components/shared/ChangePassword";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -23,7 +24,7 @@ function TagListEditor({ items, onChange, placeholder }: { items: string[]; onCh
           <button type="button" onClick={() => onChange(items.filter((_, ii) => ii !== i))} className="text-muted-foreground hover:text-rose-500 shrink-0"><X className="w-4 h-4" /></button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...items, ""])} className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
+      <button type="button" onClick={() => onChange([...items, ""])} className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
         <Plus className="w-3 h-3" />{placeholder}
       </button>
     </div>
@@ -66,7 +67,7 @@ function DiplomaListEditor({ items, onChange, lang, uploadMutation }: {
               className="bg-white text-xs h-9 flex-1"
             />
             <input id={inputId} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(i, f); e.target.value = ""; }} />
-            <label htmlFor={inputId} className={`shrink-0 h-9 px-2.5 rounded-lg border flex items-center gap-1 text-[10px] font-bold cursor-pointer ${item.documentUrl ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-border bg-white text-muted-foreground hover:text-foreground"}`}>
+            <label htmlFor={inputId} className={`shrink-0 h-9 px-2.5 rounded-lg border flex items-center gap-1 text-xs font-bold cursor-pointer ${item.documentUrl ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-border bg-white text-muted-foreground hover:text-foreground"}`}>
               {uploadingIdx === i ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : item.documentUrl ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Paperclip className="w-3.5 h-3.5" />}
               {item.documentUrl ? { ar: "مرفق", fr: "Joint", en: "Attached" }[lang] : { ar: "إرفاق", fr: "Joindre", en: "Attach" }[lang]}
             </label>
@@ -74,7 +75,7 @@ function DiplomaListEditor({ items, onChange, lang, uploadMutation }: {
           </div>
         );
       })}
-      <button type="button" onClick={() => onChange([...items, { name: "", documentUrl: null, verified: false }])} className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
+      <button type="button" onClick={() => onChange([...items, { name: "", documentUrl: null, verified: false }])} className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
         <Plus className="w-3 h-3" />{{ ar: "إضافة شهادة", fr: "Ajouter un diplôme", en: "Add a diploma" }[lang]}
       </button>
     </div>
@@ -177,7 +178,7 @@ export default function CoachProfilePage() {
                 {(editing ? form.avatarUrl : profile?.avatarUrl) ? (
                   <img src={editing ? form.avatarUrl : profile!.avatarUrl!} alt="" className="w-20 h-20 rounded-2xl object-cover border border-border" />
                 ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-black flex items-center justify-center">
+                  <div className="w-20 h-20 rounded-2xl bg-primary flex items-center justify-center">
                     <User className="w-10 h-10 text-white" />
                   </div>
                 )}
@@ -185,7 +186,7 @@ export default function CoachProfilePage() {
                   <>
                     <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarFile} />
                     <button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadMutation.isPending}
-                      className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-black text-white flex items-center justify-center border-2 border-white shadow-sm">
+                      className="absolute -bottom-1.5 -end-1.5 w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center border-2 border-white shadow-sm">
                       {uploadMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                     </button>
                   </>
@@ -197,11 +198,11 @@ export default function CoachProfilePage() {
                     <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={{ ar: "الاسم", fr: "Votre nom", en: "Your name" }[lang]} />
                     <Textarea value={form.bio} onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))} placeholder={{ ar: "صفي خبرتك...", fr: "Décrivez votre expertise...", en: "Describe your expertise..." }[lang]} rows={3} />
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={save} disabled={updateMutation.isPending} className="bg-black hover:bg-black/90 text-white font-bold">
-                        <Check className="w-4 h-4 mr-1" />{{ ar: "حفظ", fr: "Enregistrer", en: "Save" }[lang]}
+                      <Button size="sm" onClick={save} disabled={updateMutation.isPending} className="bg-primary hover:bg-primary/90 text-white font-bold">
+                        <Check className="w-4 h-4 me-1" />{{ ar: "حفظ", fr: "Enregistrer", en: "Save" }[lang]}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
-                        <X className="w-4 h-4 mr-1" />{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
+                        <X className="w-4 h-4 me-1" />{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                       </Button>
                     </div>
                   </div>
@@ -253,7 +254,7 @@ export default function CoachProfilePage() {
                 </div>
                 <div>
                   <label className="text-foreground font-semibold text-xs block mb-1.5">{{ ar: "الشهادات والدبلومات", fr: "Diplômes et certifications", en: "Diplomas and certifications" }[lang]}</label>
-                  <p className="text-[10px] text-muted-foreground mb-1.5">
+                  <p className="text-xs text-muted-foreground mb-1.5">
                     {{ ar: "أرفقي نسخة من الشهادة للتحقق منها من طرف الإدارة", fr: "Joignez une copie du diplôme — elle sera vérifiée par l'équipe admin", en: "Attach a copy of the diploma — it will be reviewed by the admin team" }[lang]}
                   </p>
                   <DiplomaListEditor items={diplomas} onChange={setDiplomas} lang={lang} uploadMutation={uploadMutation} />
@@ -271,16 +272,16 @@ export default function CoachProfilePage() {
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "الهاتف", fr: "Téléphone", en: "Phone" }[lang]}</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "الهاتف", fr: "Téléphone", en: "Phone" }[lang]}</span>
                     <p className="text-sm text-foreground">{profile?.phone || { ar: "غير محدد", fr: "Non précisé", en: "Not set" }[lang]}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "مجال التخصص", fr: "Spécialité", en: "Specialty" }[lang]}</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "مجال التخصص", fr: "Spécialité", en: "Specialty" }[lang]}</span>
                     <p className="text-sm text-foreground">{profile?.domain || { ar: "غير محدد", fr: "Non précisé", en: "Not set" }[lang]}</p>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5 flex items-center gap-1"><Award className="w-3 h-3" />{{ ar: "الشهادات", fr: "Diplômes", en: "Diplomas" }[lang]}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1.5 flex items-center gap-1"><Award className="w-3 h-3" />{{ ar: "الشهادات", fr: "Diplômes", en: "Diplomas" }[lang]}</span>
                   {profile?.diplomas && profile.diplomas.length > 0 ? (
                     <ul className="space-y-1.5">
                       {profile.diplomas.map((d, i) => (
@@ -292,12 +293,12 @@ export default function CoachProfilePage() {
                           )}
                           {d.name}
                           {d.documentUrl && (
-                            <a href={d.documentUrl} target="_blank" rel="noopener noreferrer" className="text-violet-600 hover:text-violet-700 inline-flex items-center gap-0.5 text-xs shrink-0">
+                            <a href={d.documentUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-0.5 text-xs shrink-0">
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                           {!d.verified && (
-                            <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-full shrink-0">
+                            <span className="text-xs text-amber-700 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-full shrink-0">
                               {{ ar: "قيد المراجعة", fr: "En vérification", en: "Pending review" }[lang]}
                             </span>
                           )}
@@ -307,7 +308,7 @@ export default function CoachProfilePage() {
                   ) : <p className="text-sm text-muted-foreground">{{ ar: "لم تُضف بعد", fr: "Aucun renseigné", en: "None added yet" }[lang]}</p>}
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">{{ ar: "التكوينات السابقة", fr: "Formations antérieures", en: "Prior trainings" }[lang]}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">{{ ar: "التكوينات السابقة", fr: "Formations antérieures", en: "Prior trainings" }[lang]}</span>
                   {profile?.priorTrainings && profile.priorTrainings.length > 0 ? (
                     <ul className="space-y-1">
                       {profile.priorTrainings.map((t, i) => <li key={i} className="text-sm text-foreground/80 flex items-start gap-1.5"><span className="w-1 h-1 rounded-full bg-foreground/40 mt-2 shrink-0" />{t}</li>)}
@@ -316,7 +317,7 @@ export default function CoachProfilePage() {
                 </div>
                 {profile?.teachingPlan && (
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "خطة النشر", fr: "Plan de publication", en: "Publishing plan" }[lang]}</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "خطة النشر", fr: "Plan de publication", en: "Publishing plan" }[lang]}</span>
                     <p className="text-sm text-foreground/80 leading-relaxed">{profile.teachingPlan}</p>
                   </div>
                 )}
@@ -344,6 +345,8 @@ export default function CoachProfilePage() {
               </div>
             </div>
           </div>
+
+          <ChangePassword />
         </div>
       )}
     </CoachLayout>

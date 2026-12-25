@@ -1,8 +1,9 @@
 import { Router } from "express";
-import { eq, and, like, sql, count, avg, gte, lte } from "drizzle-orm";
-import { db, coursesTable, usersTable, enrollmentsTable, lessonsTable, purchasesTable, chaptersTable, courseReviewsTable } from "@workspace/db";
+import { eq, and, like, sql, count, avg } from "drizzle-orm";
+import { db, coursesTable, usersTable, enrollmentsTable, lessonsTable, chaptersTable, courseReviewsTable } from "@workspace/db";
 import { formatCourse } from "./courses";
-import { JWT_SECRET } from "../middlewares/auth";
+import { optionalUser } from "../middlewares/auth";
+import { courseAccess, hideContent } from "../lib/courseAccess";
 
 async function getReviewStats(courseId: number): Promise<{ avgRating: number | null; reviewCount: number }> {
   const [row] = await db
@@ -17,20 +18,8 @@ async function getReviewStats(courseId: number): Promise<{ avgRating: number | n
 
 const router = Router();
 
-async function getAuthUserId(authHeader: string | undefined): Promise<number | null> {
-  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
-  const token = authHeader.slice(7);
-  try {
-    const jwt = await import("jsonwebtoken");
-    const payload = jwt.verify(token, JWT_SECRET) as unknown as { sub: number };
-    return payload.sub;
-  } catch {
-    return null;
-  }
-}
-
 router.get("/marketplace", async (req, res): Promise<void> => {
-  const { search, category, level, isFree, minPrice, maxPrice, sortBy, limit } = req.query as Record<string, string>;
+  const { search, category, level, sortBy, limit } = req.query as Record<string, string>;
 
   const conditions = [eq(coursesTable.isPublished, true)];
   if (search) conditions.push(like(coursesTable.title, `%${search}%`));
@@ -38,15 +27,9 @@ router.get("/marketplace", async (req, res): Promise<void> => {
   if (level && ["beginner", "intermediate", "advanced"].includes(level)) {
     conditions.push(eq(coursesTable.level, level as "beginner" | "intermediate" | "advanced"));
   }
-  if (isFree === "true") conditions.push(eq(coursesTable.isFree, true));
-  if (isFree === "false") conditions.push(eq(coursesTable.isFree, false));
-  if (minPrice) conditions.push(gte(coursesTable.price, minPrice));
-  if (maxPrice) conditions.push(lte(coursesTable.price, maxPrice));
 
   let orderByClause = sql`${coursesTable.createdAt} desc`;
   if (sortBy === "popular") { orderByClause = sql`count(${enrollmentsTable.id}) desc`; }
-  else if (sortBy === "price_asc") { orderByClause = sql`${coursesTable.price} asc`; }
-  else if (sortBy === "price_desc") { orderByClause = sql`${coursesTable.price} desc`; }
 
   const parsedLimit = limit ? Math.min(Math.max(parseInt(limit, 10) || 0, 1), 100) : undefined;
 
@@ -68,7 +51,7 @@ router.get("/marketplace", async (req, res): Promise<void> => {
 
   const courses = await query;
 
-  const userId = await getAuthUserId(req.headers.authorization);
+  const userId = (await optionalUser(req))?.id;
 
   const withMeta = await Promise.all(
     courses.map(async ({ course, coach, enrollmentCount }) => {
@@ -78,18 +61,12 @@ router.get("/marketplace", async (req, res): Promise<void> => {
         .where(eq(lessonsTable.courseId, course.id));
 
       let isEnrolled = false;
-      let isPurchased = false;
       if (userId) {
         const [enroll] = await db
           .select({ id: enrollmentsTable.id })
           .from(enrollmentsTable)
           .where(and(eq(enrollmentsTable.userId, userId), eq(enrollmentsTable.courseId, course.id)));
         isEnrolled = !!enroll;
-        const [purchase] = await db
-          .select({ id: purchasesTable.id })
-          .from(purchasesTable)
-          .where(and(eq(purchasesTable.userId, userId), eq(purchasesTable.courseId, course.id)));
-        isPurchased = !!purchase;
       }
 
       const { avgRating, reviewCount } = await getReviewStats(course.id);
@@ -97,7 +74,7 @@ router.get("/marketplace", async (req, res): Promise<void> => {
       return {
         ...formatCourse(course, coach.name, enrollmentCount),
         isEnrolled,
-        isPurchased,
+        isPurchased: false,
         lessonCount: lessonCount ?? 0,
         avgRating,
         reviewCount,
@@ -137,21 +114,7 @@ router.get("/marketplace/:id", async (req, res): Promise<void> => {
     .orderBy(sql`coalesce(${chaptersTable.order}, 2147483647)`, lessonsTable.order)
     .then((rows) => rows.map((r) => r.lesson));
 
-  const userId = await getAuthUserId(req.headers.authorization);
-  let isEnrolled = false;
-  let isPurchased = false;
-  if (userId) {
-    const [enroll] = await db
-      .select({ id: enrollmentsTable.id })
-      .from(enrollmentsTable)
-      .where(and(eq(enrollmentsTable.userId, userId), eq(enrollmentsTable.courseId, id)));
-    isEnrolled = !!enroll;
-    const [purchase] = await db
-      .select({ id: purchasesTable.id })
-      .from(purchasesTable)
-      .where(and(eq(purchasesTable.userId, userId), eq(purchasesTable.courseId, id)));
-    isPurchased = !!purchase;
-  }
+  const { isStaff, isEnrolled } = await courseAccess(req, row.course);
 
   const { avgRating, reviewCount } = await getReviewStats(id);
 
@@ -159,7 +122,7 @@ router.get("/marketplace/:id", async (req, res): Promise<void> => {
     ...formatCourse(row.course, row.coach.name, row.enrollmentCount),
     avgRating,
     reviewCount,
-    lessons: lessons.map((l) => ({
+    lessons: lessons.map((l) => (isStaff || isEnrolled ? l : hideContent(l))).map((l) => ({
       id: l.id,
       courseId: l.courseId,
       title: l.title,
@@ -172,7 +135,7 @@ router.get("/marketplace/:id", async (req, res): Promise<void> => {
       quizData: l.quizData ?? null,
     })),
     isEnrolled,
-    isPurchased,
+    isPurchased: false,
     lessonCount: lessons.length,
   });
 });

@@ -34,7 +34,7 @@ function BulletListEditor({ items, onChange, placeholder }: { items: string[]; o
           <button type="button" onClick={() => onChange(items.filter((_, ii) => ii !== i))} className="text-muted-foreground hover:text-rose-500 shrink-0"><X className="w-4 h-4" /></button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...items, ""])} className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
+      <button type="button" onClick={() => onChange([...items, ""])} className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
         <Plus className="w-3 h-3" />{{ ar: "إضافة عنصر", fr: "Ajouter un élément", en: "Add item" }[lang]}
       </button>
     </div>
@@ -52,7 +52,7 @@ function TagInput({ tags, onChange, placeholder }: { tags: string[]; onChange: (
     <div>
       <div className="flex flex-wrap gap-1.5 mb-2">
         {tags.map((t) => (
-          <span key={t} className="flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-white border border-border text-foreground/80">
+          <span key={t} className="flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full bg-white border border-border text-foreground/80">
             {t}
             <button type="button" onClick={() => onChange(tags.filter((x) => x !== t))} className="text-muted-foreground hover:text-rose-500"><X className="w-3 h-3" /></button>
           </span>
@@ -120,9 +120,6 @@ export default function CourseFormPage() {
   const [promoVideoUrl, setPromoVideoUrl] = useState("");
   const [promoVideoMode, setPromoVideoMode] = useState<"link" | "upload">("link");
   const [faqList, setFaqList] = useState<CourseFaqItem[]>([]);
-  const [isFree, setIsFree] = useState(true);
-  const [price, setPrice] = useState("0");
-  const [currency, setCurrency] = useState("DZD");
 
   const [certificateTemplateId, setCertificateTemplateId] = useState<number | null>(null);
   const [examEnabled, setExamEnabled] = useState(false);
@@ -148,9 +145,6 @@ export default function CourseFormPage() {
       if (Array.isArray((existingCourse as any).faq)) {
         setFaqList((existingCourse as any).faq);
       }
-      setIsFree(existingCourse.isFree ?? true);
-      setPrice(existingCourse.price ?? "0");
-      setCurrency(existingCourse.currency ?? "DZD");
     }
   }, [existingCourse, isEditing]);
 
@@ -214,9 +208,7 @@ export default function CourseFormPage() {
     faq: faqList.filter((f) => f.question?.trim() && f.answer?.trim()),
     durationHours,
     level,
-    isFree,
-    price: isFree ? "0" : (price || "0"),
-    currency: currency || "DZD",
+    isFree: true,
     language,
     tags: tags.map((t) => t.trim()).filter(Boolean),
     learningObjectives: objectives.map((o) => o.trim()).filter(Boolean),
@@ -255,7 +247,7 @@ export default function CourseFormPage() {
             queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
             toast({ title: { ar: "تم تحديث الدورة", fr: "Formation mise à jour", en: "Course updated" }[lang] });
           },
-          onError: (err: any) => toast({ title: "Erreur", description: err?.response?.data?.error, variant: "destructive" }),
+          onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.response?.data?.error, variant: "destructive" }),
         }
       );
     } else if (createdId) {
@@ -278,7 +270,7 @@ export default function CourseFormPage() {
             toast({ title: { ar: "تم إنشاء الدورة! يمكنك الآن إضافة المحتوى", fr: "Formation créée ! Vous pouvez maintenant ajouter le contenu", en: "Course created! You can now add content" }[lang] });
             setTab("content");
           },
-          onError: (err: any) => toast({ title: "Erreur", description: err?.response?.data?.error, variant: "destructive" }),
+          onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.response?.data?.error, variant: "destructive" }),
         }
       );
     }
@@ -335,7 +327,7 @@ export default function CourseFormPage() {
           queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(activeCourseId) });
           toast({ title: { ar: "تم حفظ إعدادات الشهادة", fr: "Certification enregistrée", en: "Certification saved" }[lang] });
         },
-        onError: (err: any) => toast({ title: "Erreur", description: err?.response?.data?.error, variant: "destructive" }),
+        onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.response?.data?.error, variant: "destructive" }),
       }
     );
   };
@@ -355,7 +347,7 @@ export default function CourseFormPage() {
           queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(activeCourseId) });
           toast({ title: { ar: "تم حفظ الأسئلة الشائعة بنجاح", fr: "FAQ enregistrée avec succès", en: "FAQ saved successfully" }[lang] });
         },
-        onError: () => toast({ title: "Erreur lors de l'enregistrement de la FAQ", variant: "destructive" }),
+        onError: () => toast({ title: ({ ar: "خطأ أثناء حفظ الأسئلة الشائعة", fr: "Erreur lors de l'enregistrement de la FAQ", en: "Could not save the FAQ" }[lang]), variant: "destructive" }),
       }
     );
   };
@@ -398,41 +390,41 @@ export default function CourseFormPage() {
       subtitle={{ ar: "تفاصيل غنية ومحتوى منظم لتجربة تعلم متكاملة", fr: "Détails riches et contenu structuré pour une expérience d'apprentissage complète", en: "Rich details and structured content for a complete learning experience" }[lang]}
     >
       {/* Tabs */}
-      <div className="flex items-center gap-2 mb-6">
+      <div className="flex flex-wrap items-center gap-2 mb-6">
         <button type="button" onClick={() => setTab("details")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all ${tab === "details" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
-          style={tab === "details" ? { background: "hsl(258,75%,55%)" } : undefined}>
+          className={`flex items-center gap-2 px-4 py-2 shrink-0 whitespace-nowrap rounded-full text-xs font-bold transition-all ${tab === "details" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
+          style={tab === "details" ? { background: "#0c3b2e" } : undefined}>
           <FileEdit className="w-3.5 h-3.5" />
           {{ ar: "التفاصيل", fr: "Détails", en: "Details" }[lang]}
         </button>
         <button type="button" onClick={() => activeCourseId && setTab("content")} disabled={!activeCourseId}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tab === "content" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
-          style={tab === "content" ? { background: "hsl(258,75%,55%)" } : undefined}
+          className={`flex items-center gap-2 px-4 py-2 shrink-0 whitespace-nowrap rounded-full text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tab === "content" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
+          style={tab === "content" ? { background: "#0c3b2e" } : undefined}
           title={!activeCourseId ? { ar: "احفظي التفاصيل أولاً", fr: "Enregistrez d'abord les détails", en: "Save details first" }[lang] : undefined}>
           <ListChecks className="w-3.5 h-3.5" />
           {{ ar: "الفصول والدروس", fr: "Chapitres & leçons", en: "Chapters & Lessons" }[lang]}
         </button>
         <button type="button" onClick={() => activeCourseId && setTab("faq")} disabled={!activeCourseId}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tab === "faq" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
-          style={tab === "faq" ? { background: "hsl(258,75%,55%)" } : undefined}
+          className={`flex items-center gap-2 px-4 py-2 shrink-0 whitespace-nowrap rounded-full text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tab === "faq" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
+          style={tab === "faq" ? { background: "#0c3b2e" } : undefined}
           title={!activeCourseId ? { ar: "احفظي التفاصيل أولاً", fr: "Enregistrez d'abord les détails", en: "Save details first" }[lang] : undefined}>
           <HelpCircle className="w-3.5 h-3.5" />
           {{ ar: "الأسئلة الشائعة (FAQ)", fr: "FAQ & Questions", en: "FAQ & Questions" }[lang]}
           {faqList.length > 0 && (
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${tab === "faq" ? "bg-white/30 text-white" : "bg-black/10 text-foreground"}`}>
+            <span className={`px-1.5 py-0.2 rounded-full text-xs font-mono ${tab === "faq" ? "bg-white/30 text-white" : "bg-black/10 text-foreground"}`}>
               {faqList.length}
             </span>
           )}
         </button>
         <button type="button" onClick={() => activeCourseId && setTab("certification")} disabled={!activeCourseId}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tab === "certification" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
-          style={tab === "certification" ? { background: "hsl(258,75%,55%)" } : undefined}
+          className={`flex items-center gap-2 px-4 py-2 shrink-0 whitespace-nowrap rounded-full text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tab === "certification" ? "text-white" : "text-foreground/60 bg-muted hover:text-foreground"}`}
+          style={tab === "certification" ? { background: "#0c3b2e" } : undefined}
           title={!activeCourseId ? { ar: "احفظي التفاصيل أولاً", fr: "Enregistrez d'abord les détails", en: "Save details first" }[lang] : undefined}>
           <Award className="w-3.5 h-3.5" />
           {{ ar: "الشهادة", fr: "Certification", en: "Certification" }[lang]}
         </button>
         {activeCourseId && (
-          <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold ml-1">
+          <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold ms-1">
             <CheckCircle2 className="w-3.5 h-3.5" />
             {{ ar: "تم الحفظ كمسودة", fr: "Enregistrée en brouillon", en: "Saved as draft" }[lang]}
           </span>
@@ -464,15 +456,15 @@ export default function CourseFormPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 p-4 bg-[#fafafa] border border-border rounded-xl">
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1.5">{{ ar: "ما ستتعلمينه", fr: "Ce que vous allez apprendre", en: "What you'll learn" }[lang]}</label>
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">{{ ar: "ما ستتعلمينه", fr: "Ce que vous allez apprendre", en: "What you'll learn" }[lang]}</label>
                 <BulletListEditor items={objectives} onChange={setObjectives} placeholder={{ ar: "مثال: بناء استراتيجية محتوى", fr: "ex. Construire une stratégie de contenu", en: "e.g. Build a content strategy" }[lang]} />
               </div>
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1.5">{{ ar: "المتطلبات", fr: "Prérequis", en: "Requirements" }[lang]}</label>
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">{{ ar: "المتطلبات", fr: "Prérequis", en: "Requirements" }[lang]}</label>
                 <BulletListEditor items={requirements} onChange={setRequirements} placeholder={{ ar: "مثال: حاسوب متصل بالإنترنت", fr: "ex. Un ordinateur connecté", en: "e.g. A computer with internet" }[lang]} />
               </div>
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1.5">{{ ar: "الفئة المستهدفة", fr: "Public visé", en: "Target audience" }[lang]}</label>
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">{{ ar: "الفئة المستهدفة", fr: "Public visé", en: "Target audience" }[lang]}</label>
                 <BulletListEditor items={audience} onChange={setAudience} placeholder={{ ar: "مثال: المبتدئات في التسويق", fr: "ex. Débutantes en marketing", en: "e.g. Marketing beginners" }[lang]} />
               </div>
             </div>
@@ -528,10 +520,10 @@ export default function CourseFormPage() {
               <div>
                 <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">{{ ar: "صورة الغلاف", fr: "Image de couverture", en: "Cover Image" }[lang]}</label>
                 <div className="flex rounded-lg p-0.5 bg-muted w-fit mb-2">
-                  <button type="button" onClick={() => setImageMode("link")} className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold transition-all ${imageMode === "link" ? "bg-white text-black shadow-sm" : "text-muted-foreground"}`}>
+                  <button type="button" onClick={() => setImageMode("link")} className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${imageMode === "link" ? "bg-white text-primary shadow-sm" : "text-muted-foreground"}`}>
                     <LinkIcon className="w-3 h-3" />{{ ar: "رابط", fr: "Lien", en: "Link" }[lang]}
                   </button>
-                  <button type="button" onClick={() => setImageMode("upload")} className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold transition-all ${imageMode === "upload" ? "bg-white text-black shadow-sm" : "text-muted-foreground"}`}>
+                  <button type="button" onClick={() => setImageMode("upload")} className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${imageMode === "upload" ? "bg-white text-primary shadow-sm" : "text-muted-foreground"}`}>
                     <Upload className="w-3 h-3" />{{ ar: "رفع", fr: "Téléverser", en: "Upload" }[lang]}
                   </button>
                 </div>
@@ -564,21 +556,21 @@ export default function CourseFormPage() {
                   <button
                     type="button"
                     onClick={() => setPromoVideoMode("link")}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold transition-all ${promoVideoMode === "link" ? "bg-white text-black shadow-sm" : "text-muted-foreground"}`}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${promoVideoMode === "link" ? "bg-white text-primary shadow-sm" : "text-muted-foreground"}`}
                   >
                     <LinkIcon className="w-3 h-3" />{{ ar: "رابط", fr: "Lien URL", en: "URL Link" }[lang]}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPromoVideoMode("upload")}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-bold transition-all ${promoVideoMode === "upload" ? "bg-white text-black shadow-sm" : "text-muted-foreground"}`}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${promoVideoMode === "upload" ? "bg-white text-primary shadow-sm" : "text-muted-foreground"}`}
                   >
                     <Upload className="w-3 h-3" />{{ ar: "رفع ملف", fr: "Téléverser", en: "Upload" }[lang]}
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-muted-foreground mb-3">
-                {{ ar: "فيديو قصير يعرف بالدورة ويعرض محتواها للمتدربات قبل الشراء.", fr: "Vidéo d'introduction présentant la formation pour inciter les étudiantes à s'inscrire.", en: "Short preview video showcasing the course before enrollment." }[lang]}
+              <p className="text-xs text-muted-foreground mb-3">
+                {{ ar: "فيديو قصير يعرف بالدورة ويعرض محتواها للمتدربات.", fr: "Vidéo d'introduction présentant la formation pour inciter les étudiantes à s'inscrire.", en: "Short preview video showcasing the course before enrollment." }[lang]}
               </p>
 
               {promoVideoMode === "link" ? (
@@ -609,14 +601,14 @@ export default function CourseFormPage() {
                     <iframe
                       src={promoVideoUrl.replace("watch?v=", "embed/").replace("youtu.be/", "www.youtube.com/embed/")}
                       className="w-full h-full"
-                      title="Promo video"
+                      title={{ ar: "الفيديو التعريفي", fr: "Vidéo promotionnelle", en: "Promo video" }[lang]}
                       allowFullScreen
                     />
                   ) : promoVideoUrl.includes("vimeo.com") ? (
                     <iframe
                       src={promoVideoUrl.replace("vimeo.com/", "player.vimeo.com/video/")}
                       className="w-full h-full"
-                      title="Promo video"
+                      title={{ ar: "الفيديو التعريفي", fr: "Vidéo promotionnelle", en: "Promo video" }[lang]}
                       allowFullScreen
                     />
                   ) : (
@@ -626,43 +618,9 @@ export default function CourseFormPage() {
               )}
             </div>
 
-            {/* Pricing */}
-            <div className="rounded-xl p-5 bg-[#fafafa] border border-border">
-              <div className="flex items-center gap-2 mb-4">
-                <Tag className="w-4 h-4 text-foreground" />
-                <h3 className="text-sm font-bold text-foreground">{{ ar: "التسعير", fr: "Tarification", en: "Pricing" }[lang]}</h3>
-              </div>
-              <div className="flex rounded-lg p-0.5 bg-muted mb-4">
-                {[
-                  { value: true, label: { ar: "مجاني", fr: "Gratuit", en: "Free" }[lang] },
-                  { value: false, label: { ar: "مدفوع", fr: "Payant", en: "Paid" }[lang] },
-                ].map((opt) => (
-                  <button key={String(opt.value)} type="button" onClick={() => setIsFree(opt.value)}
-                    className={`flex-1 py-2 text-center text-xs font-bold rounded-md transition-all ${isFree === opt.value ? "bg-white text-black shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              {!isFree && (
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2">
-                    <label className="text-[10px] text-muted-foreground font-bold block mb-1">{{ ar: "السعر", fr: "Prix", en: "Price" }[lang]} *</label>
-                    <Input type="number" min="0" step="100" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="5000" className="bg-white" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-muted-foreground font-bold block mb-1">{{ ar: "العملة", fr: "Devise", en: "Currency" }[lang]}</label>
-                    <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full h-10 px-2 bg-white border border-border rounded-lg text-foreground text-sm">
-                      <option value="DZD">DZD</option>
-                      <option value="EUR">EUR</option>
-                      <option value="USD">USD</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-            </div>
 
             <div className="flex gap-3">
-              <Button type="submit" className="flex-1 py-3 font-bold bg-black hover:bg-black/90 text-white" disabled={isPending}>
+              <Button type="submit" className="flex-1 py-3 font-bold bg-primary hover:bg-primary/90 text-white" disabled={isPending}>
                 {isPending
                   ? { ar: "جارٍ الحفظ...", fr: "Enregistrement...", en: "Saving..." }[lang]
                   : isEditing || createdId
@@ -694,8 +652,8 @@ export default function CourseFormPage() {
                     {{ ar: "إدراج نماذج جاهزة", fr: "Insérer modèles", en: "Insert presets" }[lang]}
                   </Button>
                 )}
-                <Button type="button" size="sm" onClick={addFaqItem} className="text-xs bg-black text-white hover:bg-neutral-800">
-                  <Plus className="w-3.5 h-3.5 mr-1" />
+                <Button type="button" size="sm" onClick={addFaqItem} className="text-xs bg-primary text-white hover:bg-primary/90">
+                  <Plus className="w-3.5 h-3.5 me-1" />
                   {{ ar: "إضافة سؤال", fr: "Ajouter question", en: "Add question" }[lang]}
                 </Button>
               </div>
@@ -714,8 +672,8 @@ export default function CourseFormPage() {
                   <Button type="button" variant="outline" size="sm" onClick={loadPresetFaq}>
                     {{ ar: "إدراج أسئلة نموذجية", fr: "Charger questions suggérées", en: "Load suggested questions" }[lang]}
                   </Button>
-                  <Button type="button" size="sm" onClick={addFaqItem} className="bg-black text-white hover:bg-neutral-800">
-                    <Plus className="w-3.5 h-3.5 mr-1" />
+                  <Button type="button" size="sm" onClick={addFaqItem} className="bg-primary text-white hover:bg-primary/90">
+                    <Plus className="w-3.5 h-3.5 me-1" />
                     {{ ar: "سؤال مخصص", fr: "Nouvelle question", en: "New question" }[lang]}
                   </Button>
                 </div>
@@ -725,7 +683,7 @@ export default function CourseFormPage() {
                 {faqList.map((item, idx) => (
                   <div key={idx} className="p-4 rounded-xl border border-border bg-[#fafafa] space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                         {{ ar: `السؤال ${idx + 1}`, fr: `Question ${idx + 1}`, en: `Question ${idx + 1}` }[lang]}
                       </span>
                       <button
@@ -739,7 +697,7 @@ export default function CourseFormPage() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-bold uppercase text-foreground/70 block mb-1">
+                      <label className="text-xs font-bold uppercase text-foreground/70 block mb-1">
                         {{ ar: "نص السؤال", fr: "Intitulé de la question", en: "Question title" }[lang]}
                       </label>
                       <Input
@@ -751,7 +709,7 @@ export default function CourseFormPage() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-bold uppercase text-foreground/70 block mb-1">
+                      <label className="text-xs font-bold uppercase text-foreground/70 block mb-1">
                         {{ ar: "الإجابة التوضيحية", fr: "Réponse détaillée", en: "Detailed answer" }[lang]}
                       </label>
                       <Textarea
@@ -767,7 +725,7 @@ export default function CourseFormPage() {
 
                 <div className="flex items-center justify-between pt-2">
                   <Button type="button" variant="outline" size="sm" onClick={addFaqItem} className="text-xs">
-                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    <Plus className="w-3.5 h-3.5 me-1" />
                     {{ ar: "إضافة سؤال آخر", fr: "Ajouter une autre question", en: "Add another question" }[lang]}
                   </Button>
 
@@ -775,9 +733,9 @@ export default function CourseFormPage() {
                     type="button"
                     onClick={handleSaveFaq}
                     disabled={updateMutation.isPending}
-                    className="font-bold bg-black hover:bg-neutral-800 text-white"
+                    className="font-bold bg-primary hover:bg-primary/90 text-white"
                   >
-                    {updateMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+                    {updateMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
                     {{ ar: "حفظ الأسئلة الشائعة", fr: "Enregistrer la FAQ", en: "Save FAQ" }[lang]}
                   </Button>
                 </div>
@@ -794,13 +752,13 @@ export default function CourseFormPage() {
                 <p className="text-xs text-muted-foreground mb-3">{{ ar: "اختاري القالب الذي ستظهر به شهادة المتدربات", fr: "Choisissez le modèle utilisé pour la certification de cette formation", en: "Choose the template used for this course's certificate" }[lang]}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setCertificateTemplateId(null)}
-                    className={`flex flex-col items-center justify-center gap-1 p-3 rounded-lg border text-xs font-bold h-16 ${certificateTemplateId === null ? "border-black bg-muted" : "border-border text-muted-foreground hover:bg-muted/50"}`}>
+                    className={`flex flex-col items-center justify-center gap-1 p-3 rounded-lg border text-xs font-bold h-16 ${certificateTemplateId === null ? "border-primary bg-muted" : "border-border text-muted-foreground hover:bg-muted/50"}`}>
                     <Award className="w-4 h-4" />
                     {{ ar: "القالب الافتراضي", fr: "Modèle par défaut", en: "Default template" }[lang]}
                   </button>
                   {(templates ?? []).map((t) => (
                     <button key={t.id} type="button" onClick={() => setCertificateTemplateId(t.id)}
-                      className={`flex flex-col items-center justify-center gap-1 p-3 rounded-lg border text-xs font-bold h-16 ${certificateTemplateId === t.id ? "border-black bg-muted" : "border-border text-muted-foreground hover:bg-muted/50"}`}>
+                      className={`flex flex-col items-center justify-center gap-1 p-3 rounded-lg border text-xs font-bold h-16 ${certificateTemplateId === t.id ? "border-primary bg-muted" : "border-border text-muted-foreground hover:bg-muted/50"}`}>
                       <div className="flex gap-1"><span className="w-3 h-3 rounded-full border" style={{ backgroundColor: t.primaryColor }} /><span className="w-3 h-3 rounded-full border" style={{ backgroundColor: t.accentColor }} /></div>
                       {t.name}
                     </button>
@@ -812,7 +770,7 @@ export default function CourseFormPage() {
                 <div className="flex items-center justify-between mb-1">
                   <h3 className="text-sm font-bold text-foreground">{{ ar: "امتحان نهائي إجباري", fr: "Examen final obligatoire", en: "Mandatory final exam" }[lang]}</h3>
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={examEnabled} onChange={(e) => setExamEnabled(e.target.checked)} className="w-4 h-4 rounded border-border text-black focus:ring-black" />
+                    <input type="checkbox" checked={examEnabled} onChange={(e) => setExamEnabled(e.target.checked)} className="w-4 h-4 rounded border-border text-primary focus:ring-primary" />
                   </label>
                 </div>
                 <p className="text-xs text-muted-foreground mb-4">
@@ -824,7 +782,7 @@ export default function CourseFormPage() {
                 {examEnabled && (
                   <div className="space-y-4">
                     <div>
-                      <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1.5">
+                      <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">
                         {{ ar: "نسبة النجاح المطلوبة (من 100)", fr: "Seuil de réussite requis (sur 100)", en: "Required passing score (out of 100)" }[lang]}
                       </label>
                       <Input type="number" min="0" max="100" value={passingScore} onChange={(e) => setPassingScore(parseInt(e.target.value) || 0)} className="bg-white w-32" />
@@ -840,7 +798,7 @@ export default function CourseFormPage() {
                               <button type="button" onClick={() => removeExamQuestion(qi)} className="text-rose-500 hover:bg-rose-50 rounded p-1 shrink-0"><X className="w-3.5 h-3.5" /></button>
                             )}
                           </div>
-                          <div className="space-y-1.5 pl-1">
+                          <div className="space-y-1.5 ps-1">
                             {q.options.map((opt, oi) => (
                               <div key={oi} className="flex items-center gap-2">
                                 <input type="radio" name={`exam-correct-${qi}`} checked={q.answer === oi}
@@ -854,7 +812,7 @@ export default function CourseFormPage() {
                               </div>
                             ))}
                             {q.options.length < 6 && (
-                              <button type="button" onClick={() => addExamOption(qi)} className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
+                              <button type="button" onClick={() => addExamOption(qi)} className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
                                 <Plus className="w-3 h-3" />{{ ar: "إضافة خيار", fr: "Ajouter une option", en: "Add option" }[lang]}
                               </button>
                             )}
@@ -869,8 +827,8 @@ export default function CourseFormPage() {
                 )}
               </div>
 
-              <Button type="button" onClick={handleSaveCertification} disabled={certMutation.isPending} className="w-full py-3 font-bold bg-black hover:bg-black/90 text-white">
-                {certMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              <Button type="button" onClick={handleSaveCertification} disabled={certMutation.isPending} className="w-full py-3 font-bold bg-primary hover:bg-primary/90 text-white">
+                {certMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
                 {{ ar: "حفظ إعدادات الشهادة", fr: "Enregistrer la certification", en: "Save certification settings" }[lang]}
               </Button>
             </div>
@@ -878,9 +836,9 @@ export default function CourseFormPage() {
             <div className="bg-white border border-border shadow-sm rounded-xl p-6 md:p-8">
               <div className="flex items-center gap-2 mb-4 text-muted-foreground">
                 <GraduationCap className="w-4 h-4" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">{{ ar: "معاينة الشهادة", fr: "Aperçu du certificat", en: "Certificate preview" }[lang]}</span>
+                <span className="text-xs font-bold uppercase tracking-wider">{{ ar: "معاينة الشهادة", fr: "Aperçu du certificat", en: "Certificate preview" }[lang]}</span>
               </div>
-              <div className="overflow-hidden origin-top" style={{ transform: "scale(0.78)", marginBottom: "-22%" }}>
+              <div className="overflow-hidden rounded-lg border border-border">
                 <CertificateDocument
                   studentName={{ ar: "اسم المتدربة", fr: "Nom de l'étudiante", en: "Student name" }[lang]}
                   courseName={title || { ar: "عنوان الدورة", fr: "Titre de la formation", en: "Course title" }[lang]}
@@ -888,7 +846,7 @@ export default function CourseFormPage() {
                   issuedAt={new Date().toISOString()}
                   code="APERCU"
                   examScore={examEnabled ? passingScore : null}
-                  template={previewTemplate ?? { primaryColor: "#1e293b", accentColor: "#1e293b", customTitleText: "", signatureTitle: "", fontFamily: "serif" }}
+                  template={previewTemplate ?? { primaryColor: "#0c3b2e", accentColor: "#b08d4c", customTitleText: "", signatureTitle: "", fontFamily: "serif" }}
                   lang={lang}
                 />
               </div>

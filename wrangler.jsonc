@@ -3,8 +3,14 @@
   "name": "tamayyuzz",
   "main": "worker.js",
   "compatibility_date": "2026-11-06",
+  // Secrets requis, à définir une seule fois avec `wrangler secret put` :
+  //   DATABASE_URL  adresse de la base Neon
+  //   JWT_SECRET    32 caractères aléatoires minimum
   "assets": {
     "directory": "artifacts/smart-training/dist/public",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Seule l'API passe par le Worker : les pages et images sont servies
+    // directement par Cloudflare et ne comptent pas dans les 100 000 requêtes/jour.
+    "run_worker_first": ["/api/*"]
   }
 }

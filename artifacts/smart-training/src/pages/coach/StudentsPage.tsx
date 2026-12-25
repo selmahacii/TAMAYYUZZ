@@ -73,15 +73,15 @@ export default function CoachStudentsPage() {
       subtitle={{ ar: "متابعة تقدم الطالبات عبر جميع دوراتك", fr: "Suivi de la progression des étudiantes sur toutes vos formations", en: "Track student progress across all your courses" }[lang]}
     >
       {singleCourseId && (
-        <Button variant="ghost" size="sm" onClick={() => setLocation("/coach/students")} className="gap-2 text-xs font-bold text-muted-foreground hover:text-foreground mb-4 -ml-2">
-          <ArrowLeft className="w-3.5 h-3.5" />
+        <Button variant="ghost" size="sm" onClick={() => setLocation("/coach/students")} className="gap-2 text-xs font-bold text-muted-foreground hover:text-foreground mb-4 -ms-2">
+          <ArrowLeft className="rtl:rotate-180 w-3.5 h-3.5" />
           {{ ar: "جميع الطالبات", fr: "Toutes les étudiantes", en: "All students" }[lang]}
         </Button>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         {[
-          { label: { ar: "إجمالي الطالبات", fr: "Total étudiantes", en: "Total Students" }[lang], value: filtered.length, icon: <Users className="w-5 h-5 text-violet-600" />, bg: "bg-violet-50/50" },
+          { label: { ar: "إجمالي الطالبات", fr: "Total étudiantes", en: "Total Students" }[lang], value: filtered.length, icon: <Users className="w-5 h-5 text-emerald-600" />, bg: "bg-emerald-50/50" },
           { label: { ar: "متوسط التقدم", fr: "Progression moy.", en: "Avg. Progress" }[lang], value: `${avgProgress}%`, icon: <TrendingUp className="w-5 h-5 text-blue-600" />, bg: "bg-blue-50/50" },
           { label: { ar: "أكملن الدورة", fr: "Ont terminé", en: "Completed" }[lang], value: completedCount, icon: <Award className="w-5 h-5 text-emerald-600" />, bg: "bg-emerald-50/50" },
         ].map((stat) => (
@@ -89,7 +89,7 @@ export default function CoachStudentsPage() {
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${stat.bg}`}>{stat.icon}</div>
             <div>
               <div className="text-xs text-muted-foreground font-semibold">{stat.label}</div>
-              <div className="text-base font-black text-foreground mt-0.5" style={{ fontFamily: "Cairo, sans-serif" }}>{stat.value}</div>
+              <div className="text-base font-black text-foreground mt-0.5">{stat.value}</div>
             </div>
           </div>
         ))}
@@ -97,8 +97,8 @@ export default function CoachStudentsPage() {
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={{ ar: "بحث بالاسم أو البريد...", fr: "Rechercher par nom ou email...", en: "Search by name or email..." }[lang]} className="pl-9 bg-white" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={{ ar: "بحث بالاسم أو البريد...", fr: "Rechercher par nom ou email...", en: "Search by name or email..." }[lang]} className="ps-9 bg-white" />
         </div>
         {!singleCourseId && (myCourses?.length ?? 0) > 1 && (
           <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} className="h-10 px-3 bg-white border border-border rounded-lg text-foreground text-sm">
@@ -120,14 +120,14 @@ export default function CoachStudentsPage() {
           {filtered.map((student) => (
             <div key={`${student.courseId}-${student.id}`} className="p-4 bg-white border border-border shadow-2xs rounded-xl">
               <div className="flex items-center gap-4 mb-3">
-                <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 bg-black">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 bg-primary">
                   {student.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-foreground text-sm">{student.name}</span>
                     {student.isCompleted && (
-                      <span className="flex items-center gap-1 text-[10px] text-emerald-700 font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-100">
+                      <span className="flex items-center gap-1 text-xs text-emerald-700 font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-100">
                         <Award className="w-3 h-3" />{{ ar: "مكتمل", fr: "Terminé", en: "Completed" }[lang]}
                       </span>
                     )}
@@ -137,9 +137,9 @@ export default function CoachStudentsPage() {
                     {!singleCourseId && <span className="flex items-center gap-1"><BookOpen className="w-3 h-3" />{student.courseTitle}</span>}
                   </div>
                 </div>
-                <div className="text-right shrink-0">
+                <div className="text-end shrink-0">
                   <div className="text-sm font-black text-foreground">{student.progressPercent}%</div>
-                  <div className="text-[10px] text-muted-foreground">{student.completedLessons}/{student.totalLessons} {{ ar: "دروس", fr: "leçons", en: "lessons" }[lang]}</div>
+                  <div className="text-xs text-muted-foreground">{student.completedLessons}/{student.totalLessons} {{ ar: "دروس", fr: "leçons", en: "lessons" }[lang]}</div>
                 </div>
               </div>
               <div className="h-1.5 rounded-full bg-muted">
@@ -147,7 +147,7 @@ export default function CoachStudentsPage() {
                   className="h-full rounded-full transition-all duration-700"
                   style={{
                     width: `${student.progressPercent}%`,
-                    background: student.isCompleted ? "#10b981" : student.progressPercent > 50 ? "hsl(258,75%,55%)" : "#f59e0b",
+                    background: student.isCompleted ? "#10b981" : student.progressPercent > 50 ? "#0c3b2e" : "#f59e0b",
                   }}
                 />
               </div>

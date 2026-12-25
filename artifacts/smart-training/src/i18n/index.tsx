@@ -42,22 +42,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 
 export function useI18n() {
-  const ctx = useContext(I18nContext);
-
-  // Helper to format currency consistently (e.g. 15 000 د.ج or 15 000 DZD)
-  const formatCurrency = (amount: number | string | null | undefined): string => {
-    const num = typeof amount === "string" ? parseFloat(amount) : (amount ?? 0);
-    const formattedNum = isNaN(num) ? "0" : num.toLocaleString("fr-DZ");
-    if (ctx.lang === "ar") {
-      return `${formattedNum} د.ج`;
-    }
-    return `${formattedNum} DZD`;
-  };
-
-  return {
-    ...ctx,
-    formatCurrency,
-  };
+  return useContext(I18nContext);
 }
 
 export type { Lang, TranslationKey };

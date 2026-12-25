@@ -37,7 +37,6 @@ export default function StudentExplorePage() {
   const [selectedCountry, setSelectedCountry] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedLevel, setSelectedLevel] = useState<string>("all");
-  const [selectedPriceFilter, setSelectedPriceFilter] = useState<string>("all");
   const [enrollingId, setEnrollingId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -134,16 +133,9 @@ export default function StudentExplorePage() {
       if (selectedLevel !== "all" && c.level !== selectedLevel) {
         return false;
       }
-      // Price
-      if (selectedPriceFilter === "free" && !c.isFree && parseFloat(c.price || "0") > 0) {
-        return false;
-      }
-      if (selectedPriceFilter === "paid" && (c.isFree || parseFloat(c.price || "0") === 0)) {
-        return false;
-      }
       return true;
     });
-  }, [courses, search, selectedCountry, selectedCategory, selectedLevel, selectedPriceFilter]);
+  }, [courses, search, selectedCountry, selectedCategory, selectedLevel]);
 
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
@@ -166,7 +158,7 @@ export default function StudentExplorePage() {
             <span>{{ ar: "دورات أكاديمية وتطبيقية معتمدة", fr: "Formations certifiantes & accompagnement", en: "Certified courses & mentoring" }[lang]}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight mb-2">
             {{
               ar: "طوّر مهاراتك مع نخبة من الأساتذة والخبراء",
               fr: "Propulsez vos compétences avec les meilleurs formateurs experts",
@@ -184,7 +176,7 @@ export default function StudentExplorePage() {
 
           {/* Quick Search */}
           <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-emerald-200/60 absolute left-3.5 z-10 pointer-events-none" />
+            <Search className="w-4 h-4 text-emerald-200/60 absolute start-3.5 z-10 pointer-events-none" />
             <Input
               type="text"
               placeholder={{
@@ -194,13 +186,12 @@ export default function StudentExplorePage() {
               }[lang]}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 pr-4 h-11 rounded-xl bg-white/10 border-white/20 text-white placeholder:text-emerald-100/50 text-xs sm:text-sm focus:bg-white/15 focus:border-white/40 transition-all shadow-inner"
-              style={{ fontFamily: "Cairo, sans-serif" }}
+              className="ps-10 pe-4 h-11 rounded-xl bg-white/10 border-white/20 text-white placeholder:text-emerald-100/50 text-xs sm:text-sm focus:bg-white/15 focus:border-white/40 transition-all shadow-inner"
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-3.5 text-xs font-semibold text-white/70 hover:text-white"
+                className="absolute end-3.5 text-xs font-semibold text-white/70 hover:text-white"
               >
                 {{ ar: "مسح", fr: "Effacer", en: "Clear" }[lang]}
               </button>
@@ -247,7 +238,7 @@ export default function StudentExplorePage() {
             variant={selectedCategory === "all" ? "default" : "outline"}
             size="sm"
             className={`rounded-full px-4 text-xs font-bold shrink-0 transition-all ${
-              selectedCategory === "all" ? "bg-neutral-900 text-white hover:bg-neutral-800" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
+              selectedCategory === "all" ? "bg-primary text-white hover:bg-primary/90" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
             }`}
           >
             {{ ar: "جميع التخصصات", fr: "Toutes les catégories", en: "All Categories" }[lang]} ({courses.length})
@@ -261,7 +252,7 @@ export default function StudentExplorePage() {
                 variant={selectedCategory === cat ? "default" : "outline"}
                 size="sm"
                 className={`rounded-full px-4 text-xs font-bold shrink-0 transition-all ${
-                  selectedCategory === cat ? "bg-neutral-900 text-white hover:bg-neutral-800" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
+                  selectedCategory === cat ? "bg-primary text-white hover:bg-primary/90" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
                 }`}
               >
                 {cat} ({count})
@@ -270,9 +261,9 @@ export default function StudentExplorePage() {
           })}
         </div>
 
-        {/* Secondary filters (Level & Price) */}
+        {/* Level */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-muted-foreground flex items-center gap-1">
               <Filter className="w-3.5 h-3.5" />
               {{ ar: "المستوى:", fr: "Niveau :", en: "Level:" }[lang]}
@@ -286,9 +277,9 @@ export default function StudentExplorePage() {
               <button
                 key={lvl.id}
                 onClick={() => setSelectedLevel(lvl.id)}
-                className={`text-xs px-3 py-1 rounded-lg font-medium transition-colors ${
+                className={`text-sm px-3 min-h-9 rounded-lg font-medium transition-colors ${
                   selectedLevel === lvl.id
-                    ? "bg-neutral-900 text-white font-bold"
+                    ? "bg-primary text-white font-bold"
                     : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                 }`}
               >
@@ -297,28 +288,6 @@ export default function StudentExplorePage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-muted-foreground">
-              {{ ar: "السعر:", fr: "Tarif :", en: "Price:" }[lang]}
-            </span>
-            {[
-              { id: "all", label: { ar: "الكل", fr: "Tous", en: "All" } },
-              { id: "free", label: { ar: "مجانية", fr: "Gratuites", en: "Free" } },
-              { id: "paid", label: { ar: "مدفوعة", fr: "Payantes", en: "Paid" } },
-            ].map((pr) => (
-              <button
-                key={pr.id}
-                onClick={() => setSelectedPriceFilter(pr.id)}
-                className={`text-xs px-3 py-1 rounded-lg font-medium transition-colors ${
-                  selectedPriceFilter === pr.id
-                    ? "bg-neutral-900 text-white font-bold"
-                    : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
-                }`}
-              >
-                {pr.label[lang]}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
@@ -332,7 +301,7 @@ export default function StudentExplorePage() {
       ) : filteredCourses.length === 0 ? (
         <div className="text-center py-20 bg-white border border-neutral-200 rounded-2xl p-8">
           <BookOpen className="w-14 h-14 text-neutral-400 mx-auto mb-3" />
-          <h3 className="text-lg font-bold text-neutral-800 mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h3 className="text-lg font-bold text-neutral-800 mb-1">
             {{ ar: "لم يتم العثور على دورات مطابقة للخيارات المحددة", fr: "Aucune formation trouvée pour ces critères", en: "No courses found" }[lang]}
           </h3>
           <p className="text-neutral-500 text-xs mb-5 max-w-md mx-auto">
@@ -348,7 +317,6 @@ export default function StudentExplorePage() {
               setSelectedCountry("all");
               setSelectedCategory("all");
               setSelectedLevel("all");
-              setSelectedPriceFilter("all");
             }}
             variant="outline"
             className="font-bold text-xs border-neutral-300"
@@ -360,11 +328,6 @@ export default function StudentExplorePage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCourses.map((course) => {
             const isEnrolled = enrolledCourseIds.has(course.id) || course.isEnrolled;
-            const isFree = course.isFree || parseFloat(course.price || "0") === 0;
-            const priceFormatted = isFree
-              ? { ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]
-              : `${parseFloat(course.price).toLocaleString("fr-DZ")} DZD`;
-
             const courseCountry = (((course as any).country as string) || "dz").toLowerCase();
             const countryMeta = COUNTRY_OPTIONS.find((c) => c.id === courseCountry);
 
@@ -376,34 +339,29 @@ export default function StudentExplorePage() {
               >
                 {/* Course Image & Minimalist Status Badges */}
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-100">
-                  <img
-                    src={course.imageUrl || `https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80`}
-                    alt={course.title}
-                    className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                    loading="lazy"
-                  />
+                  {course.imageUrl ? (
+                    <img src={course.imageUrl} alt="" className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300" loading="lazy" decoding="async" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#0c3b2e] to-[#144f3e]">
+                      <BookOpen className="w-12 h-12 text-white/40" />
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/15 pointer-events-none" />
 
                   {/* Top Row: Category + Enrollment/Price Badge */}
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/95 backdrop-blur-xs text-[#0c3b2e] shadow-xs truncate max-w-[60%]">
+                  <div className="absolute top-3 start-3 end-3 flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white/95 backdrop-blur-xs text-[#0c3b2e] shadow-xs truncate max-w-[60%]">
                       {course.category}
                     </span>
 
                     {isEnrolled ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0c3b2e]/95 text-white shadow-xs shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#0c3b2e]/95 text-white shadow-xs shrink-0">
                         <CheckCircle2 className="w-3 h-3 text-[#d4af37]" />
                         {{ ar: "مسجّل", fr: "Inscrit(e)", en: "Enrolled" }[lang]}
                       </span>
                     ) : (
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shadow-xs shrink-0 ${
-                          isFree ? "bg-[#1b7348]/95" : "bg-[#c59336]/95"
-                        }`}
-                      >
-                        {isFree
-                          ? { ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]
-                          : { ar: "مدفوع", fr: "Certifiant", en: "Certified" }[lang]}
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold text-white shadow-xs shrink-0 bg-[#1b7348]/95">
+                        {{ ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]}
                       </span>
                     )}
                   </div>
@@ -413,7 +371,7 @@ export default function StudentExplorePage() {
                 <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
                     {/* Clean Metadata Row: Country, Duration, Rating */}
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-neutral-500 mb-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-neutral-500 mb-2.5">
                       <div className="flex items-center gap-3 min-w-0">
                         {countryMeta && (
                           <span className="inline-flex items-center gap-1.5 text-neutral-700 font-bold truncate">
@@ -421,21 +379,22 @@ export default function StudentExplorePage() {
                             <span>{countryMeta.name[lang]}</span>
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 shrink-0">
-                          <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{course.durationHours || 12}h</span>
-                        </span>
+                        {course.durationHours ? (
+                          <span className="inline-flex items-center gap-1 shrink-0">
+                            <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                            <span>{course.durationHours}h</span>
+                          </span>
+                        ) : null}
                       </div>
 
                       <div className="inline-flex items-center gap-1 font-bold text-neutral-800 shrink-0">
                         <Star className="w-3.5 h-3.5 fill-[#d4af37] text-[#d4af37]" />
-                        <span>{(course as any).avgRating ? Number((course as any).avgRating).toFixed(1) : "4.8"}</span>
+                        <span>{(course as any).avgRating != null ? Number((course as any).avgRating).toFixed(1) : { ar: "جديد", fr: "Nouveau", en: "New" }[lang]}</span>
                       </div>
                     </div>
 
                     <h3
-                      className="font-bold text-neutral-900 text-[15px] leading-snug line-clamp-2 mb-1.5 group-hover:text-[#0c3b2e] transition-colors"
-                      style={{ fontFamily: "Cairo, sans-serif" }}
+                      className="font-bold text-foreground text-[15px] leading-snug line-clamp-2 mb-1.5 group-hover:text-[#0c3b2e] transition-colors"
                     >
                       {course.title}
                     </h3>
@@ -448,12 +407,12 @@ export default function StudentExplorePage() {
                   <div className="space-y-3">
                     {/* Coach Info */}
                     <div className="flex items-center gap-2.5 pt-3 border-t border-neutral-100">
-                      <div className="w-7 h-7 rounded-full bg-[#0c3b2e] text-[#d4af37] border border-[#d4af37]/50 flex items-center justify-center text-[11px] font-extrabold shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-[#0c3b2e] text-[#d4af37] border border-[#d4af37]/50 flex items-center justify-center text-xs font-extrabold shrink-0">
                         {(course.coachName || "T").charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1">
-                          <p className="text-xs font-bold text-neutral-800 truncate">{course.coachName || "Formateur Tamayuz"}</p>
+                          <p className="text-xs font-bold text-neutral-800 truncate">{course.coachName || "Tamayyuz"}</p>
                           <ShieldCheck className="w-3.5 h-3.5 text-[#0c3b2e] shrink-0" />
                         </div>
                       </div>
@@ -466,7 +425,7 @@ export default function StudentExplorePage() {
                     >
                       {isEnrolled ? (
                         <div>
-                          <p className="text-[10px] uppercase tracking-wider font-bold text-emerald-700">
+                          <p className="text-xs uppercase tracking-wider font-bold text-emerald-700">
                             {{ ar: "وصول مفتوح", fr: "Accès actif", en: "Active access" }[lang]}
                           </p>
                           <p className="text-xs font-semibold text-neutral-500">
@@ -474,31 +433,26 @@ export default function StudentExplorePage() {
                           </p>
                         </div>
                       ) : (
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-400">
-                            {{ ar: "الرسوم", fr: "Tarif", en: "Fee" }[lang]}
-                          </p>
-                          <p className={`text-sm font-black ${isFree ? "text-[#1b7348]" : "text-neutral-900"}`}>
-                            {priceFormatted}
-                          </p>
-                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => setLocation(`/course/${course.id}`)} className="px-0 text-[#0c3b2e] font-semibold">
+                          {{ ar: "التفاصيل", fr: "Découvrir", en: "View details" }[lang]}
+                        </Button>
                       )}
 
                       {isEnrolled ? (
                         <Button
                           onClick={() => setLocation(`/student/learn/${course.id}`)}
                           size="sm"
-                          className="bg-[#0c3b2e] hover:bg-[#082920] text-white font-bold text-xs gap-1.5 shadow-xs h-9 px-4 rounded-xl cursor-pointer"
+                          className="bg-[#0c3b2e] hover:bg-[#082920] text-white font-bold text-xs gap-1.5 shadow-xs h-10 px-4 rounded-xl cursor-pointer"
                         >
                           {{ ar: "متابعة", fr: "Continuer", en: "Continue" }[lang]}
                           <ArrowIcon className="w-3.5 h-3.5" />
                         </Button>
-                      ) : isFree ? (
+                      ) : (
                         <Button
                           onClick={() => handleEnrollFree(course.id, course.title)}
                           disabled={enrollingId === course.id}
                           size="sm"
-                          className="bg-[#0c3b2e] hover:bg-[#082920] text-white font-bold text-xs gap-1.5 shadow-xs h-9 px-4 rounded-xl cursor-pointer"
+                          className="bg-[#0c3b2e] hover:bg-[#082920] text-white font-bold text-xs gap-1.5 shadow-xs h-10 px-4 rounded-xl cursor-pointer"
                         >
                           {enrollingId === course.id ? (
                             ({ ar: "جاري...", fr: "En cours...", en: "Enrolling..." }[lang])
@@ -508,16 +462,6 @@ export default function StudentExplorePage() {
                               <ArrowIcon className="w-3.5 h-3.5" />
                             </>
                           )}
-                        </Button>
-                      ) : (
-                        <Button
-                          onClick={() => setLocation(`/course/${course.id}`)}
-                          size="sm"
-                          variant="outline"
-                          className="border-[#0c3b2e]/30 text-[#0c3b2e] hover:bg-[#0c3b2e] hover:text-white font-bold text-xs gap-1.5 h-9 px-4 rounded-xl cursor-pointer transition-colors"
-                        >
-                          {{ ar: "التفاصيل", fr: "Découvrir", en: "View Details" }[lang]}
-                          <ArrowIcon className="w-3.5 h-3.5" />
                         </Button>
                       )}
                     </div>

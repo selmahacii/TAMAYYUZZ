@@ -82,7 +82,7 @@ router.patch("/users/profile", requireAuth, async (req: AuthenticatedRequest, re
       entity: "user",
       entityId: user.id,
       details: { updatedFields: Object.keys(updates) },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {

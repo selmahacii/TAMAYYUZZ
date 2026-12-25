@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { RoleAwareShell } from "@/components/shared/RoleAwareShell";
 import { useI18n } from "@/i18n";
 import { Input } from "@/components/ui/input";
-import { HelpCircle, Search, ChevronDown, ChevronUp, Eye, BookOpen, Users, GraduationCap, CreditCard, Wrench } from "lucide-react";
+import { HelpCircle, Search, ChevronDown, ChevronUp, Eye, BookOpen, Users, GraduationCap, Wrench } from "lucide-react";
 
 interface Article {
   id: number;
@@ -18,7 +18,7 @@ const categoryConfig: Record<string, { label: Record<string, string>; icon: Reac
   general: { label: { ar: "عام", fr: "Général", en: "General" }, icon: <BookOpen className="w-3.5 h-3.5" /> },
   students: { label: { ar: "الطالبات", fr: "Étudiantes", en: "Students" }, icon: <GraduationCap className="w-3.5 h-3.5" /> },
   coaches: { label: { ar: "المدربات", fr: "Coachs", en: "Coaches" }, icon: <Users className="w-3.5 h-3.5" /> },
-  billing: { label: { ar: "الفواتير", fr: "Facturation", en: "Billing" }, icon: <CreditCard className="w-3.5 h-3.5" /> },
+  billing: { label: { ar: "التسجيل", fr: "Inscriptions", en: "Enrolment" }, icon: <GraduationCap className="w-3.5 h-3.5" /> },
   technical: { label: { ar: "تقني", fr: "Technique", en: "Technical" }, icon: <Wrench className="w-3.5 h-3.5" /> },
 };
 
@@ -65,19 +65,19 @@ export default function HelpCenterPage() {
     >
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-violet-50 border border-violet-100 flex items-center justify-center mx-auto mb-4">
-            <HelpCircle className="w-7 h-7 text-violet-600" />
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto mb-4">
+            <HelpCircle className="w-7 h-7 text-emerald-600" />
           </div>
-          <h1 className="text-2xl font-black text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h1 className="text-2xl font-black text-foreground mb-2">
             {{ ar: "كيف يمكننا مساعدتك؟", fr: "Comment pouvons-nous vous aider ?", en: "How can we help you?" }[lang]}
           </h1>
           <div className="relative max-w-md mx-auto mt-4">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={{ ar: "ابحثي في الأسئلة الشائعة...", fr: "Rechercher dans l'aide...", en: "Search help articles..." }[lang]}
-              className="pl-10 h-11 bg-white"
+              className="ps-10 h-11 bg-white"
             />
           </div>
         </div>
@@ -85,7 +85,7 @@ export default function HelpCenterPage() {
         <div className="flex items-center gap-2 flex-wrap justify-center mb-6">
           <button
             onClick={() => setCategory("all")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${category === "all" ? "bg-black text-white" : "bg-white border border-border text-foreground hover:border-black"}`}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${category === "all" ? "bg-primary text-white" : "bg-white border border-border text-foreground hover:border-primary"}`}
           >
             {{ ar: "الكل", fr: "Tous", en: "All" }[lang]}
           </button>
@@ -93,7 +93,7 @@ export default function HelpCenterPage() {
             <button
               key={cat}
               onClick={() => setCategory(cat)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${category === cat ? "bg-black text-white" : "bg-white border border-border text-foreground hover:border-black"}`}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${category === cat ? "bg-primary text-white" : "bg-white border border-border text-foreground hover:border-primary"}`}
             >
               {categoryConfig[cat].icon}
               {categoryConfig[cat].label[lang]}
@@ -120,17 +120,17 @@ export default function HelpCenterPage() {
                   <button
                     type="button"
                     onClick={() => toggleExpand(article.id)}
-                    className="w-full flex items-center gap-3 p-4 text-left"
+                    className="w-full flex items-center gap-3 p-4 text-start"
                   >
                     <div className="flex items-center gap-2 flex-1 min-w-0">
                       <span className="text-foreground font-semibold text-sm truncate">{article.title}</span>
                       {cat && (
-                        <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100 shrink-0">
+                        <span className="flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
                           {cat.icon}{cat.label[lang]}
                         </span>
                       )}
                     </div>
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground shrink-0"><Eye className="w-3 h-3" />{article.viewCount}</span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0"><Eye className="w-3 h-3" />{article.viewCount}</span>
                     {isExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />}
                   </button>
                   {isExpanded && (

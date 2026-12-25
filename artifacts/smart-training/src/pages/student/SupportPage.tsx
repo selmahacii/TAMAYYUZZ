@@ -31,7 +31,7 @@ const priorityConfig: Record<string, { label: Record<string, string>; color: str
 
 const categoryConfig: Record<string, Record<string, string>> = {
   technical: { ar: "مشكلة تقنية", fr: "Problème technique", en: "Technical issue" },
-  billing: { ar: "الفوترة والدفع", fr: "Facturation & paiement", en: "Billing & payment" },
+  billing: { ar: "التسجيل في الدورات", fr: "Inscription aux formations", en: "Course enrolment" },
   course: { ar: "محتوى الدورة", fr: "Contenu de formation", en: "Course content" },
   account: { ar: "الحساب", fr: "Compte", en: "Account" },
   other: { ar: "أخرى", fr: "Autre", en: "Other" },
@@ -106,7 +106,7 @@ export default function StudentSupportPage() {
   };
 
   const formatDateTime = (iso: string) =>
-    new Date(iso).toLocaleString(lang === "ar" ? "ar-DZ" : lang === "en" ? "en-US" : "fr-DZ", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    new Date(iso).toLocaleString(lang === "ar" ? "ar-DZ" : lang === "en" ? "en-US" : "fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   return (
     <StudentLayout
@@ -114,7 +114,7 @@ export default function StudentSupportPage() {
       subtitle={{ ar: "تذاكر الدعم الخاصة بك ومركز المساعدة", fr: "Vos tickets de support et centre d'aide", en: "Your support tickets and help center" }[lang]}
     >
       <div className="flex justify-end mb-6">
-        <Button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-black hover:bg-black/90 text-white font-bold shadow-sm">
+        <Button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold shadow-sm">
           <Plus className="w-4 h-4" />
           {{ ar: "تذكرة جديدة", fr: "Nouveau ticket", en: "New ticket" }[lang]}
         </Button>
@@ -125,7 +125,7 @@ export default function StudentSupportPage() {
       ) : tickets.length === 0 ? (
         <div className="text-center py-24 bg-white border border-border rounded-2xl">
           <LifeBuoy className="w-14 h-14 text-muted-foreground/40 mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h3 className="text-lg font-bold text-foreground mb-2">
             {{ ar: "لا توجد تذاكر بعد", fr: "Aucun ticket pour l'instant", en: "No tickets yet" }[lang]}
           </h3>
           <p className="text-muted-foreground text-sm">
@@ -143,10 +143,10 @@ export default function StudentSupportPage() {
                 <button
                   type="button"
                   onClick={() => setExpandedId((cur) => (cur === tk.id ? null : tk.id))}
-                  className="w-full flex items-start gap-4 p-4 text-left"
+                  className="w-full flex items-start gap-4 p-4 text-start"
                 >
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-violet-50 border border-violet-100">
-                    <LifeBuoy className="w-4 h-4 text-violet-500" />
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-emerald-50 border border-emerald-100">
+                    <LifeBuoy className="w-4 h-4 text-emerald-500" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -174,7 +174,7 @@ export default function StudentSupportPage() {
                         <p className="text-xs text-emerald-700 font-semibold mb-1">{{ ar: "رد فريق الدعم", fr: "Réponse du support", en: "Support response" }[lang]}</p>
                         <p className="text-sm text-emerald-900/80">{tk.resolution}</p>
                         {tk.resolvedAt && (
-                          <p className="text-[10px] text-emerald-700/70 mt-1.5">{formatDateTime(tk.resolvedAt)}</p>
+                          <p className="text-xs text-emerald-700/70 mt-1.5">{formatDateTime(tk.resolvedAt)}</p>
                         )}
                       </div>
                     ) : (
@@ -195,7 +195,7 @@ export default function StudentSupportPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-md bg-white border border-border rounded-2xl shadow-xl overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b border-border">
-              <h2 className="font-black text-foreground text-sm flex items-center gap-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+              <h2 className="font-black text-foreground text-sm flex items-center gap-2">
                 <LifeBuoy className="w-4 h-4" />
                 {{ ar: "إنشاء تذكرة دعم", fr: "Créer un ticket de support", en: "Create support ticket" }[lang]}
               </h2>
@@ -206,7 +206,7 @@ export default function StudentSupportPage() {
 
             <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">
                   {{ ar: "الموضوع", fr: "Sujet", en: "Subject" }[lang]} *
                 </label>
                 <Input
@@ -220,7 +220,7 @@ export default function StudentSupportPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">
                     {{ ar: "الفئة", fr: "Catégorie", en: "Category" }[lang]}
                   </label>
                   <select
@@ -234,7 +234,7 @@ export default function StudentSupportPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">
                     {{ ar: "الأولوية", fr: "Priorité", en: "Priority" }[lang]}
                   </label>
                   <select
@@ -250,7 +250,7 @@ export default function StudentSupportPage() {
               </div>
 
               <div>
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block mb-1">
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">
                   {{ ar: "الوصف", fr: "Description", en: "Description" }[lang]} *
                 </label>
                 <textarea
@@ -258,7 +258,7 @@ export default function StudentSupportPage() {
                   onChange={(e) => setDescription(e.target.value)}
                   rows={4}
                   placeholder={{ ar: "صفي المشكلة بالتفصيل...", fr: "Décrivez le problème en détail...", en: "Describe the issue in detail..." }[lang]}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm text-foreground bg-white border border-border outline-none resize-none focus-visible:ring-2 focus-visible:ring-black/70"
+                  className="w-full px-3 py-2.5 rounded-lg text-sm text-foreground bg-white border border-border outline-none resize-none focus-visible:ring-2 focus-visible:ring-primary/70"
                   required
                 />
               </div>
@@ -267,7 +267,7 @@ export default function StudentSupportPage() {
                 <Button type="button" variant="outline" onClick={() => setShowForm(false)} disabled={submitting} className="flex-1">
                   {{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                 </Button>
-                <Button type="submit" disabled={submitting || !subject.trim() || !description.trim()} className="flex-1 bg-black hover:bg-black/90 text-white font-bold">
+                <Button type="submit" disabled={submitting || !subject.trim() || !description.trim()} className="flex-1 bg-primary hover:bg-primary/90 text-white font-bold">
                   {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : { ar: "إرسال", fr: "Envoyer", en: "Send" }[lang]}
                 </Button>
               </div>

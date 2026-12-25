@@ -1,10 +1,11 @@
-import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { Router, type IRouter } from "express";
 import multer from "multer";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
-import { db, usersTable, coursesTable, purchasesTable, certificateTemplatesTable } from "@workspace/db";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { db, usersTable, coursesTable, lessonsTable, purchasesTable, certificateTemplatesTable } from "@workspace/db";
+import { rateLimit } from "../middlewares/rateLimit";
+import { optionalUser, requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 // __dirname is polyfilled to the bundled dist directory by build.mjs's banner,
 // so this resolves to artifacts/api-server/uploads regardless of invoking cwd.
@@ -33,44 +34,17 @@ const MAX_BYTES_BY_KIND: Record<string, number> = {
   application: 8 * 1024 * 1024,
 };
 
-// ── Rate limiter in memory by client IP ─────────────────────────
-interface RateLimitEntry {
-  count: number;
-  resetAt: number;
-}
-const uploadRateLimits = new Map<string, RateLimitEntry>();
-const MAX_UPLOADS_PER_WINDOW = 30; // Max 30 uploads per 15 minutes per IP
-const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-
-function uploadRateLimiter(req: Request, res: Response, next: NextFunction): void {
-  const ip = (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "unknown_ip";
-  const now = Date.now();
-  const entry = uploadRateLimits.get(ip);
-
-  if (!entry || now > entry.resetAt) {
-    uploadRateLimits.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    next();
-    return;
-  }
-
-  if (entry.count >= MAX_UPLOADS_PER_WINDOW) {
-    res.status(429).json({
-      error: "Trop de fichiers téléversés. Veuillez patienter quelques minutes avant de réessayer.",
-    });
-    return;
-  }
-
-  entry.count++;
-  next();
-}
+// Fichiers acceptés : l'extension enregistrée vient du type, jamais du nom envoyé.
+const EXTENSION_BY_MIME: Record<string, string> = {
+  "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
+  "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov",
+  "application/pdf": ".pdf",
+};
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
   filename: (_req, file, cb) => {
-    const rawExt = path.extname(file.originalname).toLowerCase();
-    // Neutralize dangerous extensions
-    const ext = FORBIDDEN_EXTENSIONS.has(rawExt) ? ".blocked" : rawExt;
-    cb(null, `${Date.now()}-${randomBytes(8).toString("hex")}${ext}`);
+    cb(null, `${Date.now()}-${randomBytes(16).toString("hex")}${EXTENSION_BY_MIME[file.mimetype]}`);
   },
 });
 
@@ -106,7 +80,13 @@ export async function cleanOrphanUploads(): Promise<{ deleted: number }> {
     const courses = await db.select({ imageUrl: coursesTable.imageUrl }).from(coursesTable);
     const purchases = await db.select({ receiptUrl: purchasesTable.receiptUrl }).from(purchasesTable);
 
+    const lessons = await db.select({ videoUrl: lessonsTable.videoUrl, pdfUrl: lessonsTable.pdfUrl }).from(lessonsTable);
+
     const referencedFiles = new Set<string>();
+    for (const l of lessons) {
+      if (l.videoUrl) referencedFiles.add(path.basename(l.videoUrl));
+      if (l.pdfUrl) referencedFiles.add(path.basename(l.pdfUrl));
+    }
     for (const u of users) {
       if (u.avatarUrl) referencedFiles.add(path.basename(u.avatarUrl));
       if (Array.isArray(u.diplomas)) {
@@ -142,7 +122,9 @@ export async function cleanOrphanUploads(): Promise<{ deleted: number }> {
 }
 
 // Upload endpoint with rate limiter and strict file verification
-router.post("/uploads", uploadRateLimiter, (req, res): void => {
+router.post("/uploads", rateLimit(30, 15 * 60 * 1000), async (req, res): Promise<void> => {
+  // Une future formatrice joint son diplôme avant d'avoir un compte : images et PDF seulement, pas de vidéo.
+  const user = await optionalUser(req);
   upload.single("file")(req, res, (err: unknown) => {
     if (err) {
       const message = err instanceof Error ? err.message : "Échec du téléversement";
@@ -153,6 +135,11 @@ router.post("/uploads", uploadRateLimiter, (req, res): void => {
     if (!file) { res.status(400).json({ error: "Aucun fichier fourni" }); return; }
 
     const kind = file.mimetype.split("/")[0];
+    if (!user && kind === "video") {
+      try { unlinkSync(file.path); } catch {}
+      res.status(401).json({ error: "Connectez-vous pour envoyer une vidéo" });
+      return;
+    }
     const limit = MAX_BYTES_BY_KIND[kind] ?? MAX_BYTES_BY_KIND.image;
     if (file.size > limit) {
       // Remove file immediately if it exceeds limit

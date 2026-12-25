@@ -21,8 +21,8 @@ export default function LessonsPage() {
       title={course?.title ?? { ar: "المحتوى", fr: "Contenu", en: "Content" }[lang]}
       subtitle={{ ar: "إدارة الفصول والدروس: فيديو، PDF، اختبارات", fr: "Gérer les chapitres et leçons : vidéo, PDF, quiz", en: "Manage chapters and lessons: video, PDF, quizzes" }[lang]}
     >
-      <Button variant="ghost" size="sm" onClick={() => setLocation("/coach/courses")} className="gap-2 text-xs font-bold text-muted-foreground hover:text-foreground mb-4 -ml-2">
-        <ArrowLeft className="w-3.5 h-3.5" />
+      <Button variant="ghost" size="sm" onClick={() => setLocation("/coach/courses")} className="gap-2 text-xs font-bold text-muted-foreground hover:text-foreground mb-4 -ms-2">
+        <ArrowLeft className="rtl:rotate-180 w-3.5 h-3.5" />
         {{ ar: "العودة إلى دوراتي", fr: "Retour à mes formations", en: "Back to my courses" }[lang]}
       </Button>
       <CourseContentManager courseId={courseId} />

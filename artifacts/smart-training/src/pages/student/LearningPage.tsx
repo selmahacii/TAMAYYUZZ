@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthContext";
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { StudentLayout } from "@/components/student/StudentLayout";
@@ -14,7 +15,7 @@ interface Lesson {
 
 interface CourseDetail {
   id: number; title: string; description: string; coachName: string;
-  lessons: Lesson[]; isFree: boolean; price: string; currency: string;
+  lessons: Lesson[];
   hasFinalExam: boolean;
 }
 
@@ -54,7 +55,7 @@ function VideoPlayer({ url, lessonId, lang }: { url: string; lessonId: number; l
         const now = Date.now();
         if (now - lastSent > 5000) {
           lastSent = now;
-          const token = localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+          const token = localStorage.getItem("auth_token");
           if (token) {
             fetch(`/api/progress/lesson/${lessonId}/timestamp`, {
               method: "POST",
@@ -127,20 +128,20 @@ function VideoPlayer({ url, lessonId, lang }: { url: string; lessonId: number; l
       {/* Video Toolbar: Speed Controls and Shortcuts hint */}
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-[11px]">{{ ar: "السرعة:", fr: "Vitesse :", en: "Speed:" }[lang]}</span>
+          <span className="font-semibold text-xs">{{ ar: "السرعة:", fr: "Vitesse :", en: "Speed:" }[lang]}</span>
           {[0.75, 1, 1.25, 1.5, 2].map((spd) => (
             <button
               key={spd}
               type="button"
               onClick={() => changeSpeed(spd)}
-              className={`px-2 py-0.5 rounded text-[11px] font-bold transition-all ${playbackRate === spd ? "bg-black text-white" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+              className={`px-2 py-0.5 rounded text-xs font-bold transition-all ${playbackRate === spd ? "bg-primary text-white" : "bg-muted text-muted-foreground hover:text-foreground"}`}
             >
               {spd}x
             </button>
           ))}
         </div>
-        <div className="hidden sm:flex items-center gap-2 text-[10px] text-muted-foreground/70">
-          <span>[Espace] Pause</span>
+        <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground/70">
+          <span>{{ ar: "[المسافة] إيقاف مؤقت", fr: "[Espace] Pause", en: "[Space] Pause" }[lang]}</span>
           <span>[← / →] ±10s</span>
         </div>
       </div>
@@ -191,13 +192,13 @@ function QuizPlayer({ quizData, onComplete, lang }: { quizData: QuizQuestion[]; 
     return (
       <div className="text-center py-8">
         {pct >= 70 ? <PartyPopper className="w-14 h-14 text-amber-500 mx-auto mb-4" /> : <BookOpen className="w-14 h-14 text-muted-foreground/40 mx-auto mb-4" />}
-        <h3 className="text-xl font-black text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+        <h3 className="text-xl font-black text-foreground mb-2">
           {pct >= 70 ? { ar: "مبروك!", fr: "Bravo !", en: "Congratulations!" }[lang] : { ar: "حاولي مرة أخرى", fr: "Essayez encore", en: "Try again" }[lang]}
         </h3>
-        <p className="text-muted-foreground mb-1">Score : {score}/{quizData.length}</p>
+        <p className="text-muted-foreground mb-1">{{ ar: "النتيجة:", fr: "Score :", en: "Score:" }[lang]} {score}/{quizData.length}</p>
         <p className="text-2xl font-black text-foreground mb-6">{pct}%</p>
         {pct >= 70 && (
-          <Button onClick={onComplete} className="font-bold bg-black hover:bg-black/90 text-white shadow-sm border border-black">
+          <Button onClick={onComplete} className="font-bold bg-primary hover:bg-primary/90 text-white shadow-sm border border-primary">
             {{ ar: "وضع علامة مكتمل", fr: "Marquer comme complété", en: "Mark as complete" }[lang]}
           </Button>
         )}
@@ -216,11 +217,11 @@ function QuizPlayer({ quizData, onComplete, lang }: { quizData: QuizQuestion[]; 
         <span className="text-xs text-muted-foreground">{{ ar: "سؤال", fr: "Question", en: "Question" }[lang]} {current + 1} / {quizData.length}</span>
         <div className="flex gap-1">
           {quizData.map((_, i) => (
-            <div key={i} className={`w-2 h-2 rounded-full ${i === current ? "bg-violet-500" : answered[i] ? "bg-emerald-500" : "bg-muted"}`} />
+            <div key={i} className={`w-2 h-2 rounded-full ${i === current ? "bg-emerald-500" : answered[i] ? "bg-emerald-500" : "bg-muted"}`} />
           ))}
         </div>
       </div>
-      <h3 className="text-base font-bold text-foreground" style={{ fontFamily: "Cairo, sans-serif" }}>{q?.question}</h3>
+      <h3 className="text-base font-bold text-foreground">{q?.question}</h3>
       <div className="space-y-2">
         {q?.options.map((option, idx) => {
           let style = "border border-border bg-muted/30 text-foreground/70 hover:bg-muted hover:text-foreground";
@@ -231,14 +232,14 @@ function QuizPlayer({ quizData, onComplete, lang }: { quizData: QuizQuestion[]; 
           }
           return (
             <button key={idx} onClick={() => handleAnswer(idx)} disabled={answered[current]}
-              className={`w-full text-left px-4 py-3 rounded-xl text-sm transition-all ${style}`}>
-              <span className="font-semibold mr-2">{String.fromCharCode(65 + idx)}.</span>{option}
+              className={`w-full text-start px-4 py-3 rounded-xl text-sm transition-all ${style}`}>
+              <span className="font-semibold me-2">{String.fromCharCode(65 + idx)}.</span>{option}
             </button>
           );
         })}
       </div>
       {answered[current] && (
-        <Button onClick={handleNext} className="w-full font-bold mt-2 bg-black hover:bg-black/90 text-white shadow-sm border border-black">
+        <Button onClick={handleNext} className="w-full font-bold mt-2 bg-primary hover:bg-primary/90 text-white shadow-sm border border-primary">
           {current < quizData.length - 1 ? { ar: "السؤال التالي", fr: "Question suivante", en: "Next question" }[lang] : { ar: "عرض النتائج", fr: "Voir résultats", en: "View results" }[lang]}
         </Button>
       )}
@@ -254,7 +255,7 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
 
   const loadComments = async () => {
     try {
-      const token = localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+      const token = localStorage.getItem("auth_token");
       const res = await fetch(`/api/lessons/${lessonId}/comments`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -276,13 +277,13 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
     if (!newText.trim()) return;
     setSubmitting(true);
     try {
-      const token = localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+      const token = localStorage.getItem("auth_token");
       const res = await fetch(`/api/lessons/${lessonId}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ content: newText.trim() }),
       });
-      if (!res.ok) throw new Error("Erreur");
+      if (!res.ok) throw new Error(({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]));
       const saved = await res.json();
       setComments((prev) => [saved, ...prev]);
       setNewText("");
@@ -291,7 +292,7 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
         description: { ar: "سيصل إشعار إلى المدرب للإجابة عليكِ قريباً.", fr: "Le formateur a été notifié et vous répondra sous peu.", en: "Coach has been notified." }[lang],
       });
     } catch {
-      toast({ title: "Erreur", description: "Impossible d'envoyer la question", variant: "destructive" });
+      toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: ({ ar: "تعذر إرسال السؤال", fr: "Impossible d'envoyer la question", en: "Could not send the question" }[lang]), variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -299,7 +300,7 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
 
   return (
     <div className="mt-8 pt-6 border-t border-border">
-      <h3 className="font-bold text-sm text-foreground mb-3 flex items-center justify-between" style={{ fontFamily: "Cairo, sans-serif" }}>
+      <h3 className="font-bold text-sm text-foreground mb-3 flex items-center justify-between">
         <span className="flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-neutral-800" />
           {{ ar: "أسئلة ونقاش حول هذا الدرس", fr: "Questions & Échanges sur cette leçon", en: "Questions & Discussion" }[lang]}
@@ -320,13 +321,13 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
           placeholder={{ ar: "اكتبي سؤالكِ هنا...", fr: "Écrivez votre question ici...", en: "Type your question here..." }[lang]}
-          className="flex-1 h-10 px-3 rounded-lg border border-border bg-white text-xs outline-none focus:ring-1 focus:ring-black"
+          className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-border bg-white text-xs outline-none focus:ring-1 focus:ring-primary"
         />
         <Button
           type="submit"
           disabled={submitting || !newText.trim()}
           size="sm"
-          className="bg-black hover:bg-black/90 text-white font-bold h-10 px-4 text-xs gap-1.5 disabled:opacity-50"
+          className="bg-primary hover:bg-primary/90 text-white font-bold h-10 px-4 text-xs gap-1.5 shrink-0 disabled:opacity-50"
         >
           <Send className="w-3.5 h-3.5" />
           {{ ar: "إرسال", fr: "Envoyer", en: "Send" }[lang]}
@@ -339,32 +340,32 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
           <div key={c.id} className="p-3 bg-white rounded-xl border border-border/80 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-neutral-900 text-white flex items-center justify-center font-bold text-[10px]">
+                <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs">
                   {c.userName?.[0] ?? "U"}
                 </div>
                 <span className="text-xs font-bold text-foreground">{c.userName}</span>
                 {c.userRole === "coach" && (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                  <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800">
                     {{ ar: "مدرب", fr: "Coach", en: "Coach" }[lang]}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {new Date(c.createdAt).toLocaleDateString()}
               </span>
             </div>
-            <p className="text-xs text-foreground/90 pl-8">{c.content}</p>
+            <p className="text-xs text-foreground/90 ps-8">{c.content}</p>
 
             {/* Replies */}
             {c.replies?.length > 0 && (
-              <div className="mt-2.5 pl-8 space-y-2 border-l-2 border-neutral-100">
+              <div className="mt-2.5 ps-8 space-y-2 border-s-2 border-neutral-100">
                 {c.replies.map((reply: any) => (
                   <div key={reply.id} className="bg-neutral-50 p-2.5 rounded-lg text-xs">
                     <div className="flex items-center gap-1.5 mb-1">
-                      <span className="font-bold text-foreground text-[11px]">{reply.userName}</span>
+                      <span className="font-bold text-foreground text-xs">{reply.userName}</span>
                       {reply.userRole === "coach" && (
-                        <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
-                          Coach
+                        <span className="px-1 py-0.2 rounded text-xs font-bold bg-amber-100 text-amber-800">
+                          {{ ar: "المدربة", fr: "Coach", en: "Coach" }[lang]}
                         </span>
                       )}
                     </div>
@@ -381,6 +382,7 @@ function LessonQAThread({ lessonId, lang }: { lessonId: number; lang: "ar" | "fr
 }
 
 export default function StudentLearningPage() {
+  const { user } = useAuth();
   const params = useParams<{ id: string }>();
   const courseId = parseInt(params.id ?? "0");
   const [, setLocation] = useLocation();
@@ -466,7 +468,7 @@ export default function StudentLearningPage() {
 
   if (loadingCourse) return (
     <StudentLayout>
-      <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>
+      <div className="flex items-center justify-center h-64"><div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>
     </StudentLayout>
   );
 
@@ -476,6 +478,7 @@ export default function StudentLearningPage() {
 
   // A lesson unlocks only once every lesson before it (in curriculum order) is completed.
   const isLessonLocked = (index: number) => {
+    if (user?.role === "admin") return false; // relecture avant publication
     if (!course || index === 0) return false;
     const prev = course.lessons[index - 1];
     return !progress?.completedLessonIds.includes(prev.id);
@@ -507,16 +510,16 @@ export default function StudentLearningPage() {
     <StudentLayout>
         <div className="flex items-center gap-3 mb-6">
           <button onClick={() => setLocation("/student/my-courses")} className="text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="rtl:rotate-180 w-5 h-5" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-black text-foreground truncate" style={{ fontFamily: "Cairo, sans-serif" }}>{course?.title}</h1>
+            <h1 dir="auto" className="text-base sm:text-lg font-black text-foreground line-clamp-2">{course?.title}</h1>
             <p className="text-muted-foreground text-xs">{course?.coachName}</p>
           </div>
           {/* Progress pill */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="w-24 h-2 rounded-full bg-muted">
-              <div className="h-full rounded-full transition-all" style={{ width: `${progress?.progressPercent ?? 0}%`, background: progress?.isCompleted ? "hsl(160,60%,50%)" : "hsl(258,75%,65%)" }} />
+              <div className="h-full rounded-full transition-all" style={{ width: `${progress?.progressPercent ?? 0}%`, background: progress?.isCompleted ? "hsl(160,60%,50%)" : "#0c3b2e" }} />
             </div>
             <span className="text-xs text-foreground/70 font-semibold">{progress?.progressPercent ?? 0}%</span>
           </div>
@@ -546,7 +549,7 @@ export default function StudentLearningPage() {
                     <button key={lesson.id} onClick={() => selectLesson(lesson, i)}
                       aria-disabled={locked}
                       title={locked ? { ar: "أكملي الدرس السابق للوصول", fr: "Complétez la leçon précédente pour y accéder", en: "Complete the previous lesson to unlock" }[lang] : undefined}
-                      className={`w-full flex items-center gap-3 p-3 text-left transition-all ${active ? "bg-muted" : locked ? "opacity-50 hover:bg-transparent cursor-not-allowed" : "hover:bg-muted/50"}`}>
+                      className={`w-full flex items-center gap-3 p-3 text-start transition-all ${active ? "bg-muted" : locked ? "opacity-50 hover:bg-transparent cursor-not-allowed" : "hover:bg-muted/50"}`}>
                       <div className="shrink-0">
                         {done ? <CheckCircle className="w-4 h-4 text-emerald-500" /> : locked ? <Lock className="w-3.5 h-3.5 text-muted-foreground/50" /> : <Circle className="w-4 h-4 text-muted-foreground/40" />}
                       </div>
@@ -557,7 +560,7 @@ export default function StudentLearningPage() {
                             {i + 1}. {lesson.title}
                           </span>
                         </div>
-                        {lesson.durationMinutes && <span className="text-xs text-muted-foreground">{lesson.durationMinutes}min</span>}
+                        {lesson.durationMinutes && <span className="text-xs text-muted-foreground">{lesson.durationMinutes}{{ ar: "دقيقة", fr: "min", en: "min" }[lang]}</span>}
                       </div>
                     </button>
                   );
@@ -568,12 +571,12 @@ export default function StudentLearningPage() {
               {progress?.isCompleted && (
                 <div className="p-4 border-t border-border">
                   {course?.hasFinalExam ? (
-                    <Button onClick={() => setLocation(`/student/learn/${courseId}/exam`)} className="w-full gap-2 font-bold text-sm bg-neutral-900 hover:bg-neutral-800 text-white">
+                    <Button onClick={() => setLocation(`/student/learn/${courseId}/exam`)} className="w-full gap-2 font-bold text-sm bg-primary hover:bg-primary/90 text-white">
                       <Award className="w-4 h-4" />
                       {{ ar: "اجتياز الامتحان النهائي", fr: "Passer l'examen final", en: "Take the final exam" }[lang]}
                     </Button>
                   ) : (
-                    <Button onClick={generateCert} disabled={generatingCert} className="w-full gap-2 font-bold text-sm bg-neutral-900 hover:bg-neutral-800 text-white">
+                    <Button onClick={generateCert} disabled={generatingCert} className="w-full gap-2 font-bold text-sm bg-primary hover:bg-primary/90 text-white">
                       <Award className="w-4 h-4" />
                       {generatingCert ? { ar: "جارٍ التوليد...", fr: "Génération...", en: "Generating..." }[lang] : { ar: "الحصول على شهادتي", fr: "Obtenir mon certificat", en: "Get my certificate" }[lang]}
                     </Button>
@@ -591,8 +594,8 @@ export default function StudentLearningPage() {
                   <div className="p-6 border-b border-border">
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <h2 className="text-lg font-black text-foreground" style={{ fontFamily: "Cairo, sans-serif" }}>{activeLesson.title}</h2>
-                        {activeLesson.description && <p className="text-muted-foreground text-sm mt-1">{activeLesson.description}</p>}
+                        <h2 className="text-lg font-black text-foreground">{activeLesson.title}</h2>
+                        {activeLesson.description && activeLesson.type !== "text" && <p className="text-muted-foreground text-sm mt-1">{activeLesson.description}</p>}
                       </div>
                       {isCompleted && (
                         <span className="flex items-center gap-1 text-xs font-bold text-emerald-600 shrink-0">
@@ -623,7 +626,7 @@ export default function StudentLearningPage() {
                         {activeLesson.pdfUrl ? (
                           <div>
                             <iframe src={activeLesson.pdfUrl} className="w-full rounded-xl" style={{ height: 500, border: "none" }} />
-                            <a href={activeLesson.pdfUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-2 text-sm text-violet-400 hover:text-violet-300">
+                            <a href={activeLesson.pdfUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300">
                               <FileText className="w-4 h-4" /> {{ ar: "فتح الملف بالحجم الكامل", fr: "Ouvrir le PDF en plein écran", en: "Open PDF fullscreen" }[lang]}
                             </a>
                           </div>
@@ -672,19 +675,19 @@ export default function StudentLearningPage() {
                     )}
 
                     {/* Navigation + complete button */}
-                    <div className="flex items-center justify-between mt-6 pt-6 border-t border-border">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3 mt-6 pt-6 border-t border-border">
                       <Button onClick={goPrev} disabled={lessonIndex === 0} variant="outline" className="gap-2 text-sm">
-                        <ChevronLeft className="w-4 h-4" /> {{ ar: "السابقة", fr: "Précédente", en: "Previous" }[lang]}
+                        <ChevronLeft className="rtl:rotate-180 w-4 h-4" /> {{ ar: "السابقة", fr: "Précédente", en: "Previous" }[lang]}
                       </Button>
 
                       {!isCompleted && activeLesson.type !== "quiz" && (
-                        <Button onClick={() => markComplete(activeLesson.id)} className="gap-2 text-sm font-bold bg-black hover:bg-black/90 text-white shadow-sm border border-black">
+                        <Button onClick={() => markComplete(activeLesson.id)} className="order-first col-span-2 sm:order-none gap-2 text-sm font-bold bg-primary hover:bg-primary/90 text-white shadow-sm border border-primary">
                           <CheckCircle className="w-4 h-4" /> {{ ar: "وضع علامة مكتملة", fr: "Marquer complétée", en: "Mark complete" }[lang]}
                         </Button>
                       )}
 
                       <Button onClick={goNext} disabled={lessonIndex === (course?.lessons.length ?? 1) - 1 || isLessonLocked(lessonIndex + 1)} variant="outline" className="gap-2 text-sm">
-                        {{ ar: "التالية", fr: "Suivante", en: "Next" }[lang]} <ChevronRight className="w-4 h-4" />
+                        {{ ar: "التالية", fr: "Suivante", en: "Next" }[lang]} <ChevronRight className="rtl:rotate-180 w-4 h-4" />
                       </Button>
                     </div>
 

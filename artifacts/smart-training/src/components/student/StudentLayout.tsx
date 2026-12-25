@@ -4,11 +4,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
 import { useGetCategories } from "@workspace/api-client-react";
 import {
-  Home, Compass, GraduationCap, Award, Wallet,
+  Home, Compass, GraduationCap, Award,
   UserCircle, ChevronDown, ChevronRight, LogOut, Menu, X, LifeBuoy, HelpCircle,
   Search, Bell, User, BookOpen, Layers, Users, Headphones, ShieldCheck
 } from "lucide-react";
-import { TamayuzDigitalLogo } from "@/components/shared/TamayuzDigitalLogo";
+import { Logo } from "@/components/shared/Logo";
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import {
   DropdownMenu,
@@ -36,7 +37,7 @@ interface StudentLayoutProps {
 
 export function StudentLayout({ children, title, subtitle, hideSidebar = false }: StudentLayoutProps) {
   const { user, logout } = useAuth();
-  const { lang, setLang, isRTL } = useI18n();
+  const { lang, isRTL } = useI18n();
   const [location, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchDialogOpen, setSearchDialogOpen] = useState(false);
@@ -87,21 +88,21 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
   }, []);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f8faf8] text-foreground flex flex-col font-sans" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="min-h-dvh w-full overflow-x-clip bg-[#f8faf8] text-foreground flex flex-col font-sans" dir={isRTL ? "rtl" : "ltr"}>
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-neutral-200/80 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Left: Brand Logo & Desktop Navigation */}
-          <div className="flex items-center gap-3 lg:gap-5 min-w-0">
+          <div className="flex items-center gap-4 shrink-0">
             <Link href="/student/home" className="min-w-0">
               <div className="cursor-pointer min-w-0">
-                <TamayuzDigitalLogo />
+                <Logo compact />
               </div>
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-1 shrink-0">
+            <nav className="hidden xl:flex items-center gap-0.5 shrink-0">
               {navLinks.map((link) => {
                 if (link.isDropdown) {
                   const active = isLinkActive(undefined, true);
@@ -109,25 +110,24 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                     <DropdownMenu key={link.key}>
                       <DropdownMenuTrigger asChild>
                         <button
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap focus:outline-none ${
+                          className={`px-2 h-10 inline-flex items-center rounded-lg text-sm font-semibold transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap focus:outline-none ${
                             active
                               ? "text-[#0c3b2e] bg-[#0c3b2e]/5 border-b-2 border-[#0c3b2e] rounded-b-none"
                               : "text-neutral-700 hover:text-[#0c3b2e] hover:bg-neutral-50"
                           }`}
-                          style={{ fontFamily: "Cairo, sans-serif" }}
                         >
                           <span>{link.label}</span>
                           <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align={isRTL ? "end" : "start"} className="w-56 bg-white border border-neutral-200 p-1.5 shadow-xl rounded-xl text-xs z-50">
-                        <DropdownMenuLabel className="px-3 py-1.5 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+                        <DropdownMenuLabel className="px-3 py-1.5 text-xs font-bold text-neutral-400 uppercase tracking-wider">
                           {{ ar: "تصفح حسب التخصص", fr: "Spécialités Disponibles", en: "Available Fields" }[lang]}
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <div className="py-1 space-y-0.5">
                           <DropdownMenuItem asChild>
-                            <Link href="/student/courses" className="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer hover:bg-neutral-100 font-bold text-neutral-900">
+                            <Link href="/student/courses" className="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer hover:bg-neutral-100 font-bold text-foreground">
                               <span>{{ ar: "جميع التخصصات والدورات", fr: "Toutes les formations", en: "All Courses" }[lang]}</span>
                               <ChevronRight className={`w-3.5 h-3.5 text-neutral-400 ${isRTL ? "rotate-180" : ""}`} />
                             </Link>
@@ -153,12 +153,11 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                 return (
                   <Link key={link.key} href={link.href!}>
                     <span
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      className={`px-2 h-10 inline-flex items-center rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? "text-[#0c3b2e] bg-[#0c3b2e]/5 border-b-2 border-[#0c3b2e] rounded-b-none"
                           : "text-neutral-700 hover:text-[#0c3b2e] hover:bg-neutral-50"
                       }`}
-                      style={{ fontFamily: "Cairo, sans-serif" }}
                     >
                       {link.label}
                     </span>
@@ -173,28 +172,14 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
             {/* Search Round Button */}
             <button
               onClick={() => setSearchDialogOpen(true)}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200/80 flex items-center justify-center text-neutral-700 transition-colors focus:outline-none shadow-2xs"
+              className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200/80 flex items-center justify-center text-neutral-700 transition-colors focus:outline-none shadow-2xs"
+              aria-label={{ ar: "بحث", fr: "Rechercher", en: "Search" }[lang]}
               title={{ ar: "بحث (Ctrl+K)", fr: "Recherche (Ctrl+K)", en: "Search (Ctrl+K)" }[lang]}
             >
               <Search className="w-4 h-4" />
             </button>
 
-            {/* Language Switcher Pill */}
-            <div className="flex items-center gap-0.5 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200 text-[10px] sm:text-[11px] font-bold">
-              {(["ar", "fr", "en"] as const).map((l) => (
-                <button
-                  key={l}
-                  onClick={() => setLang(l)}
-                  className={`px-1.5 sm:px-2 py-0.5 rounded-md uppercase transition-all ${
-                    lang === l
-                      ? "bg-white text-[#0c3b2e] shadow-2xs font-extrabold"
-                      : "text-neutral-500 hover:text-neutral-900"
-                  }`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
+            <LanguageSwitcher className="hidden md:flex" />
 
             {/* Notification Bell with Red Badge */}
             <NotificationBell />
@@ -202,8 +187,8 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
             {/* User Profile Avatar with Gold Border and Initial */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 p-0.5 rounded-full hover:opacity-90 transition-opacity focus:outline-none">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0c3b2e] text-[#d4af37] border-2 border-[#d4af37]/60 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs">
+                <button aria-label={{ ar: "حسابي", fr: "Mon compte", en: "My account" }[lang]} className="flex items-center gap-2 rounded-full hover:opacity-90 transition-opacity focus:outline-none">
+                  <div className="w-10 h-10 rounded-full bg-[#0c3b2e] text-[#d4af37] border-2 border-[#d4af37]/60 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs">
                     {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
                   </div>
                 </button>
@@ -211,10 +196,10 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
 
               <DropdownMenuContent align={isRTL ? "start" : "end"} className="w-56 bg-white border border-neutral-200 p-1.5 shadow-xl rounded-xl text-xs z-50">
                 <DropdownMenuLabel className="p-2 border-b border-neutral-100">
-                  <div className="font-bold text-neutral-900 text-sm truncate">{user?.name}</div>
-                  <div className="text-[11px] text-neutral-500 font-mono truncate">{user?.email}</div>
-                  <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    {{ ar: "فضاء الطالبة المعتمد", fr: "Espace Étudiante", en: "Student Space" }[lang]}
+                  <div className="font-bold text-foreground text-sm truncate">{user?.name}</div>
+                  <div className="text-xs text-neutral-500 font-mono truncate">{user?.email}</div>
+                  <span className="inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    {{ ar: "فضاء الطالبة", fr: "Espace étudiante", en: "Student Space" }[lang]}
                   </span>
                 </DropdownMenuLabel>
 
@@ -247,12 +232,6 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                     </Link>
                   </DropdownMenuItem>
 
-                  <DropdownMenuItem asChild>
-                    <Link href="/student/purchases" className="flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-neutral-50 font-medium">
-                      <Wallet className="w-4 h-4 text-neutral-600" />
-                      {{ ar: "سجل المدفوعات والفواتير", fr: "Mes Achats & Reçus", en: "My Purchases" }[lang]}
-                    </Link>
-                  </DropdownMenuItem>
                 </div>
 
                 <DropdownMenuSeparator />
@@ -279,7 +258,9 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
             {/* Mobile Hamburger Button */}
             <button
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden p-2 rounded-lg text-neutral-700 hover:bg-neutral-100 focus:outline-none"
+              aria-label={{ ar: "القائمة", fr: "Menu", en: "Menu" }[lang]}
+              aria-expanded={mobileMenuOpen}
+              className="xl:hidden w-10 h-10 flex items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 focus:outline-none"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -288,12 +269,13 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-neutral-200 bg-white px-4 py-3 space-y-1 shadow-lg">
+          <div className="xl:hidden border-t border-neutral-200 bg-white px-4 py-3 space-y-1 shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto">
+            <LanguageSwitcher className="md:hidden mb-2" />
             {navLinks.map((link) => {
               if (link.isDropdown) {
                 return (
                   <div key={link.key} className="py-1 border-b border-neutral-100">
-                    <span className="text-[11px] font-bold text-neutral-400 px-3 uppercase block mb-1">
+                    <span className="text-xs font-bold text-neutral-400 px-3 uppercase block mb-1">
                       {link.label}
                     </span>
                     <div className="grid grid-cols-2 gap-1 px-1">
@@ -302,7 +284,7 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                           key={cat}
                           href={`/student/courses?category=${encodeURIComponent(cat)}`}
                           onClick={() => setMobileMenuOpen(false)}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-neutral-700 hover:bg-neutral-100 truncate"
+                          className="flex items-center min-h-11 px-3 rounded-lg text-sm font-medium text-neutral-700 hover:bg-neutral-100"
                         >
                           {cat}
                         </Link>
@@ -318,10 +300,9 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                   key={link.key}
                   href={link.href!}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`block px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                  className={`flex items-center min-h-11 px-3 rounded-lg text-sm font-semibold transition-colors ${
                     active ? "bg-[#0c3b2e] text-white" : "text-neutral-700 hover:bg-neutral-100"
                   }`}
-                  style={{ fontFamily: "Cairo, sans-serif" }}
                 >
                   {link.label}
                 </Link>
@@ -335,15 +316,15 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
       <Dialog open={searchDialogOpen} onOpenChange={setSearchDialogOpen}>
         <DialogContent className="max-w-lg bg-white border border-neutral-200 p-6 rounded-2xl shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-neutral-900 flex items-center gap-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <Search className="w-4 h-4 text-emerald-800" />
-              <span>{{ ar: "البحث في منصة التميز الرقمي", fr: "Rechercher sur Tamayuz", en: "Search on Tamayuz" }[lang]}</span>
+              <span>{{ ar: "البحث في منصة التميز الرقمي", fr: "Rechercher sur Tamayyuz", en: "Search on Tamayyuz" }[lang]}</span>
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSearchSubmit} className="mt-3">
             <div className="relative">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
               <Input
                 autoFocus
                 type="text"
@@ -354,13 +335,12 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
                   fr: "Rechercher par titre de formation, manuel, formateur...",
                   en: "Search course, textbook, instructor...",
                 }[lang]}
-                className="pl-10 pr-4 h-12 rounded-xl bg-neutral-50 border-neutral-300 text-sm focus:bg-white focus:border-[#0c3b2e]"
-                style={{ fontFamily: "Cairo, sans-serif" }}
+                className="ps-10 pe-4 h-12 rounded-xl bg-neutral-50 border-neutral-300 text-sm focus:bg-white focus:border-[#0c3b2e]"
               />
             </div>
 
             <div className="mt-4 flex items-center justify-between">
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-xs text-neutral-400">
                 {{ ar: "اضغط Enter للبحث السريع", fr: "Appuyez sur Entrée pour valider", en: "Press Enter to search" }[lang]}
               </span>
               <Button type="submit" size="sm" className="bg-[#0c3b2e] hover:bg-[#07241c] text-white font-bold text-xs h-9 px-4 rounded-xl">
@@ -375,7 +355,7 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
       <main className="flex-1 max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-6 py-5 sm:py-8">
         {title && (
           <div className="mb-6">
-            <h1 className="text-xl sm:text-2xl font-bold text-neutral-900" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground">
               {title}
             </h1>
             {subtitle && (
@@ -392,14 +372,14 @@ export function StudentLayout({ children, title, subtitle, hideSidebar = false }
       <footer className="bg-white border-t border-neutral-200/80 py-8 text-neutral-600 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <TamayuzDigitalLogo />
+            <Logo />
           </div>
 
-          <p className="text-[11px] text-neutral-500 text-center sm:text-left">
-            © 2026 {{ ar: "منصة التميز الرقمي. جميع الحقوق محفوظة.", fr: "Plateforme Numérique Tamayuz. Tous droits réservés.", en: "Tamayuz Digital Platform. All rights reserved." }[lang]}
+          <p className="text-xs text-neutral-500 text-center sm:text-start">
+            © {new Date().getFullYear()} {{ ar: "منصة التميز الرقمي. جميع الحقوق محفوظة.", fr: "Plateforme Numérique Tamayyuz. Tous droits réservés.", en: "Tamayyuz Digital Platform. All rights reserved." }[lang]}
           </p>
 
-          <div className="flex items-center gap-4 text-[11px] font-semibold text-neutral-600">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-semibold text-neutral-600">
             <Link href="/about" className="hover:text-[#0c3b2e]">{{ ar: "عن المنصة", fr: "À Propos", en: "About Us" }[lang]}</Link>
             <span>·</span>
             <Link href="/help" className="hover:text-[#0c3b2e]">{{ ar: "مركز المساعدة", fr: "Centre d'Aide", en: "Help Center" }[lang]}</Link>

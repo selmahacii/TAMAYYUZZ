@@ -132,7 +132,7 @@ export default function AdminKnowledgeBasePage() {
         setIsOpen(false);
         fetchArticles();
       } else {
-        throw new Error("Failed to save article");
+        throw new Error(({ ar: "تعذر حفظ المقال", fr: "Échec de l'enregistrement de l'article", en: "Failed to save article" }[lang]));
       }
     } catch (err: any) {
       toast({ title: err.message, variant: "destructive" });
@@ -150,7 +150,7 @@ export default function AdminKnowledgeBasePage() {
         setArticles((prev) => prev.filter((item) => item.id !== id));
       }
     } catch (err) {
-      toast({ title: "Erreur", variant: "destructive" });
+      toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
     } finally {
       setDeleting(false);
       setPendingDelete(null);
@@ -162,7 +162,7 @@ export default function AdminKnowledgeBasePage() {
       general: { ar: "عام", fr: "Général", en: "General" },
       students: { ar: "الطالبات", fr: "Étudiantes", en: "Students" },
       coaches: { ar: "المدربات", fr: "Coachs", en: "Coaches" },
-      billing: { ar: "الفواتير", fr: "Facturation", en: "Billing" },
+      billing: { ar: "التسجيل", fr: "Inscriptions", en: "Enrolment" },
       technical: { ar: "تقني", fr: "Technique", en: "Technical" },
     };
     return labels[cat]?.[lang] ?? cat;
@@ -191,16 +191,16 @@ export default function AdminKnowledgeBasePage() {
       {/* Search and Action bar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div className="relative w-full max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={{ ar: "البحث في المقالات والأسئلة...", fr: "Rechercher un article ou FAQ...", en: "Search articles or FAQs..." }[lang]}
-            className="pl-9 bg-white border-border text-foreground"
+            className="ps-9 bg-white border-border text-foreground"
           />
         </div>
 
-        <Button onClick={handleOpenAdd} className="flex items-center gap-2 bg-black hover:bg-black/90 text-white font-bold self-stretch sm:self-auto shadow-sm">
+        <Button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold self-stretch sm:self-auto shadow-sm">
           <Plus className="w-4 h-4" />
           {{ ar: "مقالة جديدة", fr: "Nouvel article", en: "New Article" }[lang]}
         </Button>
@@ -234,15 +234,15 @@ export default function AdminKnowledgeBasePage() {
                     <div>
                       <span className="text-sm font-bold text-foreground">{article.title}</span>
                       <div className="flex items-center gap-2 mt-1">
-                        <Badge variant="secondary" className="text-[10px] py-0">
+                        <Badge variant="secondary" className="text-xs py-0">
                           {catLabel(article.category)}
                         </Badge>
                         {!article.isPublished && (
-                          <Badge variant="outline" className="border-amber-100 text-amber-700 bg-amber-50 text-[10px] py-0">
+                          <Badge variant="outline" className="border-amber-100 text-amber-700 bg-amber-50 text-xs py-0">
                             {{ ar: "مسودة", fr: "Brouillon", en: "Draft" }[lang]}
                           </Badge>
                         )}
-                        <span className="text-[10px] text-muted-foreground flex items-center gap-1"><Eye className="w-3 h-3" />{article.viewCount} views</span>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1"><Eye className="w-3 h-3" />{article.viewCount} {{ ar: "مشاهدة", fr: "vues", en: "views" }[lang]}</span>
                       </div>
                     </div>
                   </div>
@@ -307,13 +307,13 @@ export default function AdminKnowledgeBasePage() {
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                     {{ ar: "الفئة", fr: "Catégorie", en: "Category" }[lang]}
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-black"
+                    className="w-full h-10 px-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>{catLabel(c)}</option>
@@ -321,7 +321,7 @@ export default function AdminKnowledgeBasePage() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                     {{ ar: "الترتيب / الأولوية", fr: "Ordre d'affichage", en: "Display Order" }[lang]}
                   </label>
                   <Input
@@ -334,13 +334,13 @@ export default function AdminKnowledgeBasePage() {
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                   {{ ar: "عنوان المقال", fr: "Titre de l'article", en: "Article Title" }[lang]} *
                 </label>
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Comment s'inscrire à une formation ?"
+                  placeholder={{ ar: "مثال: كيف أسجل في دورة؟", fr: "ex. : Comment s'inscrire à une formation ?", en: "e.g. How do I enrol in a course?" }[lang]}
                   required
                   className="bg-white border-border text-foreground font-semibold"
                 />
@@ -348,24 +348,24 @@ export default function AdminKnowledgeBasePage() {
 
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
-                  <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                     {{ ar: "المحتوى", fr: "Contenu de l'article", en: "Article Content" }[lang]} *
                   </label>
-                  <span className="text-[10px] text-muted-foreground font-semibold">
-                    {charCount} chars · {wordCount} words
+                  <span className="text-xs text-muted-foreground font-semibold">
+                    {charCount} {{ ar: "حرف ·", fr: "caractères ·", en: "chars ·" }[lang]} {wordCount} {{ ar: "كلمة", fr: "mots", en: "words" }[lang]}
                   </span>
                 </div>
                 <Textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   rows={8}
-                  placeholder="Rédigez l'article..."
+                  placeholder={{ ar: "اكتبي المقال...", fr: "Rédigez l'article...", en: "Write the article..." }[lang]}
                   required
                   className="bg-white border-border text-foreground min-h-[140px] text-xs font-medium leading-relaxed"
                 />
-                <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Temps de lecture estimé : ~{readTime} min</span>
+                  <span>{{ ar: "مدة القراءة التقديرية: ~", fr: "Temps de lecture estimé : ~", en: "Estimated reading time: ~" }[lang]}{readTime} {{ ar: "دقيقة", fr: "min", en: "min" }[lang]}</span>
                 </div>
               </div>
 
@@ -375,7 +375,7 @@ export default function AdminKnowledgeBasePage() {
                   id="isPublished"
                   checked={isPublished}
                   onChange={(e) => setIsPublished(e.target.checked)}
-                  className="w-4 h-4 rounded border-border text-black focus:ring-black"
+                  className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
                 />
                 <label htmlFor="isPublished" className="text-foreground text-xs font-semibold cursor-pointer">
                   {{ ar: "نشر المقال فوراً", fr: "Publier cet article", en: "Publish this article" }[lang]}
@@ -386,8 +386,8 @@ export default function AdminKnowledgeBasePage() {
                 <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="flex-1 border-border text-foreground">
                   {{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                 </Button>
-                <Button type="submit" disabled={saving} className="flex-1 bg-black hover:bg-black/90 text-white font-bold">
-                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+                <Button type="submit" disabled={saving} className="flex-1 bg-primary hover:bg-primary/90 text-white font-bold">
+                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
                   {editId !== null 
                     ? { ar: "حفظ التعديلات", fr: "Mettre à jour", en: "Update" }[lang] 
                     : { ar: "إنشاء المقال", fr: "Créer", en: "Create" }[lang]}
@@ -400,7 +400,7 @@ export default function AdminKnowledgeBasePage() {
               <div>
                 <div className="flex items-center gap-2 border-b border-border pb-3 mb-3">
                   <Eye className="w-4 h-4 text-emerald-600" />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     {{ ar: "معاينة مباشرة للمستخدم", fr: "Aperçu en temps réel", en: "Real-time user preview" }[lang]}
                   </span>
                 </div>
@@ -408,7 +408,7 @@ export default function AdminKnowledgeBasePage() {
                 <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
                   <div className="flex items-center justify-between p-3.5 bg-muted/10 border-b border-border">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-6.5 h-6.5 rounded bg-neutral-100 flex items-center justify-center text-foreground font-black text-[10px]">
+                      <div className="w-6.5 h-6.5 rounded bg-neutral-100 flex items-center justify-center text-foreground font-black text-xs">
                         ?
                       </div>
                       <span className="font-bold text-foreground text-xs">
@@ -419,12 +419,12 @@ export default function AdminKnowledgeBasePage() {
                   </div>
                   <div className="p-3.5 bg-[#fafafa]">
                     <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="secondary" className="text-[9px] py-0">
+                      <Badge variant="secondary" className="text-xs py-0">
                         {catLabel(category)}
                       </Badge>
-                      <span className="text-[9px] text-muted-foreground flex items-center gap-1 font-semibold">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                         <Clock className="w-3 h-3" />
-                        ~{readTime} min read
+                        ~{readTime} {{ ar: "دقيقة قراءة", fr: "min de lecture", en: "min read" }[lang]}
                       </span>
                     </div>
                     <p className="text-muted-foreground text-xs whitespace-pre-wrap leading-relaxed min-h-[60px]">
@@ -436,7 +436,7 @@ export default function AdminKnowledgeBasePage() {
 
               <div className="mt-4 p-3 bg-neutral-50 rounded-lg border flex items-center gap-3">
                 <HelpCircle className="w-5 h-5 text-neutral-500 shrink-0" />
-                <p className="text-[10px] text-muted-foreground font-medium leading-relaxed">
+                <p className="text-xs text-muted-foreground font-medium leading-relaxed">
                   {{ ar: "معاينة كيف تظهر مقالة المساعدة للطلاب والمدربين على صفحات الدعم.", fr: "Voici à quoi ressemblera cet article d'aide pour les utilisateurs sur les portails FAQ.", en: "This is how this article will look for users on the help centers." }[lang]}
                 </p>
               </div>
@@ -467,7 +467,7 @@ export default function AdminKnowledgeBasePage() {
               disabled={deleting}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
               {{ ar: "حذف", fr: "Supprimer", en: "Delete" }[lang]}
             </AlertDialogAction>
           </AlertDialogFooter>

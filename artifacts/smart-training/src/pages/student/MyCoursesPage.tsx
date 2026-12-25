@@ -44,12 +44,12 @@ export default function MyCoursesPage() {
       ) : (
         <div className="text-center py-24 bg-white border border-border rounded-2xl">
           <BookOpen className="w-14 h-14 text-muted-foreground/40 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h3 className="text-xl font-bold text-foreground mb-2">
             {{ ar: "لم تسجّلي بعد في أي دورة", fr: "Vous n'êtes inscrite à aucune formation", en: "You're not enrolled in any course yet" }[lang]}
           </h3>
           <p className="text-muted-foreground mb-6 text-sm">{{ ar: "ابدئي رحلتك التعليمية اليوم", fr: "Commencez votre parcours d'apprentissage dès aujourd'hui", en: "Start your learning journey today" }[lang]}</p>
           <Link href="/marketplace">
-            <Button className="bg-black hover:bg-black/90 text-white font-bold px-8 gap-2">
+            <Button className="bg-primary hover:bg-primary/90 text-white font-bold px-8 gap-2">
               <BookOpen className="w-4 h-4" />
               {{ ar: "تصفّحي الدورات", fr: "Parcourir les formations", en: "Browse courses" }[lang]}
             </Button>

@@ -73,7 +73,7 @@ router.post("/courses/:id/exam/submit", requireAuth, async (req: AuthenticatedRe
       entity: "exam_attempt",
       entityId: courseId,
       details: { courseId, score, passed, passingScore: exam.passingScore },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -82,7 +82,7 @@ router.post("/courses/:id/exam/submit", requireAuth, async (req: AuthenticatedRe
 
   const certificate = passed ? await buildCertificateResponse(await issueCertificate(userId, courseId, score)) : null;
 
-  res.json({ score, passed, passingScore: exam.passingScore, correctAnswers, certificate });
+  res.json({ score, passed, passingScore: exam.passingScore, correctAnswers: passed ? correctAnswers : [], certificate });
 });
 
 export default router;

@@ -8,7 +8,10 @@ import {
   LoginBody,
 } from "@workspace/api-zod";
 import { signToken, requireAuth, revokeToken, type AuthenticatedRequest } from "../middlewares/auth";
+import { rateLimit } from "../middlewares/rateLimit";
 import { sendPasswordResetEmail } from "../lib/mailer";
+
+const QUARTER_HOUR = 15 * 60 * 1000;
 
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
@@ -37,7 +40,7 @@ function formatUser(user: typeof usersTable.$inferSelect) {
   };
 }
 
-router.post("/auth/register", async (req, res): Promise<void> => {
+router.post("/auth/register", rateLimit(10, QUARTER_HOUR), async (req, res): Promise<void> => {
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -45,6 +48,11 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   }
 
   const { name, email, password, role, phone, domain, diplomas, priorTrainings, teachingPlan, interests } = parsed.data;
+
+  if (password.length < 8) {
+    res.status(400).json({ error: "Le mot de passe doit contenir au moins 8 caractères" });
+    return;
+  }
 
   const [existing] = await db
     .select({ id: usersTable.id })
@@ -81,7 +89,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
       entity: "user",
       entityId: user.id,
       details: { role: user.role, email: user.email, name: user.name },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -93,7 +101,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   res.status(201).json({ user: formatUser(user), token });
 });
 
-router.post("/auth/login", async (req, res): Promise<void> => {
+router.post("/auth/login", rateLimit(10, QUARTER_HOUR), async (req, res): Promise<void> => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -125,7 +133,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       entity: "user",
       entityId: user.id,
       details: { email: user.email, role: user.role },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -163,7 +171,7 @@ router.post("/auth/revoke-sessions", requireAuth, async (req: AuthenticatedReque
       entity: "user",
       entityId: userId,
       details: { reason: "User requested full session invalidation" },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -175,7 +183,7 @@ router.post("/auth/revoke-sessions", requireAuth, async (req: AuthenticatedReque
 
 // Step 1: request a reset — always responds the same way regardless of whether the
 // email exists, and the actual token is only ever delivered out-of-band (email), never in the response.
-router.post("/auth/forgot-password", async (req, res): Promise<void> => {
+router.post("/auth/forgot-password", rateLimit(5, QUARTER_HOUR), async (req, res): Promise<void> => {
   const { email } = req.body as { email?: string };
   if (!email || !email.trim()) {
     res.status(400).json({ error: "L'adresse email est requise" });
@@ -211,7 +219,7 @@ router.post("/auth/forgot-password", async (req, res): Promise<void> => {
       entity: "user",
       entityId: user.id,
       details: { email: user.email },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -222,10 +230,10 @@ router.post("/auth/forgot-password", async (req, res): Promise<void> => {
 });
 
 // Step 2: consume the token received by email to actually set the new password.
-router.post("/auth/reset-password", async (req, res): Promise<void> => {
+router.post("/auth/reset-password", rateLimit(10, QUARTER_HOUR), async (req, res): Promise<void> => {
   const { token, newPassword } = req.body as { token?: string; newPassword?: string };
-  if (!token || !newPassword || newPassword.length < 6) {
-    res.status(400).json({ error: "Jeton et nouveau mot de passe (min 6 caractères) requis" });
+  if (!token || !newPassword || newPassword.length < 8) {
+    res.status(400).json({ error: "Jeton et nouveau mot de passe (min 8 caractères) requis" });
     return;
   }
 
@@ -256,7 +264,7 @@ router.post("/auth/reset-password", async (req, res): Promise<void> => {
       entity: "user",
       entityId: user.id,
       details: { email: user.email },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -267,12 +275,12 @@ router.post("/auth/reset-password", async (req, res): Promise<void> => {
 });
 
 // Authenticated password change
-router.post("/auth/change-password", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+router.post(["/auth/change-password", "/users/password"], requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const userId = req.user!.id;
   const { currentPassword, newPassword } = req.body as { currentPassword?: string; newPassword?: string };
 
-  if (!currentPassword || !newPassword || newPassword.length < 6) {
-    res.status(400).json({ error: "Mot de passe actuel et nouveau mot de passe (min 6 caractères) requis" });
+  if (!currentPassword || !newPassword || newPassword.length < 8) {
+    res.status(400).json({ error: "Mot de passe actuel et nouveau mot de passe (min 8 caractères) requis" });
     return;
   }
 
@@ -289,13 +297,14 @@ router.post("/auth/change-password", requireAuth, async (req: AuthenticatedReque
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
-  await db
+  const [updated] = await db
     .update(usersTable)
     .set({
       passwordHash,
       tokenVersion: sql`${usersTable.tokenVersion} + 1`,
     })
-    .where(eq(usersTable.id, userId));
+    .where(eq(usersTable.id, userId))
+    .returning({ tokenVersion: usersTable.tokenVersion });
 
   try {
     await db.insert(auditLogsTable).values({
@@ -304,14 +313,14 @@ router.post("/auth/change-password", requireAuth, async (req: AuthenticatedReque
       entity: "user",
       entityId: userId,
       details: { email: user.email },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
     console.error("Audit log error on change password:", e);
   }
 
-  res.json({ success: true, message: "Mot de passe modifié avec succès" });
+  res.json({ success: true, message: "Mot de passe modifié avec succès", token: signToken(userId, updated.tokenVersion) });
 });
 
 router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

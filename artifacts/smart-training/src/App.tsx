@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n";
 import { lazy, Suspense, useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
 import { QueryClient, QueryClientProvider, MutationCache } from "@tanstack/react-query";
@@ -8,22 +9,23 @@ import { ProtectedRoute } from "@/components/shared/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 
 import SplashPage from "@/pages/SplashPage";
-import LoginPage from "@/pages/LoginPage";
-import RegisterPage from "@/pages/RegisterPage";
-import AboutPage from "@/pages/AboutPage";
-import HelpCenterPage from "@/pages/HelpCenterPage";
-import CoursePublicDetailPage from "@/pages/CoursePublicDetailPage";
 
-import StudentHomePage from "@/pages/student/HomePage";
-import StudentExplorePage from "@/pages/student/ExploreCoursesPage";
-import StudentSupportPage from "@/pages/student/SupportPage";
-import CoachesPage from "@/pages/student/CoachesPage";
-import BooksPage from "@/pages/student/BooksPage";
-import LibraryPage from "@/pages/student/LibraryPage";
-import MyCoursesPage from "@/pages/student/MyCoursesPage";
-import StudentProfilePage from "@/pages/student/ProfilePage";
-import StudentCertificatesPage from "@/pages/student/CertificatesPage";
-import StudentPurchasesPage from "@/pages/student/PurchasesPage";
+// Chaque page est téléchargée au moment où on l'ouvre.
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
+const AboutPage = lazy(() => import("@/pages/AboutPage"));
+const HelpCenterPage = lazy(() => import("@/pages/HelpCenterPage"));
+const CoursePublicDetailPage = lazy(() => import("@/pages/CoursePublicDetailPage"));
+
+const StudentHomePage = lazy(() => import("@/pages/student/HomePage"));
+const StudentExplorePage = lazy(() => import("@/pages/student/ExploreCoursesPage"));
+const StudentSupportPage = lazy(() => import("@/pages/student/SupportPage"));
+const CoachesPage = lazy(() => import("@/pages/student/CoachesPage"));
+const BooksPage = lazy(() => import("@/pages/student/BooksPage"));
+const LibraryPage = lazy(() => import("@/pages/student/LibraryPage"));
+const MyCoursesPage = lazy(() => import("@/pages/student/MyCoursesPage"));
+const StudentProfilePage = lazy(() => import("@/pages/student/ProfilePage"));
+const StudentCertificatesPage = lazy(() => import("@/pages/student/CertificatesPage"));
 
 const OnboardingPage = lazy(() => import("@/pages/OnboardingPage"));
 const MarketplacePage = lazy(() => import("@/pages/MarketplacePage"));
@@ -36,26 +38,18 @@ const CourseFormPage = lazy(() => import("@/pages/coach/CourseFormPage"));
 const CoachProfilePage = lazy(() => import("@/pages/coach/ProfilePage"));
 const LessonsPage = lazy(() => import("@/pages/coach/LessonsPage"));
 const CoachStudentsPage = lazy(() => import("@/pages/coach/StudentsPage"));
-const CoachPriceRequestsPage = lazy(() => import("@/pages/coach/PriceRequestsPage"));
 const CoachAnnouncementsPage = lazy(() => import("@/pages/coach/AnnouncementsPage"));
 const CoachCoursesPage = lazy(() => import("@/pages/coach/CoursesPage"));
-const CoachEarningsPage = lazy(() => import("@/pages/coach/EarningsPage"));
 
 const AdminDashboardPage = lazy(() => import("@/pages/admin/DashboardPage"));
 const AdminAnalyticsPage = lazy(() => import("@/pages/admin/AnalyticsPage"));
 const AdminCoachesPage = lazy(() => import("@/pages/admin/CoachesPage"));
 const AdminCoursesPage = lazy(() => import("@/pages/admin/CoursesPage"));
 const AdminUsersPage = lazy(() => import("@/pages/admin/UsersPage"));
-const AdminCouponsPage = lazy(() => import("@/pages/admin/CouponsPage"));
 const AdminReportsPage = lazy(() => import("@/pages/admin/ReportsPage"));
 const AdminTicketsPage = lazy(() => import("@/pages/admin/TicketsPage"));
 const AdminCategoriesPage = lazy(() => import("@/pages/admin/CategoriesPage"));
 const AdminCentersPage = lazy(() => import("@/pages/admin/CentersPage"));
-const AdminPriceRequestsPage = lazy(() => import("@/pages/admin/PriceRequestsPage"));
-const AdminPurchasesPage = lazy(() => import("@/pages/admin/PurchasesPage"));
-const AdminInvoicesPage = lazy(() => import("@/pages/admin/InvoicesPage"));
-const AdminCommissionsPage = lazy(() => import("@/pages/admin/CommissionsPage"));
-const AdminPayoutsPage = lazy(() => import("@/pages/admin/PayoutsPage"));
 const AdminKnowledgeBasePage = lazy(() => import("@/pages/admin/KnowledgeBasePage"));
 const AdminAnnouncementsPage = lazy(() => import("@/pages/admin/AnnouncementsPage"));
 const AdminCertTemplatesPage = lazy(() => import("@/pages/admin/CertTemplatesPage"));
@@ -64,9 +58,10 @@ const AdminAuditLogPage = lazy(() => import("@/pages/admin/AuditLogPage"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin/SettingsPage"));
 
 function PageLoader() {
+  const { lang } = useI18n();
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#f8faf8]">
-      <div className="w-8 h-8 border-2 border-[#0c3b2e] border-t-transparent rounded-full animate-spin" />
+      <div role="status" aria-label={{ ar: "جارٍ التحميل", fr: "Chargement", en: "Loading" }[lang]} className="w-8 h-8 border-2 border-[#0c3b2e] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }
@@ -89,18 +84,17 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: false,
-      staleTime: 5_000,
+      // Pas de rafraîchissement périodique : les données se mettent à jour après chaque
+      // action et au retour sur l'onglet (100 000 requêtes/jour sur Cloudflare gratuit).
+      staleTime: 60_000,
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
-      refetchInterval: 10_000,
-      refetchIntervalInBackground: false,
     },
   },
 });
 
 // The public course detail page (/course/:id) is the single, canonical
-// implementation — it correctly handles both free and paid courses for any
-// auth state. This keeps old /student/course/:id links working without
+// implementation — it handles any auth state. This keeps old /student/course/:id links working without
 // duplicating (and drifting out of sync with) that logic.
 function RedirectToPublicCourse() {
   const { id } = useParams<{ id: string }>();
@@ -132,23 +126,20 @@ function Router() {
       <Route path="/student/library"><ProtectedRoute allowedRoles={["student"]}><LibraryPage /></ProtectedRoute></Route>
       <Route path="/student/course/:id"><ProtectedRoute allowedRoles={["student"]}><RedirectToPublicCourse /></ProtectedRoute></Route>
       <Route path="/student/my-courses"><ProtectedRoute allowedRoles={["student"]}><MyCoursesPage /></ProtectedRoute></Route>
-      <Route path="/student/learn/:id"><ProtectedRoute allowedRoles={["student"]}><StudentLearningPage /></ProtectedRoute></Route>
+      <Route path="/student/learn/:id"><ProtectedRoute allowedRoles={["student", "admin"]}><StudentLearningPage /></ProtectedRoute></Route>
       <Route path="/student/learn/:id/exam"><ProtectedRoute allowedRoles={["student"]}><StudentExamPage /></ProtectedRoute></Route>
       <Route path="/student/certificates"><ProtectedRoute allowedRoles={["student"]}><StudentCertificatesPage /></ProtectedRoute></Route>
-      <Route path="/student/purchases"><ProtectedRoute allowedRoles={["student"]}><StudentPurchasesPage /></ProtectedRoute></Route>
       <Route path="/student/support"><ProtectedRoute allowedRoles={["student"]}><StudentSupportPage /></ProtectedRoute></Route>
       <Route path="/student/profile"><ProtectedRoute allowedRoles={["student"]}><StudentProfilePage /></ProtectedRoute></Route>
 
       {/* Coach */}
       <Route path="/coach/dashboard"><ProtectedRoute allowedRoles={["coach"]}><CoachDashboardPage /></ProtectedRoute></Route>
       <Route path="/coach/courses"><ProtectedRoute allowedRoles={["coach"]}><CoachCoursesPage /></ProtectedRoute></Route>
-      <Route path="/coach/earnings"><ProtectedRoute allowedRoles={["coach"]}><CoachEarningsPage /></ProtectedRoute></Route>
       <Route path="/coach/course/new"><ProtectedRoute allowedRoles={["coach"]}><CourseFormPage /></ProtectedRoute></Route>
       <Route path="/coach/course/:id/edit"><ProtectedRoute allowedRoles={["coach"]}><CourseFormPage /></ProtectedRoute></Route>
       <Route path="/coach/course/:id/lessons"><ProtectedRoute allowedRoles={["coach"]}><LessonsPage /></ProtectedRoute></Route>
       <Route path="/coach/students"><ProtectedRoute allowedRoles={["coach"]}><CoachStudentsPage /></ProtectedRoute></Route>
       <Route path="/coach/course/:id/students"><ProtectedRoute allowedRoles={["coach"]}><CoachStudentsPage /></ProtectedRoute></Route>
-      <Route path="/coach/price-requests"><ProtectedRoute allowedRoles={["coach"]}><CoachPriceRequestsPage /></ProtectedRoute></Route>
       <Route path="/coach/announcements"><ProtectedRoute allowedRoles={["coach"]}><CoachAnnouncementsPage /></ProtectedRoute></Route>
       <Route path="/coach/profile"><ProtectedRoute allowedRoles={["coach"]}><CoachProfilePage /></ProtectedRoute></Route>
 
@@ -161,12 +152,6 @@ function Router() {
       <Route path="/admin/tickets"><ProtectedRoute allowedRoles={["admin"]}><AdminTicketsPage /></ProtectedRoute></Route>
       <Route path="/admin/categories"><ProtectedRoute allowedRoles={["admin"]}><AdminCategoriesPage /></ProtectedRoute></Route>
       <Route path="/admin/centers"><ProtectedRoute allowedRoles={["admin"]}><AdminCentersPage /></ProtectedRoute></Route>
-      <Route path="/admin/price-requests"><ProtectedRoute allowedRoles={["admin"]}><AdminPriceRequestsPage /></ProtectedRoute></Route>
-      <Route path="/admin/purchases"><ProtectedRoute allowedRoles={["admin"]}><AdminPurchasesPage /></ProtectedRoute></Route>
-      <Route path="/admin/invoices"><ProtectedRoute allowedRoles={["admin"]}><AdminInvoicesPage /></ProtectedRoute></Route>
-      <Route path="/admin/commissions"><ProtectedRoute allowedRoles={["admin"]}><AdminCommissionsPage /></ProtectedRoute></Route>
-      <Route path="/admin/payouts"><ProtectedRoute allowedRoles={["admin"]}><AdminPayoutsPage /></ProtectedRoute></Route>
-      <Route path="/admin/coupons"><ProtectedRoute allowedRoles={["admin"]}><AdminCouponsPage /></ProtectedRoute></Route>
       <Route path="/admin/knowledge-base"><ProtectedRoute allowedRoles={["admin"]}><AdminKnowledgeBasePage /></ProtectedRoute></Route>
       <Route path="/admin/announcements"><ProtectedRoute allowedRoles={["admin"]}><AdminAnnouncementsPage /></ProtectedRoute></Route>
       <Route path="/admin/certificate-templates"><ProtectedRoute allowedRoles={["admin"]}><AdminCertTemplatesPage /></ProtectedRoute></Route>

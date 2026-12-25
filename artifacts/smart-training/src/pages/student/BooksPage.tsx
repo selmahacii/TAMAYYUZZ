@@ -22,8 +22,6 @@ interface BookItem {
   pdfUrl: string | null;
   pagesCount: number;
   fileSizeMb: number;
-  isFree: boolean;
-  price: string;
   downloadCount: number;
   country: string;
 }
@@ -39,7 +37,7 @@ export default function BooksPage() {
     queryKey: ["public-books"],
     queryFn: async () => {
       const res = await fetch("/api/books");
-      if (!res.ok) throw new Error("Erreur de chargement des livres");
+      if (!res.ok) throw new Error(({ ar: "خطأ في تحميل الكتب", fr: "Erreur de chargement des livres", en: "Could not load books" }[lang]));
       return res.json();
     },
   });
@@ -109,7 +107,7 @@ export default function BooksPage() {
             <span>{{ ar: "مراجع أكاديمية موثقة ومعتمدة", fr: "Ouvrages & Guides de référence", en: "Certified reference materials" }[lang]}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight mb-2">
             {{
               ar: "المكتبة الرقمية: كتب، أطروحات ومناهج تطبيقية",
               fr: "Bibliothèque Numérique : Manuels, Thèses & Guides Pratiques",
@@ -127,7 +125,7 @@ export default function BooksPage() {
 
           {/* Search bar */}
           <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-emerald-200/60 absolute left-3.5 z-10 pointer-events-none" />
+            <Search className="w-4 h-4 text-emerald-200/60 absolute start-3.5 z-10 pointer-events-none" />
             <Input
               type="text"
               placeholder={{
@@ -137,13 +135,12 @@ export default function BooksPage() {
               }[lang]}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 pr-4 h-11 rounded-xl bg-white/10 border-white/20 text-white placeholder:text-emerald-100/50 text-xs sm:text-sm focus:bg-white/15 focus:border-white/40 transition-all shadow-inner"
-              style={{ fontFamily: "Cairo, sans-serif" }}
+              className="ps-10 pe-4 h-11 rounded-xl bg-white/10 border-white/20 text-white placeholder:text-emerald-100/50 text-xs sm:text-sm focus:bg-white/15 focus:border-white/40 transition-all shadow-inner"
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-3.5 text-xs font-semibold text-white/70 hover:text-white"
+                className="absolute end-3.5 text-xs font-semibold text-white/70 hover:text-white"
               >
                 {{ ar: "مسح", fr: "Effacer", en: "Clear" }[lang]}
               </button>
@@ -159,7 +156,7 @@ export default function BooksPage() {
           variant={selectedCategory === "all" ? "default" : "outline"}
           size="sm"
           className={`rounded-full px-4 text-xs font-bold shrink-0 transition-all ${
-            selectedCategory === "all" ? "bg-neutral-900 text-white hover:bg-neutral-800" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
+            selectedCategory === "all" ? "bg-primary text-white hover:bg-primary/90" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
           }`}
         >
           {{ ar: "جميع الفئات", fr: "Toutes les catégories", en: "All Categories" }[lang]} ({books.length})
@@ -173,7 +170,7 @@ export default function BooksPage() {
               variant={selectedCategory === cat ? "default" : "outline"}
               size="sm"
               className={`rounded-full px-4 text-xs font-bold shrink-0 transition-all ${
-                selectedCategory === cat ? "bg-neutral-900 text-white hover:bg-neutral-800" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
+                selectedCategory === cat ? "bg-primary text-white hover:bg-primary/90" : "bg-white text-neutral-700 hover:bg-neutral-100 border-neutral-200"
               }`}
             >
               {cat} ({count})
@@ -192,7 +189,7 @@ export default function BooksPage() {
       ) : filteredBooks.length === 0 ? (
         <div className="text-center py-20 bg-white border border-neutral-200 rounded-2xl p-8">
           <BookOpen className="w-14 h-14 text-neutral-400 mx-auto mb-3" />
-          <h3 className="text-lg font-bold text-neutral-800 mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h3 className="text-lg font-bold text-neutral-800 mb-1">
             {{ ar: "لم يتم العثور على كتب مطابقة", fr: "Aucun livre trouvé", en: "No books found" }[lang]}
           </h3>
           <p className="text-neutral-500 text-xs mb-5">
@@ -224,22 +221,22 @@ export default function BooksPage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
 
-                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/95 text-neutral-900 shadow-xs">
+                    <div className="absolute top-3 start-3 end-3 flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-white/95 text-foreground shadow-xs">
                         {book.category}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-700 text-white shadow-xs">
+                      <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-700 text-white shadow-xs">
                         {{ ar: "مرجع رسمي", fr: "Guide Officiel", en: "Official Guide" }[lang]}
                       </span>
                     </div>
 
-                    <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white text-[11px] font-semibold">
+                    <div className="absolute bottom-2.5 start-3 end-3 flex items-center justify-between text-white text-xs font-semibold">
                       <span className="flex items-center gap-1 bg-black/50 px-2 py-0.5 rounded backdrop-blur-xs">
                         <FileText className="w-3 h-3 text-emerald-300" />
                         {book.pagesCount} {{ ar: "صفحة", fr: "pages", en: "pages" }[lang]}
                       </span>
                       <span className="bg-black/50 px-2 py-0.5 rounded backdrop-blur-xs text-emerald-300 font-bold">
-                        {book.fileSizeMb} MB PDF
+                        {book.fileSizeMb} {{ ar: "ميغابايت PDF", fr: "Mo PDF", en: "MB PDF" }[lang]}
                       </span>
                     </div>
                   </div>
@@ -247,8 +244,7 @@ export default function BooksPage() {
                   {/* Body */}
                   <div className="p-4">
                     <h3
-                      className="font-bold text-neutral-900 text-sm leading-snug line-clamp-2 mb-1.5"
-                      style={{ fontFamily: "Cairo, sans-serif" }}
+                      className="font-bold text-foreground text-sm leading-snug line-clamp-2 mb-1.5"
                     >
                       {displayTitle}
                     </h3>
@@ -266,7 +262,7 @@ export default function BooksPage() {
 
                 {/* Footer action */}
                 <div className="p-4 pt-0 border-t border-neutral-100 flex items-center justify-between gap-2 mt-auto">
-                  <span className="text-[11px] text-neutral-500">
+                  <span className="text-xs text-neutral-500">
                     {book.downloadCount} {{ ar: "تحميل", fr: "téléchargements", en: "downloads" }[lang]}
                   </span>
 

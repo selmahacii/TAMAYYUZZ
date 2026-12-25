@@ -223,7 +223,7 @@ router.post("/purchases", requireAuth, async (req: AuthenticatedRequest, res): P
         paymentMethod: purchase.paymentMethod,
         status: purchase.status,
       },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {

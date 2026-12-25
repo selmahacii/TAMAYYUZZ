@@ -15,7 +15,7 @@ async function verifyCoachesAndCategories() {
   const coachPayload = {
     name: "Amina DirectCoach",
     email: coachEmail,
-    password: "Password123!",
+    password: process.env.ACCOUNT_PASSWORD ?? "",
     bio: "Professeur de technologie web."
   };
   

@@ -9,10 +9,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Users, Trash2, Shield, GraduationCap, User, Search, Copy, Check, Clock,
-  CreditCard, Award, BookOpen, FileText, AlertCircle, MessageSquare, ChevronRight,
-  ExternalLink, X, Filter, Activity, Eye, Phone, MapPin, Building2, CheckCircle2,
-  XCircle, AlertTriangle, Scale, RefreshCw, Loader2, DollarSign, Calendar, EyeOff
+  Users, Trash2, Shield, GraduationCap, User, Search, Copy, Check, Clock, Award, BookOpen, FileText, ChevronRight, X, Activity, Phone, Building2, CheckCircle2, Scale, RefreshCw, Loader2, Calendar, KeyRound,
 } from "lucide-react";
 
 interface AppUser {
@@ -28,7 +25,7 @@ interface AppUser {
 
 const roleConfig: Record<string, { label: Record<string, string>; color: string; icon: React.ReactNode }> = {
   admin: { label: { ar: "مديرة", fr: "Admin", en: "Admin" }, color: "bg-red-50 text-red-600 border border-red-200", icon: <Shield className="w-3 h-3" /> },
-  coach: { label: { ar: "مدربة", fr: "Coach", en: "Coach" }, color: "bg-violet-50 text-violet-600 border border-violet-200", icon: <GraduationCap className="w-3 h-3" /> },
+  coach: { label: { ar: "مدربة", fr: "Coach", en: "Coach" }, color: "bg-emerald-50 text-emerald-600 border border-emerald-200", icon: <GraduationCap className="w-3 h-3" /> },
   student: { label: { ar: "طالبة", fr: "Étudiante", en: "Student" }, color: "bg-amber-50 text-amber-600 border border-amber-200", icon: <User className="w-3 h-3" /> },
 };
 
@@ -49,12 +46,14 @@ export default function AdminUsersPage() {
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [userActivities, setUserActivities] = useState<any | null>(null);
   const [loadingActivities, setLoadingActivities] = useState(false);
-  const [activityTab, setActivityTab] = useState<"timeline" | "purchases" | "courses" | "certificates" | "audit" | "coach">("timeline");
+  const [resetTarget, setResetTarget] = useState<{ id: number; name: string } | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState<{ email: string; temporaryPassword: string } | null>(null);
+  const [activityTab, setActivityTab] = useState<"timeline" | "courses" | "certificates" | "audit" | "coach">("timeline");
   const [timelineFilter, setTimelineFilter] = useState<string>("all");
-  const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
 
   const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
-  const token = localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+  const token = localStorage.getItem("auth_token");
   const headers = { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
 
   const fetchUsers = async (silent = false) => {
@@ -70,9 +69,6 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     fetchUsers();
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") fetchUsers(true);
-    }, 10_000);
     const onFocus = () => fetchUsers(true);
     window.addEventListener("focus", onFocus);
 
@@ -83,7 +79,6 @@ export default function AdminUsersPage() {
     ch?.addEventListener("message", onSync);
 
     return () => {
-      clearInterval(interval);
       window.removeEventListener("focus", onFocus);
       ch?.removeEventListener("message", onSync);
       ch?.close();
@@ -101,12 +96,26 @@ export default function AdminUsersPage() {
         setActivityTab("timeline");
         setTimelineFilter("all");
       } else {
-        toast({ title: "Erreur", description: data.error || "Impossible de charger les activités de l'utilisateur.", variant: "destructive" });
+        toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: data.error || ({ ar: "تعذر تحميل أنشطة المستخدمة.", fr: "Impossible de charger les activités de l'utilisateur.", en: "Could not load user activity." }[lang]), variant: "destructive" });
       }
     } catch (err: any) {
-      toast({ title: "Erreur réseau", description: err.message, variant: "destructive" });
+      toast({ title: ({ ar: "خطأ في الشبكة", fr: "Erreur réseau", en: "Network error" }[lang]), description: err.message, variant: "destructive" });
     } finally {
       setLoadingActivities(false);
+    }
+  };
+
+  const confirmReset = async () => {
+    if (!resetTarget) return;
+    setResetting(true);
+    try {
+      const res = await fetch(`${BASE}/api/admin/users/${resetTarget.id}/reset-password`, { method: "POST", headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) setTemporaryPassword(data);
+      else toast({ title: data.error ?? ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
+    } finally {
+      setResetting(false);
+      setResetTarget(null);
     }
   };
 
@@ -124,7 +133,7 @@ export default function AdminUsersPage() {
         }
       } else {
         const err = await res.json().catch(() => ({}));
-        toast({ title: "Erreur", description: err.error, variant: "destructive" });
+        toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err.error, variant: "destructive" });
       }
     } finally {
       setDeleting(null);
@@ -168,7 +177,7 @@ export default function AdminUsersPage() {
             description: err.error,
           });
         } else {
-          toast({ title: "Erreur", description: err.error || "Échec", variant: "destructive" });
+          toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err.error || "Échec", variant: "destructive" });
         }
       }
     } finally {
@@ -191,7 +200,7 @@ export default function AdminUsersPage() {
         }
       } else {
         const err = await res.json().catch(() => ({}));
-        toast({ title: err.error ?? "Erreur", variant: "destructive" });
+        toast({ title: err.error ?? ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
       }
     } finally {
       setChangingRole(null);
@@ -223,7 +232,7 @@ export default function AdminUsersPage() {
   const formatDateTime = (iso?: string | null) => {
     if (!iso) return "—";
     try {
-      return new Date(iso).toLocaleString(lang === "ar" ? "ar-DZ" : "fr-DZ", {
+      return new Date(iso).toLocaleString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]), {
         day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
       });
     } catch {
@@ -234,7 +243,7 @@ export default function AdminUsersPage() {
   const formatDateOnly = (iso?: string | null) => {
     if (!iso) return "—";
     try {
-      return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-DZ" : "fr-DZ", {
+      return new Date(iso).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]), {
         day: "2-digit", month: "short", year: "numeric"
       });
     } catch {
@@ -266,7 +275,7 @@ export default function AdminUsersPage() {
             key={tab.value}
             onClick={() => setRoleFilter(tab.value)}
             className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all ${roleFilter === tab.value ? "text-white" : "text-foreground/60 hover:text-foreground bg-muted"}`}
-            style={roleFilter === tab.value ? { background: "hsl(258,75%,55%)" } : undefined}
+            style={roleFilter === tab.value ? { background: "#0c3b2e" } : undefined}
           >
             {tab.label}
             <span className={`px-1.5 py-0.5 rounded-full text-xs font-bold ${roleFilter === tab.value ? "bg-white/20" : "bg-black/5"}`}>{tab.count}</span>
@@ -276,12 +285,12 @@ export default function AdminUsersPage() {
 
       {/* Search */}
       <div className="relative mb-5">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={{ ar: "بحث بالاسم أو البريد...", fr: "Rechercher par nom ou email...", en: "Search by name or email..." }[lang]}
-          className="pl-9 bg-white"
+          className="ps-9 bg-white"
         />
       </div>
 
@@ -300,7 +309,7 @@ export default function AdminUsersPage() {
               <div
                 key={user.id}
                 onClick={() => loadUserActivities(user.id)}
-                className="group flex items-center gap-4 p-4 bg-white border border-border shadow-sm rounded-2xl hover:shadow-md hover:border-neutral-400 transition-all cursor-pointer"
+                className="group flex flex-wrap md:flex-nowrap items-center gap-3 md:gap-4 p-4 bg-white border border-border shadow-sm rounded-2xl hover:shadow-md hover:border-neutral-400 transition-all cursor-pointer"
               >
                 {/* Avatar */}
                 {user.avatarUrl ? (
@@ -308,20 +317,20 @@ export default function AdminUsersPage() {
                 ) : (
                   <div
                     className="w-11 h-11 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 shadow-xs"
-                    style={{ background: user.role === "admin" ? "linear-gradient(135deg, #ef4444, #dc2626)" : user.role === "coach" ? "linear-gradient(135deg, hsl(258,75%,55%), hsl(270,70%,55%))" : "linear-gradient(135deg, #f59e0b, #d97706)" }}
+                    style={{ background: user.role === "admin" ? "linear-gradient(135deg, #ef4444, #dc2626)" : user.role === "coach" ? "linear-gradient(135deg, #0c3b2e, #0c3b2e)" : "linear-gradient(135deg, #f59e0b, #d97706)" }}
                   >
                     {user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
                   </div>
                 )}
 
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 basis-[calc(100%-5rem)] md:basis-0 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-foreground text-sm group-hover:text-neutral-900 transition-colors">{user.name}</span>
-                    <span className={`flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${rc.color}`}>
+                    <span className="font-bold text-foreground text-sm group-hover:text-foreground transition-colors">{user.name}</span>
+                    <span className={`flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${rc.color}`}>
                       {rc.icon}{rc.label[lang]}
                     </span>
                     {user.role === "coach" && !user.isApproved && (
-                      <span className="text-[11px] text-amber-700 font-semibold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200">
+                      <span className="text-xs text-amber-700 font-semibold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200">
                         {{ ar: "في انتظار الاعتماد", fr: "En attente de validation", en: "Pending approval" }[lang]}
                       </span>
                     )}
@@ -339,7 +348,7 @@ export default function AdminUsersPage() {
                 </div>
 
                 {/* Registration Date */}
-                <div className="text-xs text-muted-foreground hidden md:flex items-center gap-1.5 shrink-0" title="Identifiant et date d'inscription">
+                <div className="text-xs text-muted-foreground hidden md:flex items-center gap-1.5 shrink-0" title={{ ar: "المعرّف وتاريخ التسجيل", fr: "Identifiant et date d'inscription", en: "ID and registration date" }[lang]}>
                   <Clock className="w-3.5 h-3.5" />
                   <span>#{user.id} · {formatDateOnly(user.createdAt)}</span>
                 </div>
@@ -362,10 +371,10 @@ export default function AdminUsersPage() {
                 )}
 
                 {/* Inspect Action Badge */}
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-100 group-hover:bg-black group-hover:text-white text-neutral-800 text-xs font-bold transition-colors shrink-0">
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-100 group-hover:bg-primary group-hover:text-white text-neutral-800 text-xs font-bold transition-colors shrink-0">
                   <Activity className="w-3.5 h-3.5" />
                   <span>{{ ar: "سجل النشاط", fr: "Dossier & Activités", en: "Activity Dossier" }[lang]}</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="rtl:rotate-180 w-3.5 h-3.5" />
                 </div>
 
                 {/* Role change dropdown */}
@@ -429,7 +438,7 @@ export default function AdminUsersPage() {
                       ) : (
                         <div
                           className="w-14 h-14 rounded-full flex items-center justify-center text-white text-lg font-bold shadow-sm"
-                          style={{ background: userActivities.user.role === "admin" ? "linear-gradient(135deg, #ef4444, #dc2626)" : userActivities.user.role === "coach" ? "linear-gradient(135deg, hsl(258,75%,55%), hsl(270,70%,55%))" : "linear-gradient(135deg, #f59e0b, #d97706)" }}
+                          style={{ background: userActivities.user.role === "admin" ? "linear-gradient(135deg, #ef4444, #dc2626)" : userActivities.user.role === "coach" ? "linear-gradient(135deg, #0c3b2e, #0c3b2e)" : "linear-gradient(135deg, #f59e0b, #d97706)" }}
                         >
                           {userActivities.user.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
                         </div>
@@ -437,19 +446,19 @@ export default function AdminUsersPage() {
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h2 className="text-lg font-bold text-foreground">{userActivities.user.name}</h2>
-                          <span className={`flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${roleConfig[userActivities.user.role]?.color || "bg-neutral-100"}`}>
+                          <span className={`flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${roleConfig[userActivities.user.role]?.color || "bg-neutral-100"}`}>
                             {roleConfig[userActivities.user.role]?.icon}{roleConfig[userActivities.user.role]?.label[lang] || userActivities.user.role}
                           </span>
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-neutral-200/70 text-neutral-800 font-semibold">
+                          <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-neutral-200/70 text-neutral-800 font-semibold">
                             ID #{userActivities.user.id}
                           </span>
                           {userActivities.user.isApproved ? (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />{{ ar: "حساب معتمد", fr: "Compte vérifié", en: "Verified account" }[lang]}
                             </span>
                           ) : (
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
                                 <Clock className="w-3 h-3" />{{ ar: "قيد المراجعة", fr: "En attente d'approbation", en: "Pending review" }[lang]}
                               </span>
                               {userActivities.user.role === "coach" && (
@@ -457,7 +466,7 @@ export default function AdminUsersPage() {
                                   size="sm"
                                   onClick={() => handleApproveCoach(userActivities.user)}
                                   disabled={approvingCoachId === userActivities.user.id}
-                                  className="h-7 gap-1 text-[11px] font-bold bg-[#0c3b2e] hover:bg-[#082920] text-white shadow-xs"
+                                  className="h-7 gap-1 text-xs font-bold bg-[#0c3b2e] hover:bg-[#082920] text-white shadow-xs"
                                 >
                                   {approvingCoachId === userActivities.user.id ? (
                                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -478,7 +487,7 @@ export default function AdminUsersPage() {
                               type="button"
                               onClick={(e) => copyEmail(userActivities.user.email, userActivities.user.id, e)}
                               className="text-muted-foreground hover:text-foreground p-0.5"
-                              title="Copier l'email"
+                              title={{ ar: "نسخ البريد", fr: "Copier l'email", en: "Copy email" }[lang]}
                             >
                               {copiedId === userActivities.user.id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                             </button>
@@ -508,7 +517,7 @@ export default function AdminUsersPage() {
                         onClick={() => loadUserActivities(selectedUserId)}
                         disabled={loadingActivities}
                         className="text-xs h-8"
-                        title="Actualiser les données"
+                        title={{ ar: "تحديث البيانات", fr: "Actualiser les données", en: "Refresh data" }[lang]}
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${loadingActivities ? "animate-spin" : ""}`} />
                       </Button>
@@ -523,56 +532,43 @@ export default function AdminUsersPage() {
                   </div>
 
                   {/* KPI Summary Cards */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-border">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-border">
                     <div className="bg-white p-3 rounded-xl border border-border shadow-xs">
-                      <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
-                        <span>{{ ar: "إجمالي المدفوعات", fr: "Transactions & Paiements", en: "Purchases" }[lang]}</span>
-                        <CreditCard className="w-3.5 h-3.5 text-neutral-500" />
-                      </div>
-                      <div className="text-base font-black text-foreground mt-1">
-                        {Number(userActivities.stats.totalSpent).toLocaleString("fr-FR")} DZD
-                      </div>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
-                        {userActivities.stats.approvedPurchases} validé(s) sur {userActivities.stats.totalPurchases} achat(s)
-                      </p>
-                    </div>
-
-                    <div className="bg-white p-3 rounded-xl border border-border shadow-xs">
-                      <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
+                      <div className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
                         <span>{{ ar: "الدورات والدروس", fr: "Formations & Suivi", en: "Enrollments" }[lang]}</span>
                         <BookOpen className="w-3.5 h-3.5 text-neutral-500" />
                       </div>
                       <div className="text-base font-black text-foreground mt-1">
-                        {userActivities.stats.totalEnrollments} formation(s)
+                        {userActivities.stats.totalEnrollments} {{ ar: "دورة", fr: "formation(s)", en: "course(s)" }[lang]}
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
-                        {userActivities.stats.completedLessons} leçon(s) achevée(s)
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {userActivities.stats.completedLessons} {{ ar: "درس مكتمل", fr: "leçon(s) achevée(s)", en: "lesson(s) completed" }[lang]}
                       </p>
                     </div>
 
                     <div className="bg-white p-3 rounded-xl border border-border shadow-xs">
-                      <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
+                      <div className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
                         <span>{{ ar: "الشهادات والامتحانات", fr: "Diplômes & Examens", en: "Certificates" }[lang]}</span>
                         <Award className="w-3.5 h-3.5 text-neutral-500" />
                       </div>
                       <div className="text-base font-black text-foreground mt-1">
-                        {userActivities.stats.certificatesEarned} certificat(s)
+                        {userActivities.stats.certificatesEarned} {{ ar: "شهادة", fr: "certificat(s)", en: "certificate(s)" }[lang]}
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
-                        {userActivities.stats.totalExamAttempts} tentative(s) d'examen
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {userActivities.stats.totalExamAttempts} {{ ar: "محاولة امتحان", fr: "tentative(s) d'examen", en: "exam attempt(s)" }[lang]}
                       </p>
                     </div>
 
                     <div className="bg-white p-3 rounded-xl border border-border shadow-xs">
-                      <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
+                      <div className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
                         <span>{{ ar: "سجل التدقيق والنزاعات", fr: "Audit Système & Litiges", en: "System Audit" }[lang]}</span>
                         <Scale className="w-3.5 h-3.5 text-neutral-500" />
                       </div>
                       <div className="text-base font-black text-foreground mt-1">
-                        {userActivities.stats.auditLogsCount} logs système
+                        {userActivities.stats.auditLogsCount} {{ ar: "سجلات النظام", fr: "logs système", en: "system logs" }[lang]}
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
-                        {userActivities.stats.ticketsCount} réclamation(s) / ticket(s)
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {userActivities.stats.ticketsCount} {{ ar: "شكوى / تذكرة", fr: "réclamation(s) / ticket(s)", en: "complaint(s) / ticket(s)" }[lang]}
                       </p>
                     </div>
                   </div>
@@ -583,35 +579,23 @@ export default function AdminUsersPage() {
                   <button
                     type="button"
                     onClick={() => setActivityTab("timeline")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "timeline" ? "bg-black text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "timeline" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
                   >
                     <Activity className="w-3.5 h-3.5" />
                     {{ ar: "التسلسل الزمني الكامل", fr: "Chronologie Complète", en: "Full Timeline" }[lang]}
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activityTab === "timeline" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                    <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "timeline" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
                       {userActivities.timeline.length}
                     </span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setActivityTab("purchases")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "purchases" ? "bg-black text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
-                  >
-                    <CreditCard className="w-3.5 h-3.5" />
-                    {{ ar: "المدفوعات والإيصالات", fr: "Paiements & Reçus", en: "Payments" }[lang]}
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activityTab === "purchases" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
-                      {userActivities.purchases.length}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => setActivityTab("courses")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "courses" ? "bg-black text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "courses" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     {{ ar: "الدورات المسجلة", fr: "Formations & Suivi", en: "Courses" }[lang]}
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activityTab === "courses" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                    <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "courses" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
                       {userActivities.enrollments.length}
                     </span>
                   </button>
@@ -619,11 +603,11 @@ export default function AdminUsersPage() {
                   <button
                     type="button"
                     onClick={() => setActivityTab("certificates")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "certificates" ? "bg-black text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "certificates" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
                   >
                     <Award className="w-3.5 h-3.5" />
                     {{ ar: "الشهادات والامتحانات", fr: "Examens & Certificats", en: "Exams & Certs" }[lang]}
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activityTab === "certificates" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                    <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "certificates" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
                       {userActivities.certificates.length + userActivities.examAttempts.length}
                     </span>
                   </button>
@@ -631,11 +615,11 @@ export default function AdminUsersPage() {
                   <button
                     type="button"
                     onClick={() => setActivityTab("audit")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "audit" ? "bg-black text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "audit" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
                   >
                     <Shield className="w-3.5 h-3.5" />
                     {{ ar: "سجل التدقيق الأمني", fr: "Audit Système", en: "Audit Logs" }[lang]}
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activityTab === "audit" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                    <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "audit" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
                       {userActivities.auditLogs.length}
                     </span>
                   </button>
@@ -644,11 +628,11 @@ export default function AdminUsersPage() {
                     <button
                       type="button"
                       onClick={() => setActivityTab("coach")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "coach" ? "bg-black text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "coach" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
                     >
                       <GraduationCap className="w-3.5 h-3.5" />
                       {{ ar: "نشاط المدربة", fr: "Activité Formateur", en: "Coach Activity" }[lang]}
-                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activityTab === "coach" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                      <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "coach" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
                         {userActivities.coachData.courses.length}
                       </span>
                     </button>
@@ -662,21 +646,20 @@ export default function AdminUsersPage() {
                     <div className="space-y-4">
                       {/* Timeline filter pills */}
                       <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-border">
-                        <span className="text-[11px] font-bold text-muted-foreground uppercase mr-1">Filtre :</span>
+                        <span className="text-xs font-bold text-muted-foreground uppercase me-1">{{ ar: "التصفية:", fr: "Filtre :", en: "Filter:" }[lang]}</span>
                         {[
-                          { id: "all", label: "Tous" },
-                          { id: "PURCHASE", label: "Paiements" },
-                          { id: "ENROLLMENT", label: "Inscriptions" },
-                          { id: "EXAM", label: "Examens" },
-                          { id: "CERTIFICATE", label: "Certificats" },
-                          { id: "TICKET", label: "Litiges / Support" },
-                          { id: "AUDIT", label: "Audit Système" },
+                          { id: "all", label: ({ ar: "الكل", fr: "Tous", en: "All" }[lang]) },
+                          { id: "ENROLLMENT", label: ({ ar: "التسجيلات", fr: "Inscriptions", en: "Enrolments" }[lang]) },
+                          { id: "EXAM", label: ({ ar: "الامتحانات", fr: "Examens", en: "Exams" }[lang]) },
+                          { id: "CERTIFICATE", label: ({ ar: "الشهادات", fr: "Certificats", en: "Certificates" }[lang]) },
+                          { id: "TICKET", label: ({ ar: "النزاعات / الدعم", fr: "Litiges / Support", en: "Disputes / Support" }[lang]) },
+                          { id: "AUDIT", label: ({ ar: "تدقيق النظام", fr: "Audit Système", en: "System audit" }[lang]) },
                         ].map((f) => (
                           <button
                             key={f.id}
                             type="button"
                             onClick={() => setTimelineFilter(f.id)}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${timelineFilter === f.id ? "bg-neutral-800 text-white" : "bg-white border border-border text-foreground/70 hover:bg-neutral-100"}`}
+                            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${timelineFilter === f.id ? "bg-neutral-800 text-white" : "bg-white border border-border text-foreground/70 hover:bg-neutral-100"}`}
                           >
                             {f.label}
                           </button>
@@ -686,12 +669,11 @@ export default function AdminUsersPage() {
                       {filteredTimeline.length === 0 ? (
                         <div className="text-center py-12 bg-white rounded-xl border border-border">
                           <Activity className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                          <p className="text-xs text-muted-foreground">Aucun événement ne correspond à ce filtre.</p>
+                          <p className="text-xs text-muted-foreground">{{ ar: "لا يوجد حدث يطابق هذه التصفية.", fr: "Aucun événement ne correspond à ce filtre.", en: "No event matches this filter." }[lang]}</p>
                         </div>
                       ) : (
-                        <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-neutral-200">
+                        <div className="relative ps-6 space-y-4 before:absolute before:start-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-neutral-200">
                           {filteredTimeline.map((ev: any) => {
-                            const isPurchase = ev.type === "PURCHASE";
                             const isExam = ev.type === "EXAM";
                             const isCert = ev.type === "CERTIFICATE";
                             const isTicket = ev.type === "TICKET";
@@ -700,19 +682,19 @@ export default function AdminUsersPage() {
                             return (
                               <div key={ev.id} className="relative group">
                                 {/* Timeline bullet */}
-                                <div className={`absolute -left-6 top-1 w-5 h-5 rounded-full border-2 border-white flex items-center justify-center text-white text-[10px] ${ev.status === "success" ? "bg-emerald-600" : ev.status === "error" ? "bg-rose-600" : ev.status === "warning" ? "bg-amber-600" : "bg-neutral-700"}`}>
-                                  {isPurchase ? <CreditCard className="w-2.5 h-2.5" /> : isCert ? <Award className="w-2.5 h-2.5" /> : isExam ? <FileText className="w-2.5 h-2.5" /> : isTicket ? <Scale className="w-2.5 h-2.5" /> : <Clock className="w-2.5 h-2.5" />}
+                                <div className={`absolute -start-6 top-1 w-5 h-5 rounded-full border-2 border-white flex items-center justify-center text-white text-xs ${ev.status === "success" ? "bg-emerald-600" : ev.status === "error" ? "bg-rose-600" : ev.status === "warning" ? "bg-amber-600" : "bg-neutral-700"}`}>
+                                  {isCert ? <Award className="w-2.5 h-2.5" /> : isExam ? <FileText className="w-2.5 h-2.5" /> : isTicket ? <Scale className="w-2.5 h-2.5" /> : <Clock className="w-2.5 h-2.5" />}
                                 </div>
 
                                 <div className="p-3.5 bg-white border border-border rounded-xl shadow-xs group-hover:border-neutral-400 transition-colors">
                                   <div className="flex items-start justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-800">
+                                      <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-800">
                                         {ev.badge}
                                       </span>
                                       <h4 className="text-xs font-bold text-foreground">{ev.title}</h4>
                                     </div>
-                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                    <span className="text-xs font-mono text-muted-foreground">
                                       {formatDateTime(ev.timestamp)}
                                     </span>
                                   </div>
@@ -721,96 +703,10 @@ export default function AdminUsersPage() {
                                     {ev.description}
                                   </p>
 
-                                  {/* Quick Receipt preview if purchase */}
-                                  {ev.metadata?.receiptUrl && (
-                                    <div className="mt-2.5 pt-2 border-t border-border flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => setPreviewReceiptUrl(ev.metadata.receiptUrl)}
-                                        className="text-[11px] font-bold text-neutral-900 bg-neutral-100 hover:bg-neutral-200 px-2.5 py-1 rounded-md flex items-center gap-1.5 transition-colors"
-                                      >
-                                        <Eye className="w-3 h-3" />
-                                        Examiner le reçu bancaire / CCP
-                                      </button>
-                                    </div>
-                                  )}
                                 </div>
                               </div>
                             );
                           })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* TAB 2: PURCHASES */}
-                  {activityTab === "purchases" && (
-                    <div className="space-y-3">
-                      {userActivities.purchases.length === 0 ? (
-                        <div className="text-center py-12 bg-white rounded-xl border border-border">
-                          <CreditCard className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                          <p className="text-xs text-muted-foreground">Aucune transaction enregistrée pour cet utilisateur.</p>
-                        </div>
-                      ) : (
-                        <div className="bg-white border border-border rounded-xl overflow-hidden shadow-xs">
-                          <table className="w-full text-left text-xs">
-                            <thead className="bg-neutral-100/70 border-b border-border text-muted-foreground uppercase text-[10px] font-bold tracking-wider">
-                              <tr>
-                                <th className="p-3">Réf / Date</th>
-                                <th className="p-3">Formation</th>
-                                <th className="p-3">Montant</th>
-                                <th className="p-3">Mode de paiement</th>
-                                <th className="p-3">Statut</th>
-                                <th className="p-3 text-right">Reçu</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                              {userActivities.purchases.map((p: any) => (
-                                <tr key={p.id} className="hover:bg-neutral-50/70">
-                                  <td className="p-3 font-mono">
-                                    <div className="font-bold text-foreground">#{p.id}</div>
-                                    <div className="text-[10px] text-muted-foreground">{formatDateTime(p.paid_at)}</div>
-                                  </td>
-                                  <td className="p-3 font-medium text-foreground">
-                                    {p.course_title || "Formation"}
-                                  </td>
-                                  <td className="p-3 font-bold text-foreground font-mono">
-                                    {Number(p.amount).toLocaleString("fr-FR")} {p.currency || "DZD"}
-                                    {p.discount_applied && (
-                                      <span className="block text-[10px] font-normal text-emerald-600">
-                                        -{p.discount_applied}% ({p.coupon_code || "Code promo"})
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="p-3 uppercase text-[11px] font-bold">
-                                    {p.payment_method || "DIRECT"}
-                                  </td>
-                                  <td className="p-3">
-                                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${p.status === "approved" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : p.status === "rejected" ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-amber-50 text-amber-700 border border-amber-200"}`}>
-                                      {p.status === "approved" ? "Validé" : p.status === "rejected" ? "Rejeté" : "En attente"}
-                                    </span>
-                                    {p.rejection_reason && (
-                                      <div className="text-[10px] text-rose-600 mt-1 max-w-xs">{p.rejection_reason}</div>
-                                    )}
-                                  </td>
-                                  <td className="p-3 text-right">
-                                    {p.receipt_url ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => setPreviewReceiptUrl(p.receipt_url)}
-                                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-800 transition-colors"
-                                      >
-                                        <Eye className="w-3 h-3" />
-                                        Voir reçu
-                                      </button>
-                                    ) : (
-                                      <span className="text-muted-foreground text-[10px]">—</span>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
                         </div>
                       )}
                     </div>
@@ -822,7 +718,7 @@ export default function AdminUsersPage() {
                       {userActivities.enrollments.length === 0 ? (
                         <div className="text-center py-12 bg-white rounded-xl border border-border">
                           <BookOpen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                          <p className="text-xs text-muted-foreground">Aucune formation suivie actuellement.</p>
+                          <p className="text-xs text-muted-foreground">{{ ar: "لا تتابع أي دورة حاليًا.", fr: "Aucune formation suivie actuellement.", en: "No course followed yet." }[lang]}</p>
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -832,20 +728,20 @@ export default function AdminUsersPage() {
                               <div key={en.id} className="p-4 bg-white border border-border rounded-xl shadow-xs space-y-2.5">
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                      {en.category || "Formation"} · {en.level || "Tous niveaux"}
+                                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                      {en.category || ({ ar: "الدورة", fr: "Formation", en: "Course" }[lang])} · {en.level || ({ ar: "كل المستويات", fr: "Tous niveaux", en: "All levels" }[lang])}
                                     </span>
                                     <h4 className="text-xs font-bold text-foreground mt-0.5">{en.course_title}</h4>
                                   </div>
-                                  <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                                  <span className="text-xs font-mono text-muted-foreground shrink-0">
                                     {formatDateOnly(en.enrolled_at)}
                                   </span>
                                 </div>
 
                                 <div>
-                                  <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                                    <span className="text-foreground/80">Progression globale</span>
-                                    <span className="font-mono">{percent}% ({en.completed_lessons}/{en.total_lessons} leçons)</span>
+                                  <div className="flex items-center justify-between text-xs font-bold mb-1">
+                                    <span className="text-foreground/80">{{ ar: "التقدم العام", fr: "Progression globale", en: "Overall progress" }[lang]}</span>
+                                    <span className="font-mono">{percent}% ({en.completed_lessons}/{en.total_lessons} {{ ar: "دروس)", fr: "leçons)", en: "lessons)" }[lang]}</span>
                                   </div>
                                   <div className="w-full h-2 rounded-full bg-neutral-100 overflow-hidden">
                                     <div
@@ -869,11 +765,11 @@ export default function AdminUsersPage() {
                       <div>
                         <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-2 flex items-center gap-1.5">
                           <Award className="w-3.5 h-3.5 text-neutral-800" />
-                          Certificats Officiels Délivrés ({userActivities.certificates.length})
+                          {{ ar: "الشهادات الرسمية الممنوحة (", fr: "Certificats Officiels Délivrés (", en: "Official certificates issued (" }[lang]}{userActivities.certificates.length})
                         </h4>
                         {userActivities.certificates.length === 0 ? (
                           <div className="p-6 bg-white border border-border rounded-xl text-center text-xs text-muted-foreground">
-                            Aucun certificat officiel n'a encore été généré pour ce compte.
+                            {{ ar: "لم تُنشأ أي شهادة رسمية لهذا الحساب بعد.", fr: "Aucun certificat officiel n'a encore été généré pour ce compte.", en: "No official certificate has been issued for this account yet." }[lang]}
                           </div>
                         ) : (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -886,19 +782,19 @@ export default function AdminUsersPage() {
                                     </div>
                                     <div>
                                       <h5 className="text-xs font-bold text-foreground">{cert.course_name}</h5>
-                                      <p className="text-[10px] text-muted-foreground">Délivré le {formatDateOnly(cert.issued_at)}</p>
+                                      <p className="text-xs text-muted-foreground">{{ ar: "مُنحت في", fr: "Délivré le", en: "Issued on" }[lang]} {formatDateOnly(cert.issued_at)}</p>
                                     </div>
                                   </div>
                                   {cert.exam_score && (
-                                    <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                    <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                                       {cert.exam_score}%
                                     </span>
                                   )}
                                 </div>
 
                                 <div className="pt-2 border-t border-border flex items-center justify-between text-xs font-mono">
-                                  <span className="text-muted-foreground text-[10px]">Code d'authentification :</span>
-                                  <span className="font-bold text-neutral-900 bg-neutral-100 px-2 py-0.5 rounded">
+                                  <span className="text-muted-foreground text-xs">{{ ar: "رمز التوثيق:", fr: "Code d'authentification :", en: "Verification code:" }[lang]}</span>
+                                  <span className="font-bold text-foreground bg-neutral-100 px-2 py-0.5 rounded">
                                     {cert.certificate_code}
                                   </span>
                                 </div>
@@ -912,21 +808,21 @@ export default function AdminUsersPage() {
                       <div>
                         <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-2 flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-neutral-800" />
-                          Historique des Tentatives d'Examens ({userActivities.examAttempts.length})
+                          {{ ar: "سجل محاولات الامتحان (", fr: "Historique des Tentatives d'Examens (", en: "Exam attempt history (" }[lang]}{userActivities.examAttempts.length})
                         </h4>
                         {userActivities.examAttempts.length === 0 ? (
                           <div className="p-6 bg-white border border-border rounded-xl text-center text-xs text-muted-foreground">
-                            Aucun examen final tenté pour le moment.
+                            {{ ar: "لم يُجرَ أي امتحان نهائي بعد.", fr: "Aucun examen final tenté pour le moment.", en: "No final exam attempted yet." }[lang]}
                           </div>
                         ) : (
-                          <div className="bg-white border border-border rounded-xl overflow-hidden shadow-xs">
-                            <table className="w-full text-left text-xs">
-                              <thead className="bg-neutral-100/70 border-b border-border text-muted-foreground uppercase text-[10px] font-bold">
+                          <div className="bg-white border border-border rounded-xl overflow-x-auto shadow-xs">
+                            <table className="w-full text-start text-xs">
+                              <thead className="bg-neutral-100/70 border-b border-border text-muted-foreground uppercase text-xs font-bold">
                                 <tr>
-                                  <th className="p-3">Date</th>
-                                  <th className="p-3">Formation</th>
-                                  <th className="p-3">Note obtenue</th>
-                                  <th className="p-3">Résultat</th>
+                                  <th className="p-3">{{ ar: "التاريخ", fr: "Date", en: "Date" }[lang]}</th>
+                                  <th className="p-3">{{ ar: "الدورة", fr: "Formation", en: "Course" }[lang]}</th>
+                                  <th className="p-3">{{ ar: "العلامة المحصلة", fr: "Note obtenue", en: "Score" }[lang]}</th>
+                                  <th className="p-3">{{ ar: "النتيجة", fr: "Résultat", en: "Result" }[lang]}</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-border">
@@ -936,8 +832,8 @@ export default function AdminUsersPage() {
                                     <td className="p-3 font-medium text-foreground">{ea.course_title}</td>
                                     <td className="p-3 font-bold font-mono">{ea.score}%</td>
                                     <td className="p-3">
-                                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${ea.passed ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200"}`}>
-                                        {ea.passed ? "Admis(e)" : "Ajourné(e)"}
+                                      <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${ea.passed ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200"}`}>
+                                        {ea.passed ? "Admis(e)" : ({ ar: "مؤجلة", fr: "Ajourné(e)", en: "Failed" }[lang])}
                                       </span>
                                     </td>
                                   </tr>
@@ -956,38 +852,38 @@ export default function AdminUsersPage() {
                       {userActivities.auditLogs.length === 0 ? (
                         <div className="text-center py-12 bg-white rounded-xl border border-border">
                           <Shield className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                          <p className="text-xs text-muted-foreground">Aucun enregistrement d'audit pour cet utilisateur.</p>
+                          <p className="text-xs text-muted-foreground">{{ ar: "لا يوجد سجل تدقيق لهذه المستخدمة.", fr: "Aucun enregistrement d'audit pour cet utilisateur.", en: "No audit record for this user." }[lang]}</p>
                         </div>
                       ) : (
-                        <div className="bg-white border border-border rounded-xl overflow-hidden shadow-xs">
-                          <table className="w-full text-left text-xs">
-                            <thead className="bg-neutral-100/70 border-b border-border text-muted-foreground uppercase text-[10px] font-bold tracking-wider">
+                        <div className="bg-white border border-border rounded-xl overflow-x-auto shadow-xs">
+                          <table className="w-full text-start text-xs">
+                            <thead className="bg-neutral-100/70 border-b border-border text-muted-foreground uppercase text-xs font-bold tracking-wider">
                               <tr>
-                                <th className="p-3">Date & Heure</th>
-                                <th className="p-3">Action exécutée</th>
-                                <th className="p-3">Cible / Entité</th>
-                                <th className="p-3">Acteur</th>
-                                <th className="p-3">Adresse IP</th>
+                                <th className="p-3">{{ ar: "التاريخ والساعة", fr: "Date & Heure", en: "Date & time" }[lang]}</th>
+                                <th className="p-3">{{ ar: "العملية المنفذة", fr: "Action exécutée", en: "Action" }[lang]}</th>
+                                <th className="p-3">{{ ar: "الهدف / العنصر", fr: "Cible / Entité", en: "Target / entity" }[lang]}</th>
+                                <th className="p-3">{{ ar: "المنفذ", fr: "Acteur", en: "Actor" }[lang]}</th>
+                                <th className="p-3">{{ ar: "عنوان IP", fr: "Adresse IP", en: "IP address" }[lang]}</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
                               {userActivities.auditLogs.map((log: any) => (
                                 <tr key={log.id} className="hover:bg-neutral-50/70">
-                                  <td className="p-3 font-mono text-muted-foreground text-[11px] whitespace-nowrap">
+                                  <td className="p-3 font-mono text-muted-foreground text-xs whitespace-nowrap">
                                     {formatDateTime(log.created_at)}
                                   </td>
                                   <td className="p-3">
-                                    <span className="font-mono font-bold text-foreground text-[11px] px-2 py-0.5 rounded bg-neutral-100">
+                                    <span className="font-mono font-bold text-foreground text-xs px-2 py-0.5 rounded bg-neutral-100">
                                       {log.action}
                                     </span>
                                   </td>
-                                  <td className="p-3 text-[11px] font-mono">
+                                  <td className="p-3 text-xs font-mono">
                                     {log.entity} {log.entity_id ? `#${log.entity_id}` : ""}
                                   </td>
-                                  <td className="p-3 text-[11px]">
+                                  <td className="p-3 text-xs">
                                     {log.actor_name ? `${log.actor_name} (${log.actor_email})` : `Utilisateur #${log.user_id}`}
                                   </td>
-                                  <td className="p-3 font-mono text-[11px] text-muted-foreground">
+                                  <td className="p-3 font-mono text-xs text-muted-foreground">
                                     {log.ip_address || "—"}
                                   </td>
                                 </tr>
@@ -1005,11 +901,11 @@ export default function AdminUsersPage() {
                       <div>
                         <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-2 flex items-center gap-1.5">
                           <BookOpen className="w-3.5 h-3.5 text-neutral-800" />
-                          Formations Conçues & Publiées ({userActivities.coachData.courses.length})
+                          {{ ar: "الدورات المعدة والمنشورة (", fr: "Formations Conçues & Publiées (", en: "Courses created & published (" }[lang]}{userActivities.coachData.courses.length})
                         </h4>
                         {userActivities.coachData.courses.length === 0 ? (
                           <div className="p-6 bg-white border border-border rounded-xl text-center text-xs text-muted-foreground">
-                            Aucune formation créée par cette formatrice.
+                            {{ ar: "لم تنشئ هذه المدربة أي دورة.", fr: "Aucune formation créée par cette formatrice.", en: "This coach has not created any course." }[lang]}
                           </div>
                         ) : (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1017,16 +913,15 @@ export default function AdminUsersPage() {
                               <div key={c.id} className="p-4 bg-white border border-border rounded-xl shadow-xs space-y-2">
                                 <div className="flex items-start justify-between">
                                   <div>
-                                    <span className="text-[10px] font-bold uppercase text-muted-foreground">{c.category}</span>
+                                    <span className="text-xs font-bold uppercase text-muted-foreground">{c.category}</span>
                                     <h5 className="text-xs font-bold text-foreground mt-0.5">{c.title}</h5>
                                   </div>
-                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${c.is_published ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-neutral-100 text-neutral-600"}`}>
-                                    {c.is_published ? "Publié" : "Brouillon"}
+                                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${c.is_published ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-neutral-100 text-neutral-600"}`}>
+                                    {c.is_published ? ({ ar: "منشور", fr: "Publié", en: "Published" }[lang]) : ({ ar: "مسودة", fr: "Brouillon", en: "Draft" }[lang])}
                                   </span>
                                 </div>
                                 <div className="pt-2 border-t border-border flex items-center justify-between text-xs font-mono">
-                                  <span>{Number(c.price).toLocaleString("fr-FR")} DZD</span>
-                                  <span className="font-bold text-neutral-700">{c.student_count} apprenante(s)</span>
+                                  <span className="font-bold text-neutral-700">{c.student_count} {{ ar: "متعلمة", fr: "apprenante(s)", en: "learner(s)" }[lang]}</span>
                                 </div>
                               </div>
                             ))}
@@ -1034,64 +929,24 @@ export default function AdminUsersPage() {
                         )}
                       </div>
 
-                      {/* Versements / Payouts */}
-                      <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground mb-2 flex items-center gap-1.5">
-                          <CreditCard className="w-3.5 h-3.5 text-neutral-800" />
-                          Historique des Versements Financiers ({userActivities.coachData.payouts.length})
-                        </h4>
-                        {userActivities.coachData.payouts.length === 0 ? (
-                          <div className="p-6 bg-white border border-border rounded-xl text-center text-xs text-muted-foreground">
-                            Aucun versement effectué pour le moment.
-                          </div>
-                        ) : (
-                          <div className="bg-white border border-border rounded-xl overflow-hidden shadow-xs">
-                            <table className="w-full text-left text-xs">
-                              <thead className="bg-neutral-100/70 border-b border-border text-muted-foreground uppercase text-[10px] font-bold">
-                                <tr>
-                                  <th className="p-3">Réf / Date</th>
-                                  <th className="p-3">Montant</th>
-                                  <th className="p-3">Numéro de virement</th>
-                                  <th className="p-3">Statut</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border">
-                                {userActivities.coachData.payouts.map((po: any) => (
-                                  <tr key={po.id} className="hover:bg-neutral-50/70">
-                                    <td className="p-3 font-mono">
-                                      #{po.id} · {formatDateOnly(po.created_at)}
-                                    </td>
-                                    <td className="p-3 font-bold font-mono">
-                                      {Number(po.amount).toLocaleString("fr-FR")} {po.currency || "DZD"}
-                                    </td>
-                                    <td className="p-3 font-mono text-[11px]">{po.reference_number || "—"}</td>
-                                    <td className="p-3">
-                                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${po.status === "completed" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : po.status === "rejected" ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-amber-50 text-amber-700 border border-amber-200"}`}>
-                                        {po.status === "completed" ? "Versé" : po.status === "rejected" ? "Rejeté" : "En cours"}
-                                      </span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </div>
                     </div>
                   )}
                 </div>
 
                 {/* Dossier Footer */}
-                <div className="p-4 bg-white border-t border-border flex items-center justify-between shrink-0">
-                  <div className="text-xs text-muted-foreground">
-                    Dossier utilisateur audité conformément aux exigences de traçabilité institutionnelle.
-                  </div>
+                <div className="p-4 bg-white border-t border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  {userActivities.user.role !== "admin" && (
+                    <Button type="button" variant="outline" onClick={() => setResetTarget(userActivities.user)} className="gap-2 text-xs font-semibold">
+                      <KeyRound className="w-4 h-4" />
+                      {{ ar: "إعادة تعيين كلمة المرور", fr: "Réinitialiser le mot de passe", en: "Reset password" }[lang]}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     onClick={() => setSelectedUserId(null)}
-                    className="bg-black hover:bg-neutral-800 text-white font-bold text-xs"
+                    className="bg-primary hover:bg-primary/90 text-white font-bold text-xs"
                   >
-                    Fermer le dossier
+                    {{ ar: "إغلاق الملف", fr: "Fermer le dossier", en: "Close file" }[lang]}
                   </Button>
                 </div>
               </>
@@ -1100,47 +955,46 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* RECEIPT PREVIEW MODAL */}
-      {previewReceiptUrl && (
-        <div className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl border border-border">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <FileText className="w-4 h-4 text-neutral-800" />
-                Preuve de virement bancaire / reçu CCP
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPreviewReceiptUrl(null)}
-                className="text-muted-foreground hover:text-foreground p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="rounded-xl overflow-hidden bg-neutral-100 border border-border max-h-[70vh] flex items-center justify-center">
-              {previewReceiptUrl.endsWith(".pdf") || previewReceiptUrl.includes("application/pdf") ? (
-                <iframe src={previewReceiptUrl} className="w-full h-[60vh]" title="Receipt PDF" />
-              ) : (
-                <img src={previewReceiptUrl} alt="Reçu de paiement" className="max-h-[65vh] w-auto object-contain" />
-              )}
-            </div>
-            <div className="flex justify-between items-center pt-2">
-              <a
-                href={previewReceiptUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-bold text-neutral-800 hover:underline flex items-center gap-1.5"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Ouvrir en plein écran
-              </a>
-              <Button type="button" size="sm" onClick={() => setPreviewReceiptUrl(null)} className="bg-black text-white">
-                Fermer
-              </Button>
-            </div>
+      {/* Mot de passe provisoire */}
+      <AlertDialog open={!!resetTarget} onOpenChange={(open) => !open && setResetTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{{ ar: "إعادة تعيين كلمة المرور؟", fr: "Réinitialiser le mot de passe ?", en: "Reset the password?" }[lang]}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {{
+                ar: `لن تعمل كلمة المرور الحالية لـ ${resetTarget?.name}، وستظهر لك كلمة مرور مؤقتة لإرسالها.`,
+                fr: `L'ancien mot de passe de ${resetTarget?.name} ne fonctionnera plus. Un mot de passe provisoire s'affichera, à lui transmettre.`,
+                en: `${resetTarget?.name}'s current password will stop working. A temporary password will be shown for you to pass on.`,
+              }[lang]}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}</AlertDialogCancel>
+            <AlertDialogAction disabled={resetting} onClick={confirmReset}>{{ ar: "تأكيد", fr: "Réinitialiser", en: "Reset" }[lang]}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!temporaryPassword} onOpenChange={(open) => !open && setTemporaryPassword(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{{ ar: "كلمة المرور المؤقتة", fr: "Mot de passe provisoire", en: "Temporary password" }[lang]}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {{
+                ar: "انسخها الآن، لن تظهر مرة أخرى. يمكن تغييرها من صفحة الملف الشخصي.",
+                fr: "Copiez-le maintenant, il ne sera plus affiché. Il pourra être changé depuis la page Profil.",
+                en: "Copy it now, it will not be shown again. It can be changed from the Profile page.",
+              }[lang]}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div dir="ltr" className="rounded-lg bg-muted p-4 text-sm">
+            <p className="text-muted-foreground break-all">{temporaryPassword?.email}</p>
+            <p className="font-mono text-lg font-semibold select-all">{temporaryPassword?.temporaryPassword}</p>
           </div>
-        </div>
-      )}
+          <AlertDialogFooter>
+            <AlertDialogAction>{{ ar: "تم", fr: "C'est noté", en: "Done" }[lang]}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* DELETE CONFIRMATION DIALOG */}
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>

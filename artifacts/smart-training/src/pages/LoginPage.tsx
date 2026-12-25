@@ -16,14 +16,14 @@ import {
   Building2, FileCheck
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { TamayuzDigitalLogo } from "@/components/shared/TamayuzDigitalLogo";
+import { Logo } from "@/components/shared/Logo";
 
-const schema = z.object({
-  email: z.string().email("Adresse email invalide"),
-  password: z.string().min(6, "Au moins 6 caractères"),
+const makeSchema = (lang: "ar" | "fr" | "en") => z.object({
+  email: z.string().email({ ar: "بريد إلكتروني غير صالح", fr: "Adresse email invalide", en: "Invalid email address" }[lang]),
+  password: z.string().min(1, { ar: "كلمة المرور مطلوبة", fr: "Mot de passe requis", en: "Password required" }[lang]),
 });
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 const testimonials = [
   {
@@ -31,8 +31,8 @@ const testimonials = [
     role: { ar: "رئيسة مشروع، الجزائر العاصمة", fr: "Cheffe de projet, Alger", en: "Project Lead, Algiers" },
     text: {
       ar: "منصة التميز مكّنتني من صقل مهاراتي القيادية والإدارية بمنهجية تدريب أكاديمية راقية ومتابعة مهنية دقيقة.",
-      fr: "Tamayuz m'a permis de développer mes compétences managériales avec une rigueur pédagogique remarquable.",
-      en: "Tamayuz enabled me to sharpen my management skills with outstanding academic rigor."
+      fr: "Tamayyuz m'a permis de développer mes compétences managériales avec une rigueur pédagogique remarquable.",
+      en: "Tamayyuz enabled me to sharpen my management skills with outstanding academic rigor."
     },
     stars: 5,
   },
@@ -71,8 +71,7 @@ export default function LoginPage() {
   // Forgot Password modal state
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [forgotSent, setForgotSent] = useState("");
   const [isSubmittingForgot, setIsSubmittingForgot] = useState(false);
 
   const loginMutation = useLogin();
@@ -84,7 +83,7 @@ export default function LoginPage() {
         if (!user.isApproved) return;
         setLocation("/coach/dashboard");
       } else {
-        setLocation(redirectTo || "/student/home");
+        setLocation(redirectTo?.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/student/home");
       }
     }
   }, [user, setLocation, redirectTo]);
@@ -95,7 +94,7 @@ export default function LoginPage() {
   }, []);
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(makeSchema(lang)),
     defaultValues: { email: "", password: "" },
   });
 
@@ -104,10 +103,12 @@ export default function LoginPage() {
       { data: values },
       {
         onSuccess: (data) => setToken(data.token),
-        onError: () =>
+        onError: (error) =>
           toast({
             title: { ar: "فشل تسجيل الدخول", fr: "Échec de connexion", en: "Login failed" }[lang],
-            description: {
+            description: (error as { status?: number })?.status === 429
+              ? { ar: "محاولات كثيرة. يرجى الانتظار 15 دقيقة.", fr: "Trop de tentatives. Réessayez dans 15 minutes.", en: "Too many attempts. Try again in 15 minutes." }[lang]
+              : {
               ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
               fr: "Email ou mot de passe incorrect",
               en: "Incorrect email or password",
@@ -125,26 +126,18 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: forgotEmail, newPassword: forgotStep === 2 ? newPassword : undefined }),
+        body: JSON.stringify({ email: forgotEmail }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erreur");
+      if (!res.ok) throw new Error(data.error || ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]));
 
-      if (forgotStep === 1) {
-        setForgotStep(2);
-        toast({ title: { ar: "تم التحقق", fr: "Email vérifié", en: "Email verified" }[lang], description: data.message });
-      } else {
-        toast({
-          title: { ar: "تم التغيير بنجاح", fr: "Mot de passe réinitialisé", en: "Password reset" }[lang],
-          description: data.message,
-        });
-        setShowForgotModal(false);
-        setForgotStep(1);
-        setForgotEmail("");
-        setNewPassword("");
-      }
+      setForgotSent({
+        ar: "إذا كان هذا الحساب موجودًا، فقد أُخطرت الإدارة وستتواصل معك لإرسال كلمة مرور جديدة.",
+        fr: "Si ce compte existe, l'équipe a été prévenue et vous transmettra un nouveau mot de passe.",
+        en: "If this account exists, our team has been notified and will send you a new password.",
+      }[lang]);
     } catch (err: any) {
-      toast({ title: "Erreur", description: err.message, variant: "destructive" });
+      toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err.message, variant: "destructive" });
     } finally {
       setIsSubmittingForgot(false);
     }
@@ -159,7 +152,7 @@ export default function LoginPage() {
           key={l}
           type="button"
           onClick={() => setLang(l)}
-          className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase transition-all cursor-pointer ${
             lang === l
               ? "bg-white text-[#0c3b2e] shadow-xs font-black"
               : "text-white/70 hover:text-white"
@@ -188,7 +181,7 @@ export default function LoginPage() {
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/student/home">
             <div className="cursor-pointer">
-              <TamayuzDigitalLogo light={true} className="w-11 h-11" />
+              <Logo light />
             </div>
           </Link>
           <LangSwitcher />
@@ -199,7 +192,7 @@ export default function LoginPage() {
           {/* Institutional Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md bg-white/10 border border-[#d4af37]/40 text-[#f3cf7a] text-xs font-bold mb-6">
             <Building2 className="w-3.5 h-3.5 text-[#d4af37]" />
-            <span style={{ fontFamily: "Cairo, sans-serif" }}>
+            <span>
               {{
                 ar: "المؤسسة الأكاديمية للتدريب والتأهيل المهني",
                 fr: "Institution académique de formation et de certification",
@@ -210,7 +203,6 @@ export default function LoginPage() {
 
           <h1
             className="text-3xl xl:text-4xl font-black text-white leading-tight mb-4 tracking-tight"
-            style={{ fontFamily: "Cairo, sans-serif" }}
           >
             {{
               ar: "بوابتكِ نحو التميّز المعرفي والمهني",
@@ -221,7 +213,6 @@ export default function LoginPage() {
 
           <p
             className="text-white/80 text-sm xl:text-base leading-relaxed max-w-xl mb-8 font-medium"
-            style={{ fontFamily: "Cairo, sans-serif" }}
           >
             {{
               ar: "انضمي إلى بيئة تعليمية وأكاديمية متكاملة مصممة لتأهيل الكفاءات، تعميق المعرفة، وبناء مسار مهني معتمد وفق أحدث المناهج الجامعية والميدانية.",
@@ -230,22 +221,22 @@ export default function LoginPage() {
             }[lang]}
           </p>
 
-          {/* 3 Real Academic Stat Pillars */}
+          {/* Ce que la plateforme offre */}
           <div className="grid grid-cols-3 gap-4 mb-8">
             {[
               {
-                value: "+500",
-                label: { ar: "دورة معتمدة", fr: "Formations", en: "Accredited Courses" },
+                value: { ar: "مجاني", fr: "Gratuit", en: "Free" },
+                label: { ar: "كل الدورات", fr: "Toutes les formations", en: "Every course" },
                 icon: BookOpen,
               },
               {
-                value: "+15 000",
-                label: { ar: "طالبة ومستفيدة", fr: "Étudiantes formées", en: "Enrolled Students" },
+                value: { ar: "3 لغات", fr: "3 langues", en: "3 languages" },
+                label: { ar: "العربية، الفرنسية، الإنجليزية", fr: "Arabe, français, anglais", en: "Arabic, French, English" },
                 icon: Users,
               },
               {
-                value: "+250",
-                label: { ar: "أستاذ وخبير", fr: "Enseignants & Experts", en: "Professors & Experts" },
+                value: { ar: "شهادة", fr: "Certificat", en: "Certificate" },
+                label: { ar: "عند إتمام الدورة", fr: "À la fin du parcours", en: "On completion" },
                 icon: Award,
               },
             ].map(({ value, label, icon: Icon }) => (
@@ -256,8 +247,8 @@ export default function LoginPage() {
                 <div className="flex justify-center mb-1.5 text-[#d4af37]">
                   <Icon className="w-5 h-5 opacity-90" />
                 </div>
-                <div className="text-xl xl:text-2xl font-black text-white mb-0.5">{value}</div>
-                <div className="text-white/70 text-xs font-semibold" style={{ fontFamily: "Cairo, sans-serif" }}>
+                <div className="text-lg xl:text-xl font-bold text-white mb-0.5">{value[lang]}</div>
+                <div className="text-white/70 text-xs font-semibold">
                   {label[lang]}
                 </div>
               </div>
@@ -280,10 +271,10 @@ export default function LoginPage() {
                   {testimonial.name[lang].charAt(0)}
                 </div>
                 <div>
-                  <p className="text-white font-bold text-xs" style={{ fontFamily: "Cairo, sans-serif" }}>
+                  <p className="text-white font-bold text-xs">
                     {testimonial.name[lang]}
                   </p>
-                  <p className="text-white/60 text-[11px]">{testimonial.role[lang]}</p>
+                  <p className="text-white/60 text-xs">{testimonial.role[lang]}</p>
                 </div>
               </div>
               {/* Pagination Dots */}
@@ -291,6 +282,9 @@ export default function LoginPage() {
                 {testimonials.map((_, i) => (
                   <button
                     key={i}
+                    type="button"
+                    data-compact
+                    aria-label={`${i + 1} / ${testimonials.length}`}
                     onClick={() => setTestimonialIdx(i)}
                     className={`h-1.5 rounded-full transition-all cursor-pointer ${
                       i === testimonialIdx ? "w-5 bg-[#d4af37]" : "w-1.5 bg-white/30"
@@ -319,14 +313,14 @@ export default function LoginPage() {
       <div className="lg:col-span-5 flex flex-col justify-between px-6 sm:px-12 py-10 sm:py-12 bg-white">
         {/* Mobile Header */}
         <div className="flex items-center justify-between mb-8 lg:hidden">
-          <TamayuzDigitalLogo className="w-9 h-9" />
+          <Logo />
           <div className="flex items-center gap-1 rounded-lg p-0.5 bg-neutral-100 border border-neutral-200 text-xs font-bold">
             {(["ar", "fr", "en"] as const).map((l) => (
               <button
                 key={l}
                 type="button"
                 onClick={() => setLang(l)}
-                className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase transition-all ${
+                className={`px-2 py-0.5 rounded-md text-xs font-bold uppercase transition-all ${
                   lang === l ? "bg-[#0c3b2e] text-white shadow-2xs" : "text-neutral-600"
                 }`}
               >
@@ -340,12 +334,11 @@ export default function LoginPage() {
           {/* Form Header */}
           <div className="mb-8">
             <h2
-              className="text-2xl sm:text-3xl font-black text-neutral-900 tracking-tight mb-2"
-              style={{ fontFamily: "Cairo, sans-serif" }}
+              className="text-2xl sm:text-3xl font-black text-foreground tracking-tight mb-2"
             >
               {{ ar: "تسجيل الدخول", fr: "Connexion à votre espace", en: "Sign In" }[lang]}
             </h2>
-            <p className="text-neutral-600 text-xs sm:text-sm" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <p className="text-neutral-600 text-xs sm:text-sm">
               {{
                 ar: "أدخلي بيانات اعتمادكِ للمتابعة إلى منصة التميز الرقمي",
                 fr: "Saisissez vos identifiants pour accéder à vos formations",
@@ -359,7 +352,7 @@ export default function LoginPage() {
             <div className="mb-6 p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-xs space-y-2.5 shadow-2xs">
               <div className="flex items-center gap-2 font-black text-amber-900">
                 <Clock className="w-4 h-4 text-amber-700" />
-                <span style={{ fontFamily: "Cairo, sans-serif" }}>
+                <span>
                   {{ ar: "ملف الاعتماد قيد التدقيق الأكاديمي", fr: "Dossier en cours d'audit pédagogique", en: "Profile under pedagogical audit" }[lang]}
                 </span>
               </div>
@@ -389,7 +382,7 @@ export default function LoginPage() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-neutral-800 font-bold text-xs" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <FormLabel className="text-neutral-800 font-bold text-xs">
                       {{ ar: "البريد الإلكتروني", fr: "Adresse email", en: "Email address" }[lang]}
                     </FormLabel>
                     <FormControl>
@@ -399,11 +392,11 @@ export default function LoginPage() {
                           placeholder="votre.email@domaine.com"
                           autoComplete="email"
                           autoFocus
-                          className="h-11 rounded-lg bg-white border-neutral-300 text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-1 focus-visible:ring-[#0c3b2e] focus-visible:border-[#0c3b2e] text-xs sm:text-sm pl-10 pr-4 shadow-2xs"
+                          className="h-11 rounded-lg bg-white border-neutral-300 text-foreground placeholder:text-neutral-400 focus-visible:ring-1 focus-visible:ring-[#0c3b2e] focus-visible:border-[#0c3b2e] text-xs sm:text-sm ps-10 pe-4 shadow-2xs"
                           data-testid="input-email"
                           {...field}
                         />
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                        <Mail className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                       </div>
                     </FormControl>
                     <FormMessage className="text-xs" />
@@ -417,14 +410,13 @@ export default function LoginPage() {
                 render={({ field }) => (
                   <FormItem>
                     <div className="flex items-center justify-between mb-1">
-                      <FormLabel className="text-neutral-800 font-bold text-xs" style={{ fontFamily: "Cairo, sans-serif" }}>
+                      <FormLabel className="text-neutral-800 font-bold text-xs">
                         {{ ar: "كلمة المرور", fr: "Mot de passe", en: "Password" }[lang]}
                       </FormLabel>
                       <button
                         type="button"
                         onClick={() => setShowForgotModal(true)}
                         className="text-xs font-bold text-[#0c3b2e] hover:text-[#144f3e] hover:underline cursor-pointer"
-                        style={{ fontFamily: "Cairo, sans-serif" }}
                       >
                         {{ ar: "نسيت كلمة المرور؟", fr: "Mot de passe oublié ?", en: "Forgot password?" }[lang]}
                       </button>
@@ -435,16 +427,16 @@ export default function LoginPage() {
                           type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
                           autoComplete="current-password"
-                          className="h-11 rounded-lg bg-white border-neutral-300 text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-1 focus-visible:ring-[#0c3b2e] focus-visible:border-[#0c3b2e] text-xs sm:text-sm pl-10 pr-10 shadow-2xs"
+                          className="h-11 rounded-lg bg-white border-neutral-300 text-foreground placeholder:text-neutral-400 focus-visible:ring-1 focus-visible:ring-[#0c3b2e] focus-visible:border-[#0c3b2e] text-xs sm:text-sm ps-10 pe-10 shadow-2xs"
                           data-testid="input-password"
                           {...field}
                         />
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                        <Lock className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                         <button
                           type="button"
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer"
+                          className="absolute end-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer"
                           onClick={() => setShowPassword((v) => !v)}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-label={showPassword ? ({ ar: "إخفاء كلمة المرور", fr: "Masquer le mot de passe", en: "Hide password" }[lang]) : ({ ar: "إظهار كلمة المرور", fr: "Afficher le mot de passe", en: "Show password" }[lang])}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -460,7 +452,6 @@ export default function LoginPage() {
                 type="submit"
                 className="w-full h-11 rounded-lg font-bold text-sm bg-[#0c3b2e] hover:bg-[#144f3e] active:bg-[#08281d] text-white transition-all shadow-sm hover:shadow-md disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2 mt-2"
                 disabled={loginMutation.isPending}
-                style={{ fontFamily: "Cairo, sans-serif" }}
                 data-testid="button-login"
               >
                 {loginMutation.isPending ? (
@@ -480,7 +471,7 @@ export default function LoginPage() {
 
           {/* Link to Register */}
           <div className="mt-8 pt-6 border-t border-neutral-100 text-center">
-            <p className="text-xs sm:text-sm text-neutral-600" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <p className="text-xs sm:text-sm text-neutral-600">
               {{ ar: "ليس لديكِ حساب بعد؟", fr: "Pas encore de compte ?", en: "Don't have an account yet?" }[lang]}{" "}
               <Link
                 href={redirectTo ? `/register?redirect=${encodeURIComponent(redirectTo)}` : "/register"}
@@ -488,7 +479,7 @@ export default function LoginPage() {
                 data-testid="link-register"
               >
                 <span>{{ ar: "إنشاء حساب جديد", fr: "Créer un compte", en: "Create an account" }[lang]}</span>
-                <span>←</span>
+                <span>{isRTL ? "←" : "→"}</span>
               </Link>
             </p>
           </div>
@@ -498,22 +489,22 @@ export default function LoginPage() {
         <Dialog open={showForgotModal} onOpenChange={setShowForgotModal}>
           <DialogContent className="max-w-md bg-white border border-neutral-200 rounded-xl shadow-xl p-6">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base font-bold text-neutral-900" style={{ fontFamily: "Cairo, sans-serif" }}>
+              <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
                 <KeyRound className="w-5 h-5 text-[#0c3b2e]" />
                 {{ ar: "استعادة كلمة المرور", fr: "Réinitialisation du mot de passe", en: "Reset password" }[lang]}
               </DialogTitle>
-              <DialogDescription className="text-xs text-neutral-500" style={{ fontFamily: "Cairo, sans-serif" }}>
+              <DialogDescription className="text-xs text-neutral-500">
                 {{
-                  ar: "أدخلي بريدكِ الإلكتروني المسجل لتعيين كلمة مرور جديدة لحسابكِ فوراً.",
-                  fr: "Entrez votre adresse email enregistrée pour définir un nouveau mot de passe sécurisé.",
-                  en: "Enter your registered email to set a new password immediately.",
+                  ar: "أدخلي بريدكِ الإلكتروني المسجل، وسيتواصل معكِ فريقنا لإرسال كلمة مرور جديدة.",
+                  fr: "Indiquez l'adresse email de votre compte : notre équipe vous transmettra un nouveau mot de passe.",
+                  en: "Enter your account email and our team will send you a new password.",
                 }[lang]}
               </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={handleForgotPassword} className="space-y-4 pt-3">
               <div>
-                <label className="text-xs font-bold text-neutral-800 block mb-1.5" style={{ fontFamily: "Cairo, sans-serif" }}>
+                <label className="text-xs font-bold text-neutral-800 block mb-1.5">
                   {{ ar: "البريد الإلكتروني", fr: "Adresse email", en: "Email address" }[lang]}
                 </label>
                 <Input
@@ -522,44 +513,25 @@ export default function LoginPage() {
                   onChange={(e) => setForgotEmail(e.target.value)}
                   placeholder="votre.email@domaine.com"
                   required
-                  disabled={forgotStep === 2}
+                  autoComplete="email"
                   className="text-xs h-10 rounded-lg bg-white border-neutral-300 focus-visible:ring-[#0c3b2e]"
                 />
               </div>
 
-              {forgotStep === 2 && (
-                <div>
-                  <label className="text-xs font-bold text-neutral-800 block mb-1.5" style={{ fontFamily: "Cairo, sans-serif" }}>
-                    {{ ar: "كلمة المرور الجديدة (6 أحرف على الأقل)", fr: "Nouveau mot de passe (6 car. min.)", en: "New password (min 6 chars)" }[lang]}
-                  </label>
-                  <Input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    minLength={6}
-                    autoFocus
-                    className="text-xs h-10 rounded-lg bg-white border-neutral-300 focus-visible:ring-[#0c3b2e]"
-                  />
-                </div>
-              )}
+              {forgotSent && <p role="status" className="text-sm rounded-lg bg-accent text-accent-foreground p-3">{forgotSent}</p>}
 
               <Button
                 type="submit"
                 disabled={isSubmittingForgot}
                 className="w-full bg-[#0c3b2e] hover:bg-[#144f3e] text-white font-bold text-xs h-10 rounded-lg shadow-xs"
-                style={{ fontFamily: "Cairo, sans-serif" }}
               >
                 {isSubmittingForgot ? (
                   <span className="flex items-center gap-2">
                     <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Traitement...
+                    {{ ar: "جاري الإرسال...", fr: "Envoi...", en: "Sending..." }[lang]}
                   </span>
-                ) : forgotStep === 1 ? (
-                  ({ ar: "متابعة والتحقق", fr: "Vérifier le compte", en: "Continue" }[lang])
                 ) : (
-                  ({ ar: "حفظ كلمة المرور الجديدة", fr: "Enregistrer le mot de passe", en: "Save new password" }[lang])
+                  { ar: "إرسال الطلب", fr: "Envoyer la demande", en: "Send request" }[lang]
                 )}
               </Button>
             </form>
@@ -567,8 +539,8 @@ export default function LoginPage() {
         </Dialog>
 
         {/* Footer info */}
-        <div className="text-center text-[11px] text-neutral-500 mt-6">
-          © {new Date().getFullYear()} منصة التميز الرقمي · Digital Tamayuz Platform
+        <div className="text-center text-xs text-neutral-500 mt-6">
+          © {new Date().getFullYear()} منصة التميز الرقمي · Tamayyuz
         </div>
       </div>
     </div>

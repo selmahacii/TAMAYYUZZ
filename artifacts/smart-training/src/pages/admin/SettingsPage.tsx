@@ -6,14 +6,12 @@ import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Globe, Shield, Percent, Save, AlertTriangle, Loader2 } from "lucide-react";
+import { Settings, Globe, Shield, GraduationCap, Save, AlertTriangle, Loader2 } from "lucide-react";
 
 interface PlatformSettings {
   id: number;
   platformName: string;
   platformEmail: string;
-  defaultCurrency: string;
-  defaultCommissionRate: string;
   maxCoursesPerCoach: string;
   requireCoachApproval: boolean;
   requireAdApproval: boolean;
@@ -31,7 +29,7 @@ export default function AdminSettingsPage() {
     queryKey: ["admin", "settings"],
     queryFn: async () => {
       const res = await fetch("/api/admin/settings", { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error("Failed to fetch settings");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحميل الإعدادات", fr: "Échec du chargement des paramètres", en: "Failed to fetch settings" }[lang]));
       return res.json();
     },
   });
@@ -46,7 +44,7 @@ export default function AdminSettingsPage() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error("Failed to save settings");
+      if (!res.ok) throw new Error(({ ar: "تعذر حفظ الإعدادات", fr: "Échec de l'enregistrement des paramètres", en: "Failed to save settings" }[lang]));
       return res.json();
     },
     onSuccess: (updated: PlatformSettings) => {
@@ -68,7 +66,7 @@ export default function AdminSettingsPage() {
   const Section = ({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) => (
     <div className="bg-white border border-border shadow-sm rounded-2xl p-6">
       <h3 className="text-sm font-bold text-foreground flex items-center gap-2 mb-5">
-        <span className="text-violet-600">{icon}</span>
+        <span className="text-emerald-600">{icon}</span>
         {title}
       </h3>
       <div className="space-y-4">{children}</div>
@@ -85,9 +83,9 @@ export default function AdminSettingsPage() {
   const Toggle = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
     <div className="flex items-center justify-between py-2">
       <span className="text-sm text-foreground/80">{label}</span>
-      <button onClick={() => onChange(!checked)}
-        className={`relative w-11 h-6 rounded-full transition-all duration-200 ${checked ? "bg-violet-600" : "bg-muted"}`}>
-        <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all duration-200 ${checked ? "left-5.5" : "left-0.5"}`}
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
+        className={`relative shrink-0 w-11 h-6 rounded-full transition-all duration-200 ${checked ? "bg-emerald-600" : "bg-muted"}`}>
+        <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all duration-200 ${checked ? "start-5.5" : "start-0.5"}`}
           style={{ left: checked ? "calc(100% - 1.375rem)" : "0.125rem" }} />
       </button>
     </div>
@@ -97,7 +95,7 @@ export default function AdminSettingsPage() {
     return (
       <AdminLayout
         title={{ ar: "إعدادات المنصة", fr: "Paramètres de la plateforme", en: "Platform Settings" }[lang]}
-        subtitle={{ ar: "تكوين وإعداد منصة تميّز", fr: "Configurer la plateforme Tamayyuz", en: "Configure the Tamayyuz platform" }[lang]}
+        subtitle={{ ar: "تكوين وإعداد منصة تميّز", fr: "Configurer la plateforme Tamayyuz", en: "Configure Tamayyuz platform" }[lang]}
       >
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -120,22 +118,10 @@ export default function AdminSettingsPage() {
           <Field label={{ ar: "البريد الإلكتروني", fr: "Email de contact", en: "Contact email" }[lang]}>
             <Input type="email" value={settings.platformEmail} onChange={(e) => setSettings((s) => s && ({ ...s, platformEmail: e.target.value }))} />
           </Field>
-          <Field label={{ ar: "العملة الافتراضية", fr: "Devise par défaut", en: "Default currency" }[lang]}>
-            <select value={settings.defaultCurrency} onChange={(e) => setSettings((s) => s && ({ ...s, defaultCurrency: e.target.value }))}
-              className="w-full px-3 py-2 rounded-lg text-sm text-foreground bg-white border border-border outline-none">
-              <option value="DZD">DZD — Dinar Algérien</option>
-              <option value="EUR">EUR — Euro</option>
-              <option value="USD">USD — Dollar américain</option>
-            </select>
-          </Field>
         </Section>
 
-        {/* Finances */}
-        <Section title={{ ar: "الإعدادات المالية", fr: "Paramètres financiers", en: "Financial Settings" }[lang]} icon={<Percent className="w-4 h-4" />}>
-          <Field label={{ ar: "نسبة عمولة المدرب (%) افتراضية", fr: "Taux de commission coach (%) par défaut", en: "Default coach commission rate (%)" }[lang]}>
-            <Input type="number" min="0" max="100" value={settings.defaultCommissionRate}
-              onChange={(e) => setSettings((s) => s && ({ ...s, defaultCommissionRate: e.target.value }))} />
-          </Field>
+        {/* Coaches */}
+        <Section title={{ ar: "المدربون", fr: "Formateurs", en: "Coaches" }[lang]} icon={<GraduationCap className="w-4 h-4" />}>
           <Field label={{ ar: "الحد الأقصى للدورات لكل مدرب", fr: "Nb max de formations par coach", en: "Max courses per coach" }[lang]}>
             <Input type="number" min="1" value={settings.maxCoursesPerCoach}
               onChange={(e) => setSettings((s) => s && ({ ...s, maxCoursesPerCoach: e.target.value }))} />
@@ -164,7 +150,7 @@ export default function AdminSettingsPage() {
           )}
         </Section>
 
-        <Button onClick={handleSave} disabled={saveMutation.isPending} className="w-full gap-2 font-bold text-sm h-11 bg-black hover:bg-black/90 text-white shadow-sm border border-black">
+        <Button onClick={handleSave} disabled={saveMutation.isPending} className="w-full gap-2 font-bold text-sm h-11 bg-primary hover:bg-primary/90 text-white shadow-sm border border-primary">
           {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {{ ar: "حفظ الإعدادات", fr: "Enregistrer les paramètres", en: "Save Settings" }[lang]}
         </Button>

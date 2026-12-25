@@ -51,7 +51,7 @@ export default function LibraryPage() {
       const res = await fetch("/api/student/library", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("Erreur de chargement de la bibliothèque");
+      if (!res.ok) throw new Error(({ ar: "خطأ في تحميل المكتبة", fr: "Erreur de chargement de la bibliothèque", en: "Could not load the library" }[lang]));
       return res.json();
     },
   });
@@ -77,7 +77,7 @@ export default function LibraryPage() {
             <span>{{ ar: "فضاء التكوين والمتابعة الأكاديمية", fr: "Espace Étudiant & Progression", en: "Student Learning Space" }[lang]}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight mb-2">
             {{
               ar: `مرحبًا بك في مكتبتك الرقمية، ${user?.name || ""}`,
               fr: `Bienvenue dans votre bibliothèque, ${user?.name || ""}`,
@@ -98,12 +98,12 @@ export default function LibraryPage() {
         <div className="flex items-center gap-4 shrink-0 bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/20">
           <div className="text-center px-3">
             <span className="text-2xl font-bold text-white block">{courses.length}</span>
-            <span className="text-[11px] text-emerald-200">{{ ar: "دورات مسجلة", fr: "Formations", en: "Courses" }[lang]}</span>
+            <span className="text-xs text-emerald-200">{{ ar: "دورات مسجلة", fr: "Formations", en: "Courses" }[lang]}</span>
           </div>
           <div className="w-px h-10 bg-white/20" />
           <div className="text-center px-3">
             <span className="text-2xl font-bold text-amber-300 block">{certificates.length}</span>
-            <span className="text-[11px] text-emerald-200">{{ ar: "شهادات منجزة", fr: "Certificats", en: "Certificates" }[lang]}</span>
+            <span className="text-xs text-emerald-200">{{ ar: "شهادات منجزة", fr: "Certificats", en: "Certificates" }[lang]}</span>
           </div>
         </div>
       </div>
@@ -115,7 +115,7 @@ export default function LibraryPage() {
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
             activeTab === "courses"
               ? "bg-[#0c3b2e] text-white shadow-xs"
-              : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100"
+              : "text-neutral-600 hover:text-foreground hover:bg-neutral-100"
           }`}
         >
           <BookOpen className="w-4 h-4" />
@@ -127,7 +127,7 @@ export default function LibraryPage() {
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
             activeTab === "certificates"
               ? "bg-[#0c3b2e] text-white shadow-xs"
-              : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100"
+              : "text-neutral-600 hover:text-foreground hover:bg-neutral-100"
           }`}
         >
           <Award className="w-4 h-4" />
@@ -146,7 +146,7 @@ export default function LibraryPage() {
         courses.length === 0 ? (
           <div className="text-center py-20 bg-white border border-neutral-200 rounded-2xl p-8">
             <BookOpen className="w-14 h-14 text-neutral-400 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-neutral-800 mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <h3 className="text-lg font-bold text-neutral-800 mb-1">
               {{ ar: "لا توجد دورات مسجلة بعد في مكتبتك", fr: "Aucune formation dans votre bibliothèque", en: "No courses enrolled yet" }[lang]}
             </h3>
             <p className="text-neutral-500 text-xs mb-5">
@@ -173,19 +173,19 @@ export default function LibraryPage() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                           {course.category}
                         </span>
-                        <span className="text-[10px] font-semibold text-neutral-500">
+                        <span className="text-xs font-semibold text-neutral-500">
                           {course.durationHours || 12}h
                         </span>
                       </div>
 
-                      <h3 className="font-bold text-neutral-900 text-sm leading-snug line-clamp-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+                      <h3 className="font-bold text-foreground text-sm leading-snug line-clamp-2">
                         {course.title}
                       </h3>
 
-                      <p className="text-[11px] text-neutral-500 mt-1">
+                      <p className="text-xs text-neutral-500 mt-1">
                         {{ ar: "المؤطر:", fr: "Par :", en: "By:" }[lang]} {course.coachName}
                       </p>
                     </div>
@@ -204,7 +204,7 @@ export default function LibraryPage() {
                 </div>
 
                 <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-neutral-400">
+                  <span className="text-xs text-neutral-400">
                     {{ ar: "تاريخ التسجيل:", fr: "Inscrit le :", en: "Enrolled:" }[lang]} {new Date(course.enrolledAt).toLocaleDateString()}
                   </span>
 
@@ -225,7 +225,7 @@ export default function LibraryPage() {
         certificates.length === 0 ? (
           <div className="text-center py-20 bg-white border border-neutral-200 rounded-2xl p-8">
             <Award className="w-14 h-14 text-neutral-400 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-neutral-800 mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <h3 className="text-lg font-bold text-neutral-800 mb-1">
               {{ ar: "لا توجد شهادات صادرة بعد", fr: "Aucun certificat obtenu pour le moment", en: "No certificates yet" }[lang]}
             </h3>
             <p className="text-neutral-500 text-xs mb-5">
@@ -245,12 +245,12 @@ export default function LibraryPage() {
                     <span className="text-xs font-mono font-bold text-emerald-800">
                       #{cert.certificateCode}
                     </span>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold ml-auto">
+                    <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold ms-auto">
                       {{ ar: "شهادة معتمدة", fr: "Vérifié & Authentifié", en: "Verified" }[lang]}
                     </span>
                   </div>
 
-                  <h3 className="font-bold text-neutral-900 text-sm leading-snug mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+                  <h3 className="font-bold text-foreground text-sm leading-snug mb-1">
                     {cert.courseTitle}
                   </h3>
 

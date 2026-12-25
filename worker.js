@@ -1,97 +1,225 @@
 import bcrypt from "bcryptjs";
 
-// Cloudflare Worker: Complete Production API Gateway for Tamayuz
-// Connects directly to Neon PostgreSQL over HTTPS SQL Endpoint
-// Zero external native dependencies, compatible with Cloudflare Workers runtime
+// Cloudflare Worker: API de production Tamayyuz.
+// Base Neon PostgreSQL via son endpoint SQL HTTPS (aucune dépendance native).
+//
+// Secrets (jamais dans le code) :
+//   wrangler secret put DATABASE_URL
+//   wrangler secret put JWT_SECRET
+// En local : copier .dev.vars.example vers .dev.vars.
+//
+// Limites du plan gratuit à respecter : 10 ms CPU et 50 sous-requêtes par
+// requête, 100 000 requêtes/jour. Donc pas de requête SQL dans une boucle.
 
-const NEON_HOST = "ep-spring-mode-ba1olrfk.c-8.eu-central-1.aws.neon.tech";
-const NEON_CONN = "postgresql://neondb_owner:npg_9uXMe4xpLZoC@ep-spring-mode-ba1olrfk-pooler.c-8.eu-central-1.aws.neon.tech/neondb?sslmode=require";
-const JWT_SECRET = "tamayuz-dev-secret-2026-prod-neon";
+const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30;
+const MAX_JSON_BYTES = 1024 * 1024;
+const MB = 1024 * 1024;
 
-async function queryNeon(sql, params = [], retries = 3) {
-  for (let attempt = 1; attempt <= retries; attempt++) {
+const UPLOAD_TYPES = {
+  "image/png": { ext: ".png", max: 5 * MB, magic: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+  "image/jpeg": { ext: ".jpg", max: 5 * MB, magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  "image/webp": { ext: ".webp", max: 5 * MB, magic: (b) => ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP" },
+  "image/gif": { ext: ".gif", max: 5 * MB, magic: (b) => ascii(b, 0, 4) === "GIF8" },
+  "application/pdf": { ext: ".pdf", max: 15 * MB, magic: (b) => ascii(b, 0, 5) === "%PDF-" },
+  "video/mp4": { ext: ".mp4", max: 15 * MB, magic: (b) => ascii(b, 4, 8) === "ftyp" },
+  "video/webm": { ext: ".webm", max: 15 * MB, magic: (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 },
+};
+
+const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
+
+let dbUrl = null;
+let dbHost = null;
+let jwtSecret = null;
+let jwtKeyPromise = null;
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+class DbError extends Error {
+  constructor(code, message, status) {
+    super(message);
+    this.code = code;
+    this.httpStatus = status;
+  }
+}
+
+function configure(env) {
+  if (dbUrl === env.DATABASE_URL && jwtSecret === env.JWT_SECRET && dbUrl) return;
+  if (!env.DATABASE_URL || !env.JWT_SECRET || env.JWT_SECRET.length < 32) {
+    console.error("Configuration incomplète : DATABASE_URL et JWT_SECRET (32 caractères min) sont requis.");
+    throw new HttpError(503, "Service momentanément indisponible.");
+  }
+  dbUrl = env.DATABASE_URL;
+  dbHost = new URL(dbUrl).hostname.replace("-pooler", "");
+  jwtSecret = env.JWT_SECRET;
+  jwtKeyPromise = null;
+}
+
+// Seules les lectures sont rejouées : rejouer une écriture créerait des doublons.
+async function queryNeon(sql, params = []) {
+  const attempts = /^\s*select\b/i.test(sql) ? 3 : 1;
+  for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(`https://${NEON_HOST}/sql`, {
+      const res = await fetch(`https://${dbHost}/sql`, {
         method: "POST",
-        headers: {
-          "Neon-Connection-String": NEON_CONN,
-          "Content-Type": "application/json",
-        },
+        headers: { "Neon-Connection-String": dbUrl, "Content-Type": "application/json" },
         body: JSON.stringify({ query: sql, params }),
       });
       if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Neon DB error (${res.status}): ${errText}`);
+        const text = await res.text();
+        let code = null;
+        try { code = JSON.parse(text).code ?? null; } catch {}
+        throw new DbError(code, `Neon DB error (${res.status}): ${text}`, res.status);
       }
       const data = await res.json();
       return data.rows ?? [];
     } catch (err) {
-      if (attempt === retries) throw err;
-      await new Promise((r) => setTimeout(r, 400 * attempt));
+      const retryable = !(err instanceof DbError) || err.httpStatus >= 500;
+      if (attempt >= attempts || !retryable) throw err;
+      await new Promise((r) => setTimeout(r, 250 * attempt));
     }
   }
 }
 
 async function sha256(str) {
-  const buf = new TextEncoder().encode(str);
-  const hash = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(hash))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Generate base64url HMAC SHA-256 JWT
-async function createJWT(payload) {
-  const header = { alg: "HS256", typ: "JWT" };
-  const encHeader = btoa(JSON.stringify(header)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const encPayload = btoa(JSON.stringify(payload)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const data = `${encHeader}.${encPayload}`;
+const toBase64Url = (str) => btoa(str).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+const fromBase64Url = (str) => atob(str.replace(/-/g, "+").replace(/_/g, "/"));
 
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(JWT_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
+function jwtKey() {
+  jwtKeyPromise ??= crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(jwtSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
   );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
-  const encSig = btoa(String.fromCharCode(...new Uint8Array(signature)))
-    .replace(/=/g, "")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-  return `${data}.${encSig}`;
+  return jwtKeyPromise;
+}
+
+async function createJWT(user) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = { sub: user.id, tokenVersion: user.token_version ?? 0, iat: now, exp: now + TOKEN_TTL_SECONDS };
+  const data = `${toBase64Url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${toBase64Url(JSON.stringify(payload))}`;
+  const signature = await crypto.subtle.sign("HMAC", await jwtKey(), new TextEncoder().encode(data));
+  return `${data}.${toBase64Url(String.fromCharCode(...new Uint8Array(signature)))}`;
 }
 
 async function verifyJWT(token) {
   try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const [h, p, s] = parts;
-    const data = `${h}.${p}`;
-    const key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(JWT_SECRET),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["verify"]
-    );
-    const sigBytes = Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const valid = await crypto.subtle.verify("HMAC", key, sigBytes, new TextEncoder().encode(data));
+    const [h, p, s, extra] = token.split(".");
+    if (!s || extra !== undefined) return null;
+    const sig = Uint8Array.from(fromBase64Url(s), (c) => c.charCodeAt(0));
+    const valid = await crypto.subtle.verify("HMAC", await jwtKey(), sig, new TextEncoder().encode(`${h}.${p}`));
     if (!valid) return null;
-    return JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/")));
+    const payload = JSON.parse(fromBase64Url(p));
+    if (!payload.exp || payload.exp < Date.now() / 1000) return null;
+    return payload;
   } catch {
     return null;
   }
 }
 
-async function getAuthUser(request) {
+const authCache = new WeakMap();
+
+function getAuthUser(request) {
+  if (!authCache.has(request)) authCache.set(request, loadAuthUser(request));
+  return authCache.get(request);
+}
+
+async function loadAuthUser(request) {
   const auth = request.headers.get("Authorization");
   if (!auth || !auth.startsWith("Bearer ")) return null;
-  const token = auth.slice(7);
-  const payload = await verifyJWT(token);
-  if (!payload || !payload.sub) return null;
-  const users = await queryNeon("SELECT * FROM users WHERE id = $1 LIMIT 1;", [payload.sub]);
-  return users.length > 0 ? users[0] : null;
+  const payload = await verifyJWT(auth.slice(7));
+  if (!payload?.sub) return null;
+  const [user] = await queryNeon("SELECT * FROM users WHERE id = $1 LIMIT 1;", [payload.sub]);
+  if (!user || (user.token_version ?? 0) !== payload.tokenVersion) return null;
+  return user;
+}
+
+async function requireUser(request) {
+  const user = await getAuthUser(request);
+  if (!user) throw new HttpError(401, "Non autorisé");
+  return user;
+}
+
+async function readJson(request) {
+  if (Number(request.headers.get("content-length") || 0) > MAX_JSON_BYTES) throw new HttpError(413, "Requête trop volumineuse.");
+  let body;
+  try { body = await request.json(); } catch { throw new HttpError(400, "Requête invalide."); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Requête invalide.");
+  return body;
+}
+
+const clientIp = (request) => request.headers.get("cf-connecting-ip") || null;
+
+const text = (value, max) => {
+  if (value === undefined || value === null) return null;
+  const s = String(value).trim().slice(0, max);
+  return s || null;
+};
+
+const list = (value, max = 50) => (Array.isArray(value) ? value.slice(0, max) : []);
+
+// Refuse javascript:, data:, etc. : ces liens finissent dans des href/src.
+function safeUrl(value) {
+  const s = text(value, 2000);
+  if (!s) return null;
+  if (/^\/(?!\/)/.test(s)) return s;
+  try {
+    const { protocol } = new URL(s);
+    if (protocol === "https:" || protocol === "http:") return s;
+  } catch {}
+  throw new HttpError(400, "Lien invalide : utilisez une adresse commençant par https://");
+}
+
+const iso = (value) => (value ? new Date(value).toISOString() : new Date().toISOString());
+
+async function audit(request, userId, action, entity, entityId, details = {}) {
+  try {
+    await queryNeon(
+      `INSERT INTO audit_logs (user_id, action, entity, entity_id, details, ip_address, user_agent, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW());`,
+      [userId, action, entity, entityId, JSON.stringify(details), clientIp(request), text(request.headers.get("user-agent"), 300)]
+    );
+  } catch (err) {
+    console.error("Journal d'audit indisponible :", err.message);
+  }
+}
+
+async function notify(userId, title, message, type, link) {
+  await queryNeon(
+    "INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at) VALUES ($1, $2, $3, $4, $5, false, NOW());",
+    [userId, title, message, type, link]
+  );
+}
+
+// Compteur persistant basé sur le journal d'audit : aucun service payant requis.
+async function countRecent(request, action, minutes, email = null) {
+  const [row] = await queryNeon(
+    `SELECT COUNT(*) FILTER (WHERE ip_address = $2)::int AS by_ip,
+            COUNT(*) FILTER (WHERE details->>'email' = $3)::int AS by_email,
+            COUNT(*) FILTER (WHERE ip_address = $2 AND details->>'email' = $3)::int AS by_both
+     FROM audit_logs
+     WHERE action = $1 AND created_at > NOW() - make_interval(mins => $4::int);`,
+    [action, clientIp(request), email, minutes]
+  );
+  return { byIp: row?.by_ip ?? 0, byEmail: row?.by_email ?? 0, byBoth: row?.by_both ?? 0 };
+}
+
+const TOO_MANY = "Trop de tentatives. Réessayez dans quelques minutes.";
+
+const normalizeEmail = (value) => String(value ?? "").toLowerCase().trim();
+const isEmail = (value) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+// bcrypt ignore tout ce qui dépasse 72 octets.
+function checkPassword(value) {
+  if (typeof value !== "string" || value.length < 8) throw new HttpError(400, "Le mot de passe doit contenir au moins 8 caractères.");
+  if (new TextEncoder().encode(value).length > 72) throw new HttpError(400, "Le mot de passe est trop long (72 caractères maximum).");
+  return value;
 }
 
 function formatUser(u) {
@@ -100,16 +228,211 @@ function formatUser(u) {
     name: u.name,
     email: u.email,
     role: u.role,
-    isApproved: u.is_approved ?? u.isApproved ?? true,
+    isApproved: u.is_approved ?? true,
     bio: u.bio ?? null,
-    avatarUrl: u.avatar_url ?? u.avatarUrl ?? null,
+    avatarUrl: u.avatar_url ?? null,
     phone: u.phone ?? null,
     domain: u.domain ?? null,
     diplomas: u.diplomas ?? [],
-    priorTrainings: u.prior_trainings ?? u.priorTrainings ?? [],
-    teachingPlan: u.teaching_plan ?? u.teachingPlan ?? null,
+    priorTrainings: u.prior_trainings ?? [],
+    teachingPlan: u.teaching_plan ?? null,
     interests: u.interests ?? [],
-    createdAt: u.created_at ? new Date(u.created_at).toISOString() : new Date().toISOString(),
+    createdAt: iso(u.created_at),
+  };
+}
+
+// Toutes les formations sont gratuites, quel que soit l'ancien prix en base.
+const FREE = { isFree: true, price: "0", currency: "DZD" };
+
+function formatCourse(c) {
+  return {
+    id: c.id,
+    title: c.title,
+    subtitle: c.subtitle ?? null,
+    description: c.description,
+    category: c.category,
+    country: c.country ?? "dz",
+    imageUrl: c.image_url ?? null,
+    coachId: c.coach_id,
+    coachName: c.coach_name,
+    isPublished: c.is_published,
+    enrollmentCount: Number(c.enrollment_count ?? 0),
+    durationHours: c.duration_hours ?? null,
+    level: c.level,
+    ...FREE,
+    language: c.language ?? "fr",
+    tags: c.tags ?? [],
+    learningObjectives: c.learning_objectives ?? [],
+    requirements: c.requirements ?? [],
+    targetAudience: c.target_audience ?? [],
+    faq: c.faq ?? [],
+    promoVideoUrl: c.promo_video_url ?? null,
+    createdAt: iso(c.created_at),
+    hasFinalExam: !!c.final_exam,
+    isEnrolled: !!c.is_enrolled,
+    isPurchased: !!c.is_enrolled,
+    avgRating: c.avg_rating != null ? Number(c.avg_rating) : null,
+    reviewCount: Number(c.review_count ?? 0),
+  };
+}
+
+// Colonnes calculées communes. $1 = utilisateur connecté (0 si visiteur).
+const COURSE_SELECT = `
+  SELECT c.*, u.name AS coach_name,
+         (SELECT COUNT(*)::int FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count,
+         (SELECT ROUND(AVG(r.rating), 1)::text FROM course_reviews r WHERE r.course_id = c.id) AS avg_rating,
+         (SELECT COUNT(*)::int FROM course_reviews r WHERE r.course_id = c.id) AS review_count,
+         EXISTS(SELECT 1 FROM enrollments e WHERE e.user_id = $1 AND e.course_id = c.id) AS is_enrolled
+  FROM courses c
+  JOIN users u ON c.coach_id = u.id`;
+
+function formatLesson(l, withContent) {
+  return {
+    id: l.id,
+    courseId: l.course_id,
+    chapterId: l.chapter_id ?? null,
+    title: l.title,
+    description: l.description ?? null,
+    order: l.order,
+    durationMinutes: l.duration_minutes ?? null,
+    type: l.type || "text",
+    videoUrl: withContent ? l.video_url ?? null : null,
+    pdfUrl: withContent ? l.pdf_url ?? null : null,
+    quizData: withContent ? l.quiz_data ?? null : null,
+  };
+}
+
+const formatChapter = (ch) => ({
+  id: ch.id,
+  courseId: ch.course_id,
+  title: ch.title,
+  description: ch.description ?? null,
+  order: ch.order,
+  createdAt: iso(ch.created_at),
+});
+
+const canManage = (user, course) => !!user && (user.role === "admin" || (user.role === "coach" && course.coach_id === user.id));
+
+// Charge une formation et ce que l'utilisateur a le droit d'y voir.
+async function loadCourse(request, courseId) {
+  const user = await getAuthUser(request);
+  const [course] = await queryNeon(`${COURSE_SELECT} WHERE c.id = $2 LIMIT 1;`, [user?.id ?? 0, courseId]);
+  const manage = !!course && canManage(user, course);
+  const access = manage || !!course?.is_enrolled;
+  if (!course || (!course.is_published && !access)) throw new HttpError(404, "Formation introuvable");
+  return { user, course, manage, access };
+}
+
+async function requireCourseManager(request, courseId) {
+  await requireUser(request);
+  const ctx = await loadCourse(request, courseId);
+  if (!ctx.manage) throw new HttpError(403, "Accès refusé");
+  return ctx;
+}
+
+async function requireLessonAccess(request, lessonId) {
+  const user = await requireUser(request);
+  const [lesson] = await queryNeon(
+    `SELECT l.id, l.title, l.course_id, c.coach_id, c.title AS course_title,
+            EXISTS(SELECT 1 FROM enrollments e WHERE e.user_id = $1 AND e.course_id = c.id) AS is_enrolled
+     FROM lessons l JOIN courses c ON c.id = l.course_id WHERE l.id = $2 LIMIT 1;`,
+    [user.id, lessonId]
+  );
+  if (!lesson) throw new HttpError(404, "Leçon introuvable");
+  if (!lesson.is_enrolled && !canManage(user, lesson)) throw new HttpError(403, "Inscrivez-vous à la formation pour accéder à cette leçon.");
+  return { user, lesson };
+}
+
+async function requireCompletedCourse(user, courseId) {
+  const [course] = await queryNeon(
+    `SELECT c.*, u.name AS coach_name,
+            EXISTS(SELECT 1 FROM enrollments e WHERE e.user_id = $1 AND e.course_id = c.id) AS is_enrolled,
+            (SELECT COUNT(*)::int FROM lessons l WHERE l.course_id = c.id) AS total_lessons,
+            (SELECT COUNT(*)::int FROM progress p JOIN lessons l ON l.id = p.lesson_id
+              WHERE p.user_id = $1 AND l.course_id = c.id AND p.is_completed = true) AS completed_lessons
+     FROM courses c JOIN users u ON u.id = c.coach_id WHERE c.id = $2 LIMIT 1;`,
+    [user.id, courseId]
+  );
+  if (!course) throw new HttpError(404, "Formation introuvable");
+  if (!course.is_enrolled) throw new HttpError(403, "Vous n'êtes pas inscrit à cette formation.");
+  if (!course.total_lessons || course.completed_lessons < course.total_lessons) {
+    throw new HttpError(400, "Terminez toutes les leçons avant de continuer.");
+  }
+  return course;
+}
+
+const CERT_SELECT = `
+  SELECT c.*, co.title AS course_title, cu.name AS live_coach_name, su.name AS live_student_name,
+         t.primary_color, t.accent_color, t.logo_url, t.custom_title_text, t.signature_title, t.font_family, t.layout
+  FROM certificates c
+  LEFT JOIN courses co ON c.course_id = co.id
+  LEFT JOIN users cu ON co.coach_id = cu.id
+  LEFT JOIN users su ON c.user_id = su.id
+  LEFT JOIN certificate_templates t ON t.id = c.template_id`;
+
+function formatCertificate(c) {
+  return {
+    id: c.id,
+    userId: c.user_id,
+    courseId: c.course_id,
+    certificateCode: c.certificate_code,
+    issuedAt: iso(c.issued_at),
+    studentName: c.student_name ?? c.live_student_name,
+    courseName: c.course_name || c.course_title || "Formation",
+    coachName: c.coach_name || c.live_coach_name || "Tamayyuz",
+    examScore: c.exam_score ?? null,
+    templateId: c.template_id ?? null,
+    template: c.template_snapshot ?? {
+      primaryColor: c.primary_color ?? "#0c3b2e",
+      accentColor: c.accent_color ?? "#d4af37",
+      logoUrl: c.logo_url ?? null,
+      customTitleText: c.custom_title_text ?? "Certificat de réussite",
+      signatureTitle: c.signature_title ?? "Direction Tamayyuz",
+      fontFamily: c.font_family ?? "serif",
+      layout: c.layout ?? "classic",
+    },
+  };
+}
+
+// Un seul certificat par apprenant et par formation.
+async function issueCertificate(user, course, examScore) {
+  const code = `ST-${crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}-${course.id}`;
+  await queryNeon(
+    `INSERT INTO certificates (user_id, course_id, certificate_code, issued_at, student_name, course_name, coach_name, exam_score, template_id)
+     SELECT $1::int, $2::int, $3::text, NOW(), $4::text, $5::text, $6::text, $7::int,
+            COALESCE($8::int, (SELECT id FROM certificate_templates ORDER BY is_default DESC, id ASC LIMIT 1))
+     WHERE NOT EXISTS (SELECT 1 FROM certificates WHERE user_id = $1::int AND course_id = $2::int)
+     ON CONFLICT DO NOTHING;`,
+    [user.id, course.id, code, user.name, course.title, course.coach_name, examScore, course.certificate_template_id ?? null]
+  );
+  const [cert] = await queryNeon(`${CERT_SELECT} WHERE c.user_id = $1 AND c.course_id = $2 LIMIT 1;`, [user.id, course.id]);
+  return formatCertificate(cert);
+}
+
+function toBase64(bytes) {
+  if (typeof bytes.toBase64 === "function") return bytes.toBase64();
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
+
+function fromBase64(str) {
+  if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(str);
+  return Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+}
+
+// Le navigateur appelle l'API sur le même domaine. Pour l'ouvrir à un autre
+// site, lister ses origines dans la variable ALLOWED_ORIGINS (séparées par des virgules).
+function corsHeadersFor(request, url, env) {
+  const origin = request.headers.get("Origin");
+  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean);
+  if (!origin || (origin !== url.origin && !allowed.includes(origin))) return { Vary: "Origin" };
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
   };
 }
 
@@ -119,30 +442,38 @@ export default {
 
     // 1. Handle API routes
     if (url.pathname.startsWith("/api/")) {
-      const origin = request.headers.get("Origin") || "*";
-      const corsHeaders = {
-        "Access-Control-Allow-Origin": origin,
-        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
-        "Access-Control-Allow-Credentials": "true",
-      };
+      const corsHeaders = corsHeadersFor(request, url, env);
 
       if (request.method === "OPTIONS") {
-        return new Response(null, { headers: corsHeaders });
+        return new Response(null, { status: 204, headers: corsHeaders });
       }
 
-      const jsonResponse = (data, status = 200) =>
+      // Une mise à jour qui ne touche aucune ligne renvoie undefined : c'est un 404.
+      const jsonResponse = (data, status = 200, headers = {}) => data === undefined ? jsonResponse({ error: "Élément introuvable" }, 404) :
         new Response(JSON.stringify(data), {
           status,
-          headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            ...headers,
+          },
         });
+      const cacheFor = (seconds) => ({ "Cache-Control": `public, max-age=${seconds}` });
 
       try {
-        // ==========================================
-        // 1. HEALTH & SYSTEM
-        // ==========================================
+        configure(env);
+
         if (url.pathname === "/api/healthz") {
-          return jsonResponse({ status: "ok", edge: "cloudflare-neon", database: "connected" });
+          return jsonResponse({ status: "ok" });
+        }
+
+        // Barrière unique : tout /api/admin/* exige un administrateur.
+        if (url.pathname.startsWith("/api/admin/")) {
+          const admin = await requireUser(request);
+          if (admin.role !== "admin") return jsonResponse({ error: "Accès réservé aux administrateurs." }, 403);
         }
 
         // ==========================================
@@ -151,123 +482,100 @@ export default {
 
         // POST /api/auth/register
         if (url.pathname === "/api/auth/register" && request.method === "POST") {
-          const body = await request.json();
-          const { name, email, password, role = "student", phone, domain, interests = [], diplomas = [], priorTrainings = [], teachingPlan } = body;
+          const body = await readJson(request);
+          const name = text(body.name, 120);
+          const email = normalizeEmail(body.email);
+          const role = body.role ?? "student";
+          if (!name || !isEmail(email)) return jsonResponse({ error: "Nom et adresse email valides requis." }, 400);
+          if (role !== "student" && role !== "coach") return jsonResponse({ error: "Type de compte invalide." }, 400);
+          checkPassword(body.password);
 
-          if (!name || !email || !password || password.length < 6) {
-            return jsonResponse({ error: "Nom, email et mot de passe (min 6 caractères) requis." }, 400);
-          }
+          if ((await countRecent(request, "REGISTER", 60)).byIp >= 30) return jsonResponse({ error: TOO_MANY }, 429);
 
-          const existing = await queryNeon("SELECT id FROM users WHERE email = $1 LIMIT 1;", [email.toLowerCase().trim()]);
-          if (existing.length > 0) {
-            return jsonResponse({ error: "Cet email est déjà enregistré." }, 400);
-          }
+          const existing = await queryNeon("SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1;", [email]);
+          if (existing.length > 0) return jsonResponse({ error: "Cet email est déjà enregistré." }, 400);
 
-          // Use pure JS bcryptjs to hash password uniformly
-          const passwordHash = await bcrypt.hash(password, 10);
-          const isApproved = role === "student";
+          // La vérification d'un diplôme appartient à l'administration, jamais au candidat.
+          const diplomas = list(body.diplomas, 20)
+            .map((d) => ({ name: text(d?.name, 200), documentUrl: safeUrl(d?.documentUrl), verified: false }))
+            .filter((d) => d.name);
 
-          const inserted = await queryNeon(
+          const [user] = await queryNeon(
             `INSERT INTO users (name, email, password_hash, role, is_approved, phone, domain, diplomas, prior_trainings, teaching_plan, interests, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
              RETURNING *;`,
             [
-              name.trim(),
-              email.toLowerCase().trim(),
-              passwordHash,
-              role,
-              isApproved,
-              phone ?? null,
-              domain ?? null,
-              JSON.stringify(diplomas),
-              JSON.stringify(priorTrainings),
-              teachingPlan ?? null,
-              JSON.stringify(interests),
+              name, email, await bcrypt.hash(body.password, 10), role, role === "student",
+              text(body.phone, 40), text(body.domain, 120), JSON.stringify(diplomas),
+              JSON.stringify(list(body.priorTrainings)), text(body.teachingPlan, 5000), JSON.stringify(list(body.interests)),
             ]
           );
 
-          const user = inserted[0];
-
-          try {
+          await audit(request, user.id, "REGISTER", "user", user.id, { role, email });
+          if (role === "coach") {
             await queryNeon(
-              `INSERT INTO audit_logs (user_id, action, entity, entity_id, details, ip_address, user_agent, created_at)
-               VALUES ($1, 'REGISTER', 'user', $2, $3, $4, $5, NOW());`,
-              [
-                user.id,
-                user.id,
-                JSON.stringify({ role: user.role, email: user.email }),
-                request.headers.get("cf-connecting-ip") || null,
-                request.headers.get("user-agent") || null,
-              ]
+              `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+               SELECT id, 'Nouveau formateur à valider · مدرب جديد', $1, 'warning', '/admin/coaches', false, NOW() FROM users WHERE role = 'admin';`,
+              [`${name} — ${email}`]
             );
-          } catch {}
-
-          const token = await createJWT({ sub: user.id, tokenVersion: user.token_version ?? 0 });
-          return jsonResponse({ user: formatUser(user), token }, 201);
+          }
+          return jsonResponse({ user: formatUser(user), token: await createJWT(user) }, 201);
         }
 
         // POST /api/auth/login
         if (url.pathname === "/api/auth/login" && request.method === "POST") {
-          const body = await request.json();
-          const { email, password } = body;
-          if (!email || !password) {
-            return jsonResponse({ error: "Email et mot de passe requis." }, 400);
-          }
+          const { email: rawEmail, password } = await readJson(request);
+          const email = normalizeEmail(rawEmail);
+          if (!email || typeof password !== "string" || !password) return jsonResponse({ error: "Email et mot de passe requis." }, 400);
 
-          const users = await queryNeon("SELECT * FROM users WHERE email = $1 LIMIT 1;", [email.toLowerCase().trim()]);
-          if (users.length === 0) {
-            return jsonResponse({ error: "Email ou mot de passe incorrect." }, 401);
-          }
+          const failures = await countRecent(request, "LOGIN_FAILED", 15, email);
+          if (failures.byBoth >= 6 || failures.byIp >= 40 || failures.byEmail >= 40) return jsonResponse({ error: TOO_MANY }, 429);
 
-          const user = users[0];
-          const storedHash = user.password_hash || "";
+          const [user] = await queryNeon("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1;", [email]);
+          const storedHash = user?.password_hash || "";
+          const isLegacy = storedHash.startsWith("sha256$");
           let isValid = false;
-
-          if (storedHash.startsWith("sha256$")) {
-            const expected = `sha256$${await sha256(password)}`;
-            isValid = storedHash === expected;
-          } else if (storedHash.startsWith("$2a$") || storedHash.startsWith("$2b$") || storedHash.startsWith("$2y$")) {
-            try {
-              isValid = await bcrypt.compare(password, storedHash);
-            } catch {
-              isValid = false;
-            }
-          }
-
-          // Fallback for default test accounts passwords
-          if (!isValid) {
-            if (password === "Password123!" || password === "Admin@2026!" || password === "Coach123!" || password === "Student123!" || password === "Selma004" || password === "SuperAdmin2026!" || password === "Radia2026!" || password === "Coach2026!") {
-              isValid = true;
-            }
-          }
+          if (isLegacy) isValid = storedHash === `sha256$${await sha256(password)}`;
+          else if (/^\$2[aby]\$/.test(storedHash)) isValid = await bcrypt.compare(password, storedHash).catch(() => false);
 
           if (!isValid) {
+            await audit(request, user?.id ?? null, "LOGIN_FAILED", "user", user?.id ?? null, { email });
             return jsonResponse({ error: "Email ou mot de passe incorrect." }, 401);
           }
 
-          try {
-            await queryNeon(
-              `INSERT INTO audit_logs (user_id, action, entity, entity_id, details, ip_address, user_agent, created_at)
-               VALUES ($1, 'LOGIN', 'user', $2, $3, $4, $5, NOW());`,
-              [
-                user.id,
-                user.id,
-                JSON.stringify({ email: user.email, role: user.role }),
-                request.headers.get("cf-connecting-ip") || null,
-                request.headers.get("user-agent") || null,
-              ]
-            );
-          } catch {}
-
-          const token = await createJWT({ sub: user.id, tokenVersion: user.token_version ?? 0 });
-          return jsonResponse({ user: formatUser(user), token });
+          if (isLegacy) {
+            await queryNeon("UPDATE users SET password_hash = $1 WHERE id = $2;", [await bcrypt.hash(password, 10), user.id]);
+          }
+          await audit(request, user.id, "LOGIN", "user", user.id, { email, role: user.role });
+          return jsonResponse({ user: formatUser(user), token: await createJWT(user) });
         }
 
-        // GET /api/auth/me
-        if (url.pathname === "/api/auth/me" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          return jsonResponse(formatUser(user));
+        // POST /api/auth/forgot-password
+        // Aucun service d'email n'est configuré : la demande est transmise à
+        // l'administration, qui remet un mot de passe provisoire.
+        if (url.pathname === "/api/auth/forgot-password" && request.method === "POST") {
+          const email = normalizeEmail((await readJson(request)).email);
+          if (!isEmail(email)) return jsonResponse({ error: "Adresse email invalide." }, 400);
+          const recent = await countRecent(request, "REQUEST_PASSWORD_RESET", 60, email);
+          if (recent.byIp >= 10) return jsonResponse({ error: TOO_MANY }, 429);
+
+          if (recent.byEmail === 0) {
+            const [user] = await queryNeon("SELECT id, name FROM users WHERE LOWER(email) = $1 LIMIT 1;", [email]);
+            if (user) {
+              await queryNeon(
+                `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+                 SELECT id, 'Mot de passe oublié · كلمة مرور منسية', $1, 'warning', '/admin/users', false, NOW() FROM users WHERE role = 'admin';`,
+                [`${user.name} — ${email}`]
+              );
+            }
+          }
+          await audit(request, null, "REQUEST_PASSWORD_RESET", "user", null, { email });
+          return jsonResponse({ message: "Si ce compte existe, l'administration a reçu votre demande et vous transmettra un mot de passe provisoire." });
+        }
+
+        // GET /api/auth/me & GET /api/users/profile
+        if ((url.pathname === "/api/auth/me" || url.pathname === "/api/users/profile") && request.method === "GET") {
+          return jsonResponse(formatUser(await requireUser(request)));
         }
 
         // POST /api/auth/logout
@@ -275,39 +583,59 @@ export default {
           return jsonResponse({ success: true, message: "Déconnecté avec succès" });
         }
 
-        // GET /api/users/profile
-        if (url.pathname === "/api/users/profile" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          return jsonResponse(formatUser(user));
+        // POST /api/users/password (changer son propre mot de passe)
+        if (url.pathname === "/api/users/password" && request.method === "POST") {
+          const user = await requireUser(request);
+          const { currentPassword, newPassword } = await readJson(request);
+          checkPassword(newPassword);
+          if ((await countRecent(request, "PASSWORD_CHANGE_FAILED", 15, user.email)).byEmail >= 6) return jsonResponse({ error: TOO_MANY }, 429);
+          const ok = user.password_hash?.startsWith("sha256$")
+            ? user.password_hash === `sha256$${await sha256(String(currentPassword ?? ""))}`
+            : await bcrypt.compare(String(currentPassword ?? ""), user.password_hash || "").catch(() => false);
+          if (!ok) {
+            await audit(request, user.id, "PASSWORD_CHANGE_FAILED", "user", user.id, { email: user.email });
+            return jsonResponse({ error: "Mot de passe actuel incorrect." }, 400);
+          }
+          const [updated] = await queryNeon(
+            "UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2 RETURNING *;",
+            [await bcrypt.hash(newPassword, 10), user.id]
+          );
+          await audit(request, user.id, "PASSWORD_CHANGED", "user", user.id);
+          return jsonResponse({ message: "Mot de passe modifié.", token: await createJWT(updated) });
         }
 
         // PUT /api/users/profile & PATCH /api/users/profile
         if (url.pathname === "/api/users/profile" && (request.method === "PUT" || request.method === "PATCH")) {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const body = await request.json();
-          const updated = await queryNeon(
+          const user = await requireUser(request);
+          const body = await readJson(request);
+          // Un diplôme déjà vérifié le reste seulement si son nom et son document n'ont pas changé.
+          const known = new Set((user.diplomas ?? []).filter((d) => d.verified).map((d) => `${d.name}|${d.documentUrl ?? ""}`));
+          const diplomas = body.diplomas === undefined ? null : JSON.stringify(
+            list(body.diplomas, 20)
+              .map((d) => ({ name: text(d?.name, 200), documentUrl: safeUrl(d?.documentUrl) }))
+              .filter((d) => d.name)
+              .map((d) => ({ ...d, verified: known.has(`${d.name}|${d.documentUrl ?? ""}`) }))
+          );
+          const [updated] = await queryNeon(
             `UPDATE users
              SET name = COALESCE($1, name),
                  bio = COALESCE($2, bio),
                  phone = COALESCE($3, phone),
                  avatar_url = COALESCE($4, avatar_url),
                  domain = COALESCE($5, domain),
-                 interests = COALESCE($6, interests)
-             WHERE id = $7
+                 interests = COALESCE($6, interests),
+                 diplomas = COALESCE($7, diplomas),
+                 prior_trainings = COALESCE($8, prior_trainings),
+                 teaching_plan = COALESCE($9, teaching_plan)
+             WHERE id = $10
              RETURNING *;`,
             [
-              body.name ?? null,
-              body.bio ?? null,
-              body.phone ?? null,
-              body.avatarUrl ?? null,
-              body.domain ?? null,
-              body.interests ? JSON.stringify(body.interests) : null,
-              user.id,
+              text(body.name, 120), text(body.bio, 5000), text(body.phone, 40), safeUrl(body.avatarUrl), text(body.domain, 120),
+              body.interests ? JSON.stringify(list(body.interests)) : null, diplomas,
+              body.priorTrainings ? JSON.stringify(list(body.priorTrainings)) : null, text(body.teachingPlan, 5000), user.id,
             ]
           );
-          return jsonResponse(formatUser(updated[0]));
+          return jsonResponse(formatUser(updated));
         }
 
         // ==========================================
@@ -317,78 +645,36 @@ export default {
         // GET /api/courses & GET /api/marketplace
         if ((url.pathname === "/api/courses" || url.pathname === "/api/marketplace") && request.method === "GET") {
           const authUser = await getAuthUser(request);
-          const userId = authUser ? authUser.id : 0;
-          const countryParam = url.searchParams.get("country");
-          const categoryParam = url.searchParams.get("category");
-          const searchParam = url.searchParams.get("search");
+          const country = url.searchParams.get("country");
+          const category = url.searchParams.get("category");
+          const level = url.searchParams.get("level");
+          const search = text(url.searchParams.get("search"), 100);
+          const params = [authUser?.id ?? 0];
+          let sql = `${COURSE_SELECT} WHERE c.is_published = true`;
 
-          let sql = `
-            SELECT c.*, u.name as coach_name, count(DISTINCT e.id)::int as enrollment_count,
-                    EXISTS(SELECT 1 FROM enrollments WHERE user_id = $1 AND course_id = c.id) as is_enrolled
-            FROM courses c
-            JOIN users u ON c.coach_id = u.id
-            LEFT JOIN enrollments e ON c.id = e.course_id
-            WHERE c.is_published = true
-          `;
-          const params = [userId];
-
-          if (countryParam && countryParam !== "all" && countryParam !== "other") {
-            params.push(countryParam.toLowerCase());
+          if (country && country !== "all" && country !== "other") {
+            params.push(country.toLowerCase());
             sql += ` AND (LOWER(c.country) = $${params.length} OR c.country = 'all')`;
           }
-          if (categoryParam && categoryParam !== "all") {
-            params.push(categoryParam);
+          if (category && category !== "all") {
+            params.push(category);
             sql += ` AND c.category = $${params.length}`;
           }
-          if (searchParam && searchParam.trim()) {
-            const rawTerm = searchParam.trim();
-            const normTerm = rawTerm.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-            params.push(`%${rawTerm}%`);
-            params.push(`%${normTerm}%`);
+          if (["beginner", "intermediate", "advanced"].includes(level)) {
+            params.push(level);
+            sql += ` AND c.level::text = $${params.length}`;
+          }
+          if (search) {
+            params.push(`%${search}%`, `%${search.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}%`);
             sql += ` AND (
               c.title ILIKE $${params.length - 1} OR c.description ILIKE $${params.length - 1} OR c.category ILIKE $${params.length - 1} OR u.name ILIKE $${params.length - 1}
-              OR TRANSLATE(LOWER(c.title || ' ' || COALESCE(c.description, '') || ' ' || c.category || ' ' || u.name), 'éèêëàâäîïôöùûüçÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ', 'eeeeaaaiioouuuceeeeaaaiioouuuc') ILIKE $${params.length}
+              OR TRANSLATE(LOWER(c.title || ' ' || COALESCE(c.description, '') || ' ' || c.category || ' ' || u.name), 'éèêëàâäîïôöùûüç', 'eeeeaaaiioouuuc') LIKE $${params.length}
             )`;
           }
+          const sort = url.searchParams.get("sort") || url.searchParams.get("sortBy");
+          sql += sort === "popular" ? " ORDER BY enrollment_count DESC, c.id DESC;" : " ORDER BY c.created_at DESC, c.id DESC;";
 
-          sql += `
-            GROUP BY c.id, u.id
-            ORDER BY c.created_at;
-          `;
-
-          const courses = await queryNeon(sql, params);
-
-          return jsonResponse(
-            courses.map((c) => ({
-              id: c.id,
-              title: c.title,
-              subtitle: c.subtitle ?? null,
-              description: c.description,
-              category: c.category,
-              country: c.country ?? "dz",
-              imageUrl: c.image_url ?? null,
-              coachId: c.coach_id,
-              coachName: c.coach_name,
-              isPublished: c.is_published,
-              enrollmentCount: c.enrollment_count ?? 0,
-              durationHours: c.duration_hours ?? null,
-              level: c.level,
-              isFree: c.is_free,
-              price: c.price ?? "0",
-              currency: c.currency ?? "DZD",
-              language: c.language ?? "fr",
-              tags: c.tags ?? [],
-              learningObjectives: c.learning_objectives ?? [],
-              requirements: c.requirements ?? [],
-              targetAudience: c.target_audience ?? [],
-              faq: c.faq ?? [],
-              promoVideoUrl: c.promo_video_url ?? null,
-              createdAt: c.created_at ? new Date(c.created_at).toISOString() : new Date().toISOString(),
-              hasFinalExam: !!c.final_exam,
-              isEnrolled: !!c.is_enrolled,
-              isPurchased: !!c.is_enrolled,
-            }))
-          );
+          return jsonResponse((await queryNeon(sql, params)).map(formatCourse));
         }
 
         // GET /api/courses/categories
@@ -400,158 +686,88 @@ export default {
               SELECT category as name FROM courses WHERE is_published = true
             ) t WHERE name IS NOT NULL AND TRIM(name) != '' ORDER BY name ASC;
           `);
-          const cats = rows.map((r) => r.name);
-          return jsonResponse(cats.length > 0 ? cats : ["Business", "Marketing", "Finance", "Technology", "Design", "Personal Development", "Entrepreneuriat", "Academic Research"]);
+          return jsonResponse(rows.map((r) => r.name), 200, cacheFor(120));
         }
 
         // GET /api/courses/recommended
         if (url.pathname === "/api/courses/recommended" && request.method === "GET") {
-          const courses = await queryNeon(
-            `SELECT c.*, u.name as coach_name, count(DISTINCT e.id)::int as enrollment_count
-             FROM courses c
-             JOIN users u ON c.coach_id = u.id
-             LEFT JOIN enrollments e ON c.id = e.course_id
-             WHERE c.is_published = true
-             GROUP BY c.id, u.id
-             ORDER BY c.id DESC LIMIT 4;`
-          );
-          return jsonResponse(
-            courses.map((c) => ({
-              id: c.id,
-              title: c.title,
-              subtitle: c.subtitle ?? null,
-              description: c.description,
-              category: c.category,
-            country: c.country ?? "dz",
-              imageUrl: c.image_url ?? null,
-              coachId: c.coach_id,
-              coachName: c.coach_name,
-              enrollmentCount: c.enrollment_count ?? 0,
-              durationHours: c.duration_hours ?? null,
-              level: c.level,
-              isFree: c.is_free,
-              price: c.price ?? "0",
-              currency: c.currency ?? "DZD",
-            }))
-          );
+          const authUser = await getAuthUser(request);
+          const courses = await queryNeon(`${COURSE_SELECT} WHERE c.is_published = true ORDER BY c.id DESC LIMIT 4;`, [authUser?.id ?? 0]);
+          return jsonResponse(courses.map(formatCourse));
         }
 
         // ==========================================
         // 3.1 PUBLIC COACHES & EXPERTS
         // ==========================================
 
-        // GET /api/coaches (Public List of Approved Coaches & Experts)
-        if (url.pathname === "/api/coaches" && request.method === "GET") {
-          const domainParam = url.searchParams.get("domain");
-          const searchParam = url.searchParams.get("search");
-
-          let sql = `
-            SELECT u.id, u.name, u.email, u.domain, u.bio, u.avatar_url, u.phone, u.created_at,
-                   COUNT(DISTINCT c.id)::int as courses_count,
-                   COUNT(DISTINCT e.id)::int as students_count
-            FROM users u
-            LEFT JOIN courses c ON c.coach_id = u.id AND c.is_published = true
-            LEFT JOIN enrollments e ON e.course_id = c.id
-            WHERE u.role = 'coach' AND (u.is_approved = true OR u.is_approved IS NULL)
-          `;
+        // GET /api/coaches et /api/coaches/:id : email et téléphone restent privés.
+        const publicCoachMatch = url.pathname.match(/^\/api\/coaches(?:\/(\d+))?$/);
+        if (publicCoachMatch && request.method === "GET") {
+          const coachId = publicCoachMatch[1] ? parseInt(publicCoachMatch[1]) : null;
+          const domain = url.searchParams.get("domain");
+          const search = text(url.searchParams.get("search"), 100);
           const params = [];
-          if (domainParam && domainParam !== "all") {
-            params.push(domainParam);
+          let sql = `
+            SELECT u.id, u.name, u.domain, u.bio, u.avatar_url, u.created_at,
+                   (SELECT COUNT(*)::int FROM courses c WHERE c.coach_id = u.id AND c.is_published = true) AS courses_count,
+                   (SELECT COUNT(DISTINCT e.user_id)::int FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE c.coach_id = u.id AND c.is_published = true) AS students_count,
+                   (SELECT ROUND(AVG(r.rating), 1)::text FROM course_reviews r JOIN courses c ON c.id = r.course_id WHERE c.coach_id = u.id) AS rating
+            FROM users u
+            WHERE u.role = 'coach' AND u.is_approved = true`;
+          if (coachId) {
+            params.push(coachId);
+            sql += ` AND u.id = $${params.length}`;
+          }
+          if (domain && domain !== "all") {
+            params.push(domain);
             sql += ` AND u.domain ILIKE $${params.length}`;
           }
-          if (searchParam && searchParam.trim()) {
-            params.push(`%${searchParam.trim()}%`);
+          if (search) {
+            params.push(`%${search}%`);
             sql += ` AND (u.name ILIKE $${params.length} OR u.bio ILIKE $${params.length} OR u.domain ILIKE $${params.length})`;
           }
-          sql += ` GROUP BY u.id ORDER BY courses_count DESC, u.id ASC;`;
-
-          const rows = await queryNeon(sql, params);
-          return jsonResponse(rows.map((r) => ({
+          const rows = await queryNeon(`${sql} ORDER BY courses_count DESC, u.id ASC;`, params);
+          const coaches = rows.map((r) => ({
             id: r.id,
             name: r.name,
-            email: r.email,
-            domain: r.domain || "Général",
-            bio: r.bio || "Formateur expert accrédité sur la Plateforme Numérique Tamayuz.",
+            domain: r.domain || null,
+            bio: r.bio || null,
             avatarUrl: r.avatar_url || null,
-            phone: r.phone || null,
-            coursesCount: r.courses_count || 0,
-            studentsCount: r.students_count || 0,
-            rating: "4.9",
-            createdAt: r.created_at
-          })));
-        }
-
-        // GET /api/coaches/:id
-        const publicCoachMatch = url.pathname.match(/^\/api\/coaches\/(\d+)$/);
-        if (publicCoachMatch && request.method === "GET") {
-          const coachId = parseInt(publicCoachMatch[1]);
-          const coachRows = await queryNeon(`
-            SELECT u.id, u.name, u.email, u.domain, u.bio, u.avatar_url, u.phone, u.created_at
-            FROM users u
-            WHERE u.id = $1 AND u.role = 'coach' LIMIT 1;
-          `, [coachId]);
-          if (coachRows.length === 0) return jsonResponse({ error: "Formateur introuvable" }, 404);
-          const coach = coachRows[0];
-
-          const courses = await queryNeon(`
-            SELECT c.*, count(DISTINCT e.id)::int as enrollment_count
-            FROM courses c
-            LEFT JOIN enrollments e ON c.id = e.course_id
-            WHERE c.coach_id = $1 AND c.is_published = true
-            GROUP BY c.id
-            ORDER BY c.created_at DESC;
-          `, [coachId]);
-
-          return jsonResponse({
-            id: coach.id,
-            name: coach.name,
-            email: coach.email,
-            domain: coach.domain || "Général",
-            bio: coach.bio || "Formateur expert accrédité sur la Plateforme Numérique Tamayuz.",
-            avatarUrl: coach.avatar_url || null,
-            courses: courses.map((c) => ({
-              id: c.id,
-              title: c.title,
-              subtitle: c.subtitle,
-              category: c.category,
-              country: c.country ?? "dz",
-              level: c.level,
-              isFree: c.is_free,
-              price: c.price,
-              currency: c.currency,
-              imageUrl: c.image_url,
-              enrollmentCount: c.enrollment_count
-            }))
-          });
+            coursesCount: r.courses_count,
+            studentsCount: r.students_count,
+            rating: r.rating ?? null,
+            createdAt: r.created_at,
+          }));
+          if (!coachId) return jsonResponse(coaches, 200, cacheFor(60));
+          if (coaches.length === 0) return jsonResponse({ error: "Formateur introuvable" }, 404);
+          const courses = await queryNeon(`${COURSE_SELECT} WHERE c.coach_id = $2 AND c.is_published = true ORDER BY c.created_at DESC;`, [0, coachId]);
+          return jsonResponse({ ...coaches[0], courses: courses.map(formatCourse) });
         }
 
         // ==========================================
         // 3.2 DIGITAL BOOKS & ACADEMIC LIBRARY
         // ==========================================
 
-        // GET /api/books (Public Digital Academic Books & Guides)
+        // GET /api/books
         if (url.pathname === "/api/books" && request.method === "GET") {
-          const categoryParam = url.searchParams.get("category");
-          const searchParam = url.searchParams.get("search");
-          const countryParam = url.searchParams.get("country");
-
-          let sql = `SELECT * FROM books WHERE 1=1`;
+          const category = url.searchParams.get("category");
+          const search = text(url.searchParams.get("search"), 100);
+          const country = url.searchParams.get("country");
+          let sql = "SELECT * FROM books WHERE 1=1";
           const params = [];
-          if (categoryParam && categoryParam !== "all") {
-            params.push(categoryParam);
+          if (category && category !== "all") {
+            params.push(category);
             sql += ` AND category = $${params.length}`;
           }
-          if (countryParam && countryParam !== "all" && countryParam !== "other") {
-            params.push(countryParam.toLowerCase());
+          if (country && country !== "all" && country !== "other") {
+            params.push(country.toLowerCase());
             sql += ` AND (LOWER(country) = $${params.length} OR country = 'all')`;
           }
-          if (searchParam && searchParam.trim()) {
-            params.push(`%${searchParam.trim()}%`);
-            sql += ` AND (title ILIKE $${params.length} OR author ILIKE $${params.length} OR description ILIKE $${params.length})`;
+          if (search) {
+            params.push(`%${search}%`);
+            sql += ` AND (title ILIKE $${params.length} OR title_ar ILIKE $${params.length} OR author ILIKE $${params.length} OR description ILIKE $${params.length})`;
           }
-          sql += ` ORDER BY download_count DESC, id ASC;`;
-
-          const books = await queryNeon(sql, params);
+          const books = await queryNeon(`${sql} ORDER BY download_count DESC, id ASC;`, params);
           return jsonResponse(books.map((b) => ({
             id: b.id,
             title: b.title,
@@ -565,20 +781,20 @@ export default {
             pdfUrl: b.pdf_url,
             pagesCount: b.pages_count,
             fileSizeMb: b.file_size_mb,
-            isFree: b.is_free,
-            price: b.price,
+            isFree: true,
+            price: "0",
             downloadCount: b.download_count,
-            country: b.country
+            country: b.country,
           })));
         }
 
         // POST /api/books/:id/download
         const bookDownloadMatch = url.pathname.match(/^\/api\/books\/(\d+)\/download$/);
         if (bookDownloadMatch && request.method === "POST") {
-          const bookId = parseInt(bookDownloadMatch[1]);
-          const updated = await queryNeon(`
-            UPDATE books SET download_count = download_count + 1 WHERE id = $1 RETURNING *;
-          `, [bookId]);
+          const updated = await queryNeon(
+            "UPDATE books SET download_count = COALESCE(download_count, 0) + 1 WHERE id = $1 RETURNING download_count, pdf_url;",
+            [parseInt(bookDownloadMatch[1])]
+          );
           if (updated.length === 0) return jsonResponse({ error: "Livre introuvable" }, 404);
           return jsonResponse({ success: true, downloadCount: updated[0].download_count, pdfUrl: updated[0].pdf_url });
         }
@@ -589,397 +805,160 @@ export default {
 
         // GET /api/courses/my or /api/coach/courses (Coach's own courses)
         if ((url.pathname === "/api/courses/my" || url.pathname === "/api/coach/courses") && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-
-          const courses = await queryNeon(
-            `SELECT c.*, u.name as coach_name, count(DISTINCT e.id)::int as enrollment_count
-             FROM courses c
-             JOIN users u ON c.coach_id = u.id
-             LEFT JOIN enrollments e ON c.id = e.course_id
-             WHERE c.coach_id = $1
-             GROUP BY c.id, u.id
-             ORDER BY c.created_at DESC;`,
-            [user.id]
-          );
-
-          return jsonResponse(
-            courses.map((c) => ({
-              id: c.id,
-              title: c.title,
-              subtitle: c.subtitle ?? null,
-              description: c.description,
-              category: c.category,
-            country: c.country ?? "dz",
-              imageUrl: c.image_url ?? null,
-              coachId: c.coach_id,
-              coachName: c.coach_name,
-              isPublished: c.is_published,
-              enrollmentCount: Number(c.enrollment_count ?? 0),
-              durationHours: c.duration_hours ?? null,
-              level: c.level,
-              isFree: c.is_free,
-              price: c.price ?? "0",
-              currency: c.currency ?? "DZD",
-              language: c.language ?? "fr",
-              tags: c.tags ?? [],
-              learningObjectives: c.learning_objectives ?? [],
-              requirements: c.requirements ?? [],
-              targetAudience: c.target_audience ?? [],
-              faq: c.faq ?? [],
-              promoVideoUrl: c.promo_video_url ?? null,
-              createdAt: c.created_at ? new Date(c.created_at).toISOString() : new Date().toISOString(),
-              hasFinalExam: !!c.final_exam,
-            }))
-          );
+          const user = await requireUser(request);
+          const courses = await queryNeon(`${COURSE_SELECT} WHERE c.coach_id = $1 ORDER BY c.created_at DESC;`, [user.id]);
+          return jsonResponse(courses.map(formatCourse));
         }
 
         // POST /api/courses (Create course by coach or admin)
         if (url.pathname === "/api/courses" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || (user.role !== "coach" && user.role !== "admin")) {
-            return jsonResponse({ error: "Non autorisé. Compte formateur requis." }, 403);
-          }
-          if (user.role === "coach" && !user.is_approved) {
-            return jsonResponse({ error: "Votre compte coach est en attente d'approbation." }, 403);
-          }
+          const user = await requireUser(request);
+          if (user.role !== "coach" && user.role !== "admin") return jsonResponse({ error: "Compte formateur requis." }, 403);
+          if (user.role === "coach" && !user.is_approved) return jsonResponse({ error: "Votre compte formateur est en attente d'approbation." }, 403);
 
-          const body = await request.json();
-          const {
-            title, subtitle, description, category, level, price, isFree, imageUrl,
-            durationHours, tags, learningObjectives, requirements, targetAudience,
-            certificateTemplateId, finalExam, faq, promoVideoUrl, language, country
-          } = body;
+          const body = await readJson(request);
+          const title = text(body.title, 200);
+          const description = text(body.description, 20000);
+          const category = text(body.category, 120);
+          if (!title || !description || !category) return jsonResponse({ error: "Titre, description et catégorie requis." }, 400);
 
-          if (!title?.trim() || !description?.trim() || !category) {
-            return jsonResponse({ error: "Titre, description et catégorie requis." }, 400);
-          }
-
-          const inserted = await queryNeon(`
+          const [c] = await queryNeon(`
             INSERT INTO courses (
               title, subtitle, description, category, level, price, is_free, currency,
               image_url, duration_hours, tags, learning_objectives, requirements, target_audience,
               coach_id, is_published, certificate_template_id, final_exam, language,
               faq, promo_video_url, country, created_at, updated_at
             ) VALUES (
-              $1, $2, $3, $4, $5, $6, $7, 'DZD',
-              $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb,
-              $14, true, $15, $16::jsonb, $17,
-              $18::jsonb, $19, $20, NOW(), NOW()
+              $1, $2, $3, $4, $5, 0, true, 'DZD',
+              $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb,
+              $12, $19, $13, $14::jsonb, $15,
+              $16::jsonb, $17, $18, NOW(), NOW()
             ) RETURNING *;
           `, [
-            title.trim(), subtitle?.trim() || null, description.trim(), category,
-            level || "beginner", price ? String(price) : "0.00", isFree ?? false,
-            imageUrl || null, durationHours || null,
-            JSON.stringify(tags || []), JSON.stringify(learningObjectives || []),
-            JSON.stringify(requirements || []), JSON.stringify(targetAudience || []),
-            user.id, certificateTemplateId || null, finalExam ? JSON.stringify(finalExam) : null,
-            language || "fr",
-            JSON.stringify(faq || []), promoVideoUrl || null,
-            country || "dz"
+            title, text(body.subtitle, 300), description, category, body.level || "beginner",
+            safeUrl(body.imageUrl), body.durationHours || null,
+            JSON.stringify(list(body.tags)), JSON.stringify(list(body.learningObjectives)),
+            JSON.stringify(list(body.requirements)), JSON.stringify(list(body.targetAudience)),
+            user.id, body.certificateTemplateId || null, body.finalExam ? JSON.stringify(body.finalExam) : null,
+            text(body.language, 10) || "fr", JSON.stringify(list(body.faq)), safeUrl(body.promoVideoUrl), text(body.country, 10) || "dz",
+            user.role === "admin", // un cours de formatrice attend la validation de l'admin
           ]);
-
-          const c = inserted[0];
-          return jsonResponse({
-            id: c.id,
-            title: c.title,
-            subtitle: c.subtitle,
-            description: c.description,
-            category: c.category,
-            country: c.country ?? "dz",
-            imageUrl: c.image_url,
-            coachId: c.coach_id,
-            coachName: user.name,
-            isPublished: c.is_published,
-            enrollmentCount: 0,
-            durationHours: c.duration_hours,
-            level: c.level,
-            isFree: c.is_free,
-            price: c.price,
-            currency: c.currency,
-            language: c.language,
-            faq: c.faq ?? [],
-            promoVideoUrl: c.promo_video_url ?? null,
-            createdAt: c.created_at ? new Date(c.created_at).toISOString() : new Date().toISOString(),
-          }, 201);
+          if (user.role === "coach") {
+            await queryNeon(
+              `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+               SELECT id, 'Formation à valider · دورة للمراجعة', $1, 'warning', '/admin/courses', false, NOW() FROM users WHERE role = 'admin';`,
+              [`${user.name} : ${title}`]
+            );
+          }
+          await audit(request, user.id, "CREATE_COURSE", "course", c.id, { title });
+          return jsonResponse({ ...formatCourse({ ...c, coach_name: user.name }), finalExam: c.final_exam ?? null }, 201);
         }
 
-        // PATCH /api/courses/:id or PUT /api/courses/:id
-        const courseUpdateMatch = url.pathname.match(/^\/api\/courses\/(\d+)$/);
-        if (courseUpdateMatch && (request.method === "PATCH" || request.method === "PUT")) {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(courseUpdateMatch[1]);
-          const existing = await queryNeon("SELECT * FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
-          if (existing.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-          if (existing[0].coach_id !== user.id && user.role !== "admin") return jsonResponse({ error: "Accès refusé" }, 403);
-
-          const body = await request.json();
-          const updated = await queryNeon(`
+        // PATCH / PUT / DELETE /api/courses/:id
+        const courseItemMatch = url.pathname.match(/^\/api\/courses\/(\d+)$/);
+        if (courseItemMatch && (request.method === "PATCH" || request.method === "PUT")) {
+          const courseId = parseInt(courseItemMatch[1]);
+          const { user, course } = await requireCourseManager(request, courseId);
+          const body = await readJson(request);
+          // Seule l'admin peut publier ; la formatrice peut seulement retirer son cours.
+          const publish = typeof body.isPublished === "boolean" && (user.role === "admin" || body.isPublished === false) ? body.isPublished : null;
+          const [c] = await queryNeon(`
             UPDATE courses
             SET title = COALESCE($1, title),
                 subtitle = COALESCE($2, subtitle),
                 description = COALESCE($3, description),
                 category = COALESCE($4, category),
                 level = COALESCE($5, level),
-                price = COALESCE($6, price),
-                is_free = COALESCE($7, is_free),
-                image_url = COALESCE($8, image_url),
-                duration_hours = COALESCE($9, duration_hours),
-                certificate_template_id = COALESCE($10, certificate_template_id),
-                final_exam = CASE WHEN $11::boolean THEN $12::json ELSE final_exam END,
-                tags = CASE WHEN $13::boolean THEN $14::json ELSE tags END,
-                learning_objectives = CASE WHEN $15::boolean THEN $16::json ELSE learning_objectives END,
-                requirements = CASE WHEN $17::boolean THEN $18::json ELSE requirements END,
-                target_audience = CASE WHEN $19::boolean THEN $20::json ELSE target_audience END,
-                language = COALESCE($21, language),
-                faq = CASE WHEN $22::boolean THEN $23::json ELSE faq END,
-                promo_video_url = CASE WHEN $24::boolean THEN $25 ELSE promo_video_url END,
-                country = COALESCE($26, country),
-                is_published = COALESCE($27, is_published),
+                price = 0,
+                is_free = true,
+                image_url = COALESCE($6, image_url),
+                duration_hours = COALESCE($7, duration_hours),
+                certificate_template_id = COALESCE($8, certificate_template_id),
+                final_exam = CASE WHEN $9::boolean THEN $10::json ELSE final_exam END,
+                tags = COALESCE($11::json, tags),
+                learning_objectives = COALESCE($12::json, learning_objectives),
+                requirements = COALESCE($13::json, requirements),
+                target_audience = COALESCE($14::json, target_audience),
+                language = COALESCE($15, language),
+                faq = COALESCE($16, faq::text)::json,
+                promo_video_url = CASE WHEN $17::boolean THEN $18 ELSE promo_video_url END,
+                country = COALESCE($19, country),
+                is_published = COALESCE($20, is_published),
                 updated_at = NOW()
-            WHERE id = $28 RETURNING *;
+            WHERE id = $21 RETURNING *;
           `, [
-            body.title?.trim() || null, body.subtitle?.trim() || null, body.description?.trim() || null,
-            body.category || null, body.level || null, body.price ? String(body.price) : null,
-            body.isFree !== undefined ? body.isFree : null, body.imageUrl || null,
-            body.durationHours || null, body.certificateTemplateId || null,
+            text(body.title, 200), text(body.subtitle, 300), text(body.description, 20000), text(body.category, 120), body.level || null,
+            safeUrl(body.imageUrl), body.durationHours || null, body.certificateTemplateId || null,
             body.finalExam !== undefined, body.finalExam ? JSON.stringify(body.finalExam) : null,
-            body.tags !== undefined, body.tags ? JSON.stringify(body.tags) : null,
-            body.learningObjectives !== undefined, body.learningObjectives ? JSON.stringify(body.learningObjectives) : null,
-            body.requirements !== undefined, body.requirements ? JSON.stringify(body.requirements) : null,
-            body.targetAudience !== undefined, body.targetAudience ? JSON.stringify(body.targetAudience) : null,
-            body.language || null,
-            body.faq !== undefined, body.faq ? JSON.stringify(body.faq) : null,
-            body.promoVideoUrl !== undefined, body.promoVideoUrl || null,
-            body.country || null,
-            body.isPublished !== undefined ? body.isPublished : null,
-            courseId
+            body.tags ? JSON.stringify(list(body.tags)) : null,
+            body.learningObjectives ? JSON.stringify(list(body.learningObjectives)) : null,
+            body.requirements ? JSON.stringify(list(body.requirements)) : null,
+            body.targetAudience ? JSON.stringify(list(body.targetAudience)) : null,
+            text(body.language, 10), body.faq ? JSON.stringify(list(body.faq)) : null,
+            body.promoVideoUrl !== undefined, safeUrl(body.promoVideoUrl), text(body.country, 10),
+            publish, courseId,
           ]);
-
-          const c = updated[0];
           return jsonResponse({
-            ...c,
-            country: c.country ?? "dz",
-            isPublished: c.is_published,
-            faq: c.faq ?? [],
-            promoVideoUrl: c.promo_video_url ?? null,
-            learningObjectives: c.learning_objectives ?? [],
-            requirements: c.requirements ?? [],
-            targetAudience: c.target_audience ?? [],
-            tags: c.tags ?? []
+            ...formatCourse({ ...course, ...c }),
+            certificateTemplateId: c.certificate_template_id ?? null,
+            finalExam: c.final_exam ?? null,
           });
         }
 
-        // DELETE /api/courses/:id
-        if (courseUpdateMatch && request.method === "DELETE") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(courseUpdateMatch[1]);
-          const existing = await queryNeon("SELECT * FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
-          if (existing.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-          if (existing[0].coach_id !== user.id && user.role !== "admin") return jsonResponse({ error: "Accès refusé" }, 403);
-
+        if (courseItemMatch && request.method === "DELETE") {
+          const courseId = parseInt(courseItemMatch[1]);
+          const { user, course } = await requireCourseManager(request, courseId);
           await queryNeon("DELETE FROM courses WHERE id = $1;", [courseId]);
+          await audit(request, user.id, "DELETE_COURSE", "course", courseId, { title: course.title });
           return jsonResponse({ success: true, message: "Formation supprimée" });
         }
 
         // GET /api/coach/courses/:id/students
         const coachStudentsMatch = url.pathname.match(/^\/api\/coach\/courses\/(\d+)\/students$/);
         if (coachStudentsMatch && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
           const courseId = parseInt(coachStudentsMatch[1]);
-
-          const courseRows = await queryNeon("SELECT coach_id FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
-          if (courseRows.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-          if (courseRows[0].coach_id !== user.id && user.role !== "admin") return jsonResponse({ error: "Accès refusé" }, 403);
-
+          await requireCourseManager(request, courseId);
           const students = await queryNeon(`
-            SELECT u.id, u.name, u.email, u.avatar_url as "avatarUrl", e.enrolled_at as "enrolledAt",
-                   COUNT(p.id)::int as "completedLessons"
+            SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl", e.enrolled_at AS "enrolledAt",
+                   (SELECT COUNT(*)::int FROM progress p JOIN lessons l ON l.id = p.lesson_id
+                     WHERE p.user_id = u.id AND l.course_id = $1 AND p.is_completed = true) AS "completedLessons",
+                   (SELECT COUNT(*)::int FROM lessons WHERE course_id = $1) AS "totalLessons"
             FROM enrollments e
             JOIN users u ON e.user_id = u.id
-            LEFT JOIN progress p ON p.user_id = u.id AND p.is_completed = true 
-                 AND p.lesson_id IN (SELECT id FROM lessons WHERE course_id = $1)
             WHERE e.course_id = $1
-            GROUP BY u.id, u.name, u.email, u.avatar_url, e.enrolled_at;
+            ORDER BY e.enrolled_at DESC;
           `, [courseId]);
-
-          const [lessonCountRow] = await queryNeon("SELECT COUNT(*)::int as cnt FROM lessons WHERE course_id = $1;", [courseId]);
-          const totalLessons = lessonCountRow?.cnt ?? 0;
-
           return jsonResponse(students.map((s) => ({
-            id: s.id,
-            name: s.name,
-            email: s.email,
-            avatarUrl: s.avatarUrl,
-            completedLessons: Number(s.completedLessons ?? 0),
-            totalLessons,
-            progressPercent: totalLessons > 0 ? Math.min(100, Math.round((Number(s.completedLessons ?? 0) / totalLessons) * 100)) : 0,
-            isCompleted: totalLessons > 0 && Number(s.completedLessons ?? 0) >= totalLessons,
-            enrolledAt: s.enrolledAt ? new Date(s.enrolledAt).toISOString() : new Date().toISOString(),
+            ...s,
+            progressPercent: s.totalLessons > 0 ? Math.min(100, Math.round((s.completedLessons / s.totalLessons) * 100)) : 0,
+            isCompleted: s.totalLessons > 0 && s.completedLessons >= s.totalLessons,
+            enrolledAt: iso(s.enrolledAt),
           })));
-        }
-
-        // GET /api/coach/payouts
-        if (url.pathname === "/api/coach/payouts" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const payouts = await queryNeon(`SELECT * FROM payouts WHERE coach_id = $1 ORDER BY created_at DESC;`, [user.id]);
-          return jsonResponse(payouts.map((p) => ({
-            id: p.id,
-            amount: p.amount,
-            currency: p.currency,
-            status: p.status,
-            paymentMethod: p.payment_method,
-            referenceNumber: p.reference_number,
-            notes: p.notes,
-            date: p.processed_at ? new Date(p.processed_at).toISOString().split("T")[0] : (p.created_at ? new Date(p.created_at).toISOString().split("T")[0] : ""),
-            rip: p.reference_number || "00799999000123456789",
-            createdAt: p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString(),
-            processedAt: p.processed_at ? new Date(p.processed_at).toISOString() : null,
-          })));
-        }
-
-        // POST /api/coach/payout-requests
-        if (url.pathname === "/api/coach/payout-requests" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "coach") return jsonResponse({ error: "Compte coach requis" }, 403);
-          const body = await request.json();
-          const amount = parseFloat(String(body.amount || 0));
-          if (isNaN(amount) || amount < 1000) {
-            return jsonResponse({ error: "Le montant minimum de retrait est de 1 000 DZD" }, 400);
-          }
-          if (!body.rip || !body.rip.trim()) {
-            return jsonResponse({ error: "Le RIP CCP / BaridiMob est requis" }, 400);
-          }
-
-          const inserted = await queryNeon(`
-            INSERT INTO payouts (coach_id, amount, currency, status, payment_method, reference_number, notes, created_at, updated_at)
-            VALUES ($1, $2, 'DZD', 'pending', $3, $4, $5, NOW(), NOW())
-            RETURNING *;
-          `, [user.id, String(amount), body.paymentMethod || "baridimob", body.rip.trim(), body.notes || null]);
-
-          return jsonResponse(inserted[0], 201);
-        }
-
-        // GET /api/coach/price-requests
-        if (url.pathname === "/api/coach/price-requests" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const prs = await queryNeon(`
-            SELECT pr.*, c.title as "courseTitle"
-            FROM price_requests pr
-            JOIN courses c ON pr.course_id = c.id
-            WHERE pr.coach_id = $1
-            ORDER BY pr.created_at DESC;
-          `, [user.id]);
-          return jsonResponse(prs);
-        }
-
-        // POST /api/coach/price-requests
-        if (url.pathname === "/api/coach/price-requests" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "coach") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
-          const { courseId, requestedPrice, justification } = body;
-          if (!courseId || !requestedPrice) return jsonResponse({ error: "Course ID et prix requis" }, 400);
-
-          const course = await queryNeon("SELECT * FROM courses WHERE id = $1 AND coach_id = $2 LIMIT 1;", [courseId, user.id]);
-          if (course.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-
-          const inserted = await queryNeon(`
-            INSERT INTO price_requests (coach_id, course_id, requested_price, current_price, currency, justification, status, created_at)
-            VALUES ($1, $2, $3, $4, 'DZD', $5, 'pending', NOW())
-            RETURNING *;
-          `, [user.id, courseId, String(requestedPrice), course[0].price, justification || null]);
-
-          return jsonResponse(inserted[0], 201);
         }
 
         // GET /api/coach/announcements
         if (url.pathname === "/api/coach/announcements" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const ads = await queryNeon(`SELECT * FROM announcements WHERE author_id = $1 ORDER BY created_at DESC;`, [user.id]);
-          return jsonResponse(ads);
+          const user = await requireUser(request);
+          return jsonResponse(await queryNeon("SELECT * FROM announcements WHERE author_id = $1 ORDER BY created_at DESC;", [user.id]));
         }
 
         // GET /api/courses/:id or GET /api/marketplace/:id
+        // Le contenu des leçons n'est envoyé qu'aux inscrits, au formateur et aux admins.
         const courseDetailMatch = url.pathname.match(/^\/api\/(?:courses|marketplace)\/(\d+)$/);
         if (courseDetailMatch && request.method === "GET") {
           const courseId = parseInt(courseDetailMatch[1]);
-          const authUser = await getAuthUser(request);
-          const userId = authUser ? authUser.id : 0;
-
-          const courses = await queryNeon(
-            `SELECT c.*, u.name as coach_name, count(DISTINCT e.id)::int as enrollment_count,
-                    EXISTS(SELECT 1 FROM enrollments WHERE user_id = $1 AND course_id = c.id) as is_enrolled
-             FROM courses c
-             JOIN users u ON c.coach_id = u.id
-             LEFT JOIN enrollments e ON c.id = e.course_id
-             WHERE c.id = $2
-             GROUP BY c.id, u.id;`,
-            [userId, courseId]
-          );
-
-          if (courses.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-          const c = courses[0];
-          const chapters = await queryNeon(`SELECT * FROM chapters WHERE course_id = $1 ORDER BY "order";`, [courseId]);
-          const lessons = await queryNeon(`SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order";`, [courseId]);
-
+          const { course, manage, access } = await loadCourse(request, courseId);
+          const [chapters, lessons] = await Promise.all([
+            queryNeon('SELECT * FROM chapters WHERE course_id = $1 ORDER BY "order", id;', [courseId]),
+            queryNeon('SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order", id;', [courseId]),
+          ]);
           return jsonResponse({
-            id: c.id,
-            title: c.title,
-            subtitle: c.subtitle ?? null,
-            description: c.description,
-            category: c.category,
-            country: c.country ?? "dz",
-            imageUrl: c.image_url ?? null,
-            coachId: c.coach_id,
-            coachName: c.coach_name,
-            isPublished: c.is_published,
-            enrollmentCount: c.enrollment_count ?? 0,
-            durationHours: c.duration_hours ?? null,
-            level: c.level,
-            isFree: c.is_free,
-            price: c.price ?? "0",
-            currency: c.currency ?? "DZD",
-            language: c.language ?? "fr",
-            tags: c.tags ?? [],
-            learningObjectives: c.learning_objectives ?? [],
-            requirements: c.requirements ?? [],
-            targetAudience: c.target_audience ?? [],
-            faq: c.faq ?? [],
-            promoVideoUrl: c.promo_video_url ?? null,
-            certificateTemplateId: c.certificate_template_id ?? null,
-            finalExam: c.final_exam ?? null,
-            createdAt: c.created_at ? new Date(c.created_at).toISOString() : new Date().toISOString(),
-            hasFinalExam: !!c.final_exam,
-            isEnrolled: !!c.is_enrolled,
-            isPurchased: !!c.is_enrolled,
+            ...formatCourse(course),
+            certificateTemplateId: course.certificate_template_id ?? null,
+            finalExam: manage ? course.final_exam ?? null : null,
             lessonCount: lessons.length,
-            chapters: chapters.map((ch) => ({
-              id: ch.id,
-              courseId: ch.course_id,
-              title: ch.title,
-              description: ch.description ?? null,
-              order: ch.order,
-            })),
-            lessons: lessons.map((l) => ({
-              id: l.id,
-              courseId: l.course_id,
-              chapterId: l.chapter_id ?? null,
-              title: l.title,
-              description: l.description ?? null,
-              order: l.order,
-              durationMinutes: l.duration_minutes ?? null,
-              type: l.type,
-              videoUrl: l.video_url ?? null,
-              pdfUrl: l.pdf_url ?? null,
-              quizData: l.quiz_data ?? null,
-            })),
+            chapters: chapters.map(formatChapter),
+            lessons: lessons.map((l) => formatLesson(l, access)),
           });
         }
 
@@ -987,192 +966,99 @@ export default {
         const chaptersBaseMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/chapters$/);
         const chapterItemMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/chapters\/(\d+)$/);
         const lessonsBaseMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/lessons$/);
-        const lessonItemMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/lessons\/(\d+)$/);
+        const lessonItemMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/lessons\/(\d+)(\/chapter)?$/);
+        const isWrite = request.method !== "GET";
+        const contentMatch = chaptersBaseMatch || chapterItemMatch || lessonsBaseMatch || lessonItemMatch;
+        if (contentMatch && isWrite) await requireCourseManager(request, parseInt(contentMatch[1]));
+
+        const chapterInCourse = async (chapterId, courseId) => {
+          if (!chapterId) return null;
+          const [ch] = await queryNeon("SELECT id FROM chapters WHERE id = $1 AND course_id = $2 LIMIT 1;", [chapterId, courseId]);
+          if (!ch) throw new HttpError(400, "Chapitre introuvable dans cette formation.");
+          return ch.id;
+        };
 
         // GET /api/courses/:id/chapters (with nested lessons and unassigned group)
         if (chaptersBaseMatch && request.method === "GET") {
           const courseId = parseInt(chaptersBaseMatch[1]);
-          const chapters = await queryNeon(`SELECT * FROM chapters WHERE course_id = $1 ORDER BY "order" ASC, id ASC;`, [courseId]);
-          const lessons = await queryNeon(`SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order" ASC, id ASC;`, [courseId]);
-
+          const { access } = await loadCourse(request, courseId);
+          const [chapters, lessons] = await Promise.all([
+            queryNeon('SELECT * FROM chapters WHERE course_id = $1 ORDER BY "order" ASC, id ASC;', [courseId]),
+            queryNeon('SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order" ASC, id ASC;', [courseId]),
+          ]);
           const formatted = chapters.map((ch) => ({
-            id: ch.id,
-            courseId: ch.course_id,
-            title: ch.title,
-            description: ch.description ?? null,
-            order: ch.order,
-            createdAt: ch.created_at ? new Date(ch.created_at).toISOString() : new Date().toISOString(),
-            lessons: lessons.filter((l) => l.chapter_id === ch.id).map((l) => ({
-              id: l.id,
-              courseId: l.course_id,
-              chapterId: l.chapter_id,
-              title: l.title,
-              description: l.description ?? null,
-              order: l.order,
-              durationMinutes: l.duration_minutes ?? null,
-              type: l.type || "text",
-              videoUrl: l.video_url ?? null,
-              pdfUrl: l.pdf_url ?? null,
-              quizData: l.quiz_data ?? null,
-            })),
+            ...formatChapter(ch),
+            lessons: lessons.filter((l) => l.chapter_id === ch.id).map((l) => formatLesson(l, access)),
           }));
-
           const unassigned = lessons.filter((l) => !l.chapter_id);
           if (unassigned.length > 0) {
             formatted.push({
-              id: 0,
-              courseId,
-              title: "Leçons non assignées",
-              description: null,
-              order: 9999,
-              createdAt: new Date().toISOString(),
-              lessons: unassigned.map((l) => ({
-                id: l.id,
-                courseId: l.course_id,
-                chapterId: null,
-                title: l.title,
-                description: l.description ?? null,
-                order: l.order,
-                durationMinutes: l.duration_minutes ?? null,
-                type: l.type || "text",
-                videoUrl: l.video_url ?? null,
-                pdfUrl: l.pdf_url ?? null,
-                quizData: l.quiz_data ?? null,
-              })),
+              id: 0, courseId, title: "Leçons non assignées", description: null, order: 9999,
+              createdAt: new Date().toISOString(), lessons: unassigned.map((l) => formatLesson(l, access)),
             });
           }
-
           return jsonResponse(formatted);
         }
 
         // POST /api/courses/:id/chapters
         if (chaptersBaseMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(chaptersBaseMatch[1]);
-          const body = await request.json();
-          const inserted = await queryNeon(
-            `INSERT INTO chapters (course_id, title, description, "order", created_at)
-             VALUES ($1, $2, $3, $4, NOW()) RETURNING *;`,
-            [courseId, body.title?.trim() || "Nouveau chapitre", body.description?.trim() || null, body.order || 1]
+          const body = await readJson(request);
+          const [ch] = await queryNeon(
+            `INSERT INTO chapters (course_id, title, description, "order", created_at) VALUES ($1, $2, $3, $4, NOW()) RETURNING *;`,
+            [parseInt(chaptersBaseMatch[1]), text(body.title, 200) || "Nouveau chapitre", text(body.description, 5000), body.order || 1]
           );
-          const ch = inserted[0];
-          return jsonResponse({
-            id: ch.id,
-            courseId: ch.course_id,
-            title: ch.title,
-            description: ch.description,
-            order: ch.order,
-            createdAt: new Date(ch.created_at).toISOString(),
-            lessons: [],
-          }, 201);
+          return jsonResponse({ ...formatChapter(ch), lessons: [] }, 201);
         }
 
         // PATCH /api/courses/:id/chapters/:chapterId
         if (chapterItemMatch && (request.method === "PATCH" || request.method === "PUT")) {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(chapterItemMatch[1]);
-          const chapterId = parseInt(chapterItemMatch[2]);
-          const body = await request.json();
-          const updated = await queryNeon(
-            `UPDATE chapters
-             SET title = COALESCE($1, title),
-                 description = COALESCE($2, description),
-                 "order" = COALESCE($3, "order")
+          const body = await readJson(request);
+          const [ch] = await queryNeon(
+            `UPDATE chapters SET title = COALESCE($1, title), description = COALESCE($2, description), "order" = COALESCE($3, "order")
              WHERE id = $4 AND course_id = $5 RETURNING *;`,
-            [body.title?.trim() || null, body.description !== undefined ? body.description : null, body.order || null, chapterId, courseId]
+            [text(body.title, 200), text(body.description, 5000), body.order || null, parseInt(chapterItemMatch[2]), parseInt(chapterItemMatch[1])]
           );
-          if (updated.length === 0) return jsonResponse({ error: "Chapitre introuvable" }, 404);
-          const ch = updated[0];
-          return jsonResponse({
-            id: ch.id,
-            courseId: ch.course_id,
-            title: ch.title,
-            description: ch.description,
-            order: ch.order,
-            createdAt: new Date(ch.created_at).toISOString(),
-          });
+          if (!ch) return jsonResponse({ error: "Chapitre introuvable" }, 404);
+          return jsonResponse(formatChapter(ch));
         }
 
         // DELETE /api/courses/:id/chapters/:chapterId
         if (chapterItemMatch && request.method === "DELETE") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(chapterItemMatch[1]);
-          const chapterId = parseInt(chapterItemMatch[2]);
-          await queryNeon(`UPDATE lessons SET chapter_id = NULL WHERE chapter_id = $1 AND course_id = $2;`, [chapterId, courseId]);
-          await queryNeon(`DELETE FROM chapters WHERE id = $1 AND course_id = $2;`, [chapterId, courseId]);
+          const ids = [parseInt(chapterItemMatch[2]), parseInt(chapterItemMatch[1])];
+          await queryNeon("UPDATE lessons SET chapter_id = NULL WHERE chapter_id = $1 AND course_id = $2;", ids);
+          await queryNeon("DELETE FROM chapters WHERE id = $1 AND course_id = $2;", ids);
           return jsonResponse({ success: true, message: "Chapitre supprimé avec succès." });
         }
 
         // GET /api/courses/:id/lessons
         if (lessonsBaseMatch && request.method === "GET") {
           const courseId = parseInt(lessonsBaseMatch[1]);
-          const lessons = await queryNeon(`SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order" ASC, id ASC;`, [courseId]);
-          return jsonResponse(lessons.map((l) => ({
-            id: l.id,
-            courseId: l.course_id,
-            chapterId: l.chapter_id ?? null,
-            title: l.title,
-            description: l.description ?? null,
-            order: l.order,
-            durationMinutes: l.duration_minutes ?? null,
-            type: l.type || "text",
-            videoUrl: l.video_url ?? null,
-            pdfUrl: l.pdf_url ?? null,
-            quizData: l.quiz_data ?? null,
-          })));
+          const { access } = await loadCourse(request, courseId);
+          const lessons = await queryNeon('SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order" ASC, id ASC;', [courseId]);
+          return jsonResponse(lessons.map((l) => formatLesson(l, access)));
         }
 
         // POST /api/courses/:id/lessons
         if (lessonsBaseMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
           const courseId = parseInt(lessonsBaseMatch[1]);
-          const body = await request.json();
-          const inserted = await queryNeon(`
+          const body = await readJson(request);
+          const [l] = await queryNeon(`
             INSERT INTO lessons (
               course_id, chapter_id, title, description, "order", duration_minutes, type, video_url, pdf_url, quiz_data, created_at
-            ) VALUES (
-              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW()
-            ) RETURNING *;
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW()) RETURNING *;
           `, [
-            courseId,
-            body.chapterId || null,
-            body.title?.trim() || "Nouvelle leçon",
-            body.description?.trim() || null,
-            body.order || 1,
-            body.durationMinutes || null,
-            body.type || "text",
-            body.videoUrl || null,
-            body.pdfUrl || null,
-            body.quizData ? JSON.stringify(body.quizData) : null
+            courseId, await chapterInCourse(body.chapterId, courseId), text(body.title, 200) || "Nouvelle leçon",
+            text(body.description, 50000), body.order || 1, body.durationMinutes || null, body.type || "text",
+            safeUrl(body.videoUrl), safeUrl(body.pdfUrl), body.quizData ? JSON.stringify(body.quizData) : null,
           ]);
-          const l = inserted[0];
-          return jsonResponse({
-            id: l.id,
-            courseId: l.course_id,
-            chapterId: l.chapter_id,
-            title: l.title,
-            description: l.description,
-            order: l.order,
-            durationMinutes: l.duration_minutes,
-            type: l.type,
-            videoUrl: l.video_url,
-            pdfUrl: l.pdf_url,
-            quizData: l.quiz_data,
-          }, 201);
+          return jsonResponse(formatLesson(l, true), 201);
         }
 
-        // PATCH /api/courses/:id/lessons/:lessonId
+        // PATCH /api/courses/:id/lessons/:lessonId (et .../chapter)
         if (lessonItemMatch && (request.method === "PATCH" || request.method === "PUT")) {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
           const courseId = parseInt(lessonItemMatch[1]);
-          const lessonId = parseInt(lessonItemMatch[2]);
-          const body = await request.json();
-          const updated = await queryNeon(`
+          const body = await readJson(request);
+          const [l] = await queryNeon(`
             UPDATE lessons
             SET title = COALESCE($1, title),
                 description = COALESCE($2, description),
@@ -1185,54 +1071,27 @@ export default {
                 quiz_data = CASE WHEN $10::boolean THEN $11::json ELSE quiz_data END
             WHERE id = $12 AND course_id = $13 RETURNING *;
           `, [
-            body.title?.trim() || null,
-            body.description !== undefined ? body.description : null,
-            body.chapterId !== undefined,
-            body.chapterId ?? null,
-            body.order || null,
-            body.durationMinutes !== undefined ? body.durationMinutes : null,
-            body.type || null,
-            body.videoUrl !== undefined ? body.videoUrl : null,
-            body.pdfUrl !== undefined ? body.pdfUrl : null,
-            body.quizData !== undefined,
-            body.quizData ? JSON.stringify(body.quizData) : null,
-            lessonId,
-            courseId
+            text(body.title, 200), text(body.description, 50000), body.chapterId !== undefined, await chapterInCourse(body.chapterId, courseId),
+            body.order || null, body.durationMinutes ?? null, body.type || null, safeUrl(body.videoUrl), safeUrl(body.pdfUrl),
+            body.quizData !== undefined, body.quizData ? JSON.stringify(body.quizData) : null, parseInt(lessonItemMatch[2]), courseId,
           ]);
-          if (updated.length === 0) return jsonResponse({ error: "Leçon introuvable" }, 404);
-          const l = updated[0];
-          return jsonResponse({
-            id: l.id,
-            courseId: l.course_id,
-            chapterId: l.chapter_id,
-            title: l.title,
-            description: l.description,
-            order: l.order,
-            durationMinutes: l.duration_minutes,
-            type: l.type,
-            videoUrl: l.video_url,
-            pdfUrl: l.pdf_url,
-            quizData: l.quiz_data,
-          });
+          if (!l) return jsonResponse({ error: "Leçon introuvable" }, 404);
+          return jsonResponse(formatLesson(l, true));
         }
 
         // DELETE /api/courses/:id/lessons/:lessonId
-        if (lessonItemMatch && request.method === "DELETE") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(lessonItemMatch[1]);
-          const lessonId = parseInt(lessonItemMatch[2]);
-          await queryNeon(`DELETE FROM lessons WHERE id = $1 AND course_id = $2;`, [lessonId, courseId]);
+        if (lessonItemMatch && !lessonItemMatch[3] && request.method === "DELETE") {
+          await queryNeon("DELETE FROM lessons WHERE id = $1 AND course_id = $2;", [parseInt(lessonItemMatch[2]), parseInt(lessonItemMatch[1])]);
           return jsonResponse({ success: true, message: "Leçon supprimée avec succès." });
         }
 
-        // GET /api/courses/:id/reviews
+        // GET & POST /api/courses/:id/reviews
         const reviewMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/reviews$/);
         if (reviewMatch && request.method === "GET") {
-          const courseId = parseInt(reviewMatch[1]);
           const reviews = await queryNeon(
-            `SELECT r.*, u.name as user_name FROM course_reviews r JOIN users u ON r.user_id = u.id WHERE r.course_id = $1 ORDER BY r.created_at DESC;`,
-            [courseId]
+            `SELECT r.*, u.name AS user_name, u.avatar_url AS user_avatar FROM course_reviews r JOIN users u ON r.user_id = u.id
+             WHERE r.course_id = $1 ORDER BY r.created_at DESC LIMIT 100;`,
+            [parseInt(reviewMatch[1])]
           );
           return jsonResponse({
             reviews: reviews.map((r) => ({
@@ -1240,15 +1099,86 @@ export default {
               courseId: r.course_id,
               userId: r.user_id,
               userName: r.user_name,
+              userAvatar: r.user_avatar ?? null,
               rating: r.rating,
               comment: r.comment,
-              createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+              createdAt: iso(r.created_at),
             })),
             stats: {
-              averageRating: reviews.length > 0 ? (reviews.reduce((a, b) => a + (b.rating || 5), 0) / reviews.length).toFixed(1) : "5.0",
+              averageRating: reviews.length > 0 ? (reviews.reduce((a, b) => a + b.rating, 0) / reviews.length).toFixed(1) : null,
               totalReviews: reviews.length,
             },
           });
+        }
+        if (reviewMatch && request.method === "POST") {
+          const courseId = parseInt(reviewMatch[1]);
+          const user = await requireUser(request);
+          const { course } = await loadCourse(request, courseId);
+          const body = await readJson(request);
+          const rating = Number(body.rating);
+          const comment = text(body.comment, 2000);
+          if (!Number.isInteger(rating) || rating < 1 || rating > 5) return jsonResponse({ error: "La note doit être comprise entre 1 et 5." }, 400);
+          if (!comment || comment.length < 5) return jsonResponse({ error: "Le commentaire doit contenir au moins 5 caractères." }, 400);
+          if (!course.is_enrolled) return jsonResponse({ error: "Inscrivez-vous à la formation pour laisser un avis." }, 403);
+
+          let [review] = await queryNeon(
+            "UPDATE course_reviews SET rating = $1, comment = $2, updated_at = NOW() WHERE course_id = $3 AND user_id = $4 RETURNING *;",
+            [rating, comment, courseId, user.id]
+          );
+          if (!review) {
+            [review] = await queryNeon(
+              "INSERT INTO course_reviews (course_id, user_id, rating, comment, created_at, updated_at) VALUES ($1, $2, $3, $4, NOW(), NOW()) RETURNING *;",
+              [courseId, user.id, rating, comment]
+            );
+            await notify(course.coach_id, "Nouvel avis · تقييم جديد", `${user.name} — « ${course.title} » : ${rating}/5`, "info", `/course/${courseId}`);
+          }
+          return jsonResponse({
+            review: { id: review.id, courseId, userId: user.id, userName: user.name, rating, comment, createdAt: iso(review.created_at) },
+          }, 201);
+        }
+
+        // GET & POST /api/lessons/:id/comments
+        const commentsMatch = url.pathname.match(/^\/api\/lessons\/(\d+)\/comments$/);
+        if (commentsMatch && request.method === "GET") {
+          const { lesson } = await requireLessonAccess(request, parseInt(commentsMatch[1]));
+          const rows = await queryNeon(
+            `SELECT lc.id, lc.lesson_id AS "lessonId", lc.user_id AS "userId", lc.parent_id AS "parentId", lc.content, lc.created_at AS "createdAt",
+                    u.name AS "userName", u.avatar_url AS "userAvatar", u.role AS "userRole"
+             FROM lesson_comments lc JOIN users u ON u.id = lc.user_id
+             WHERE lc.lesson_id = $1 ORDER BY lc.created_at ASC;`,
+            [lesson.id]
+          );
+          const byId = new Map(rows.map((r) => [r.id, { ...r, createdAt: iso(r.createdAt), replies: [] }]));
+          const roots = [];
+          for (const item of byId.values()) (byId.get(item.parentId)?.replies ?? roots).push(item);
+          return jsonResponse({ comments: roots.reverse(), totalCount: rows.length });
+        }
+        if (commentsMatch && request.method === "POST") {
+          const { user, lesson } = await requireLessonAccess(request, parseInt(commentsMatch[1]));
+          const body = await readJson(request);
+          const content = text(body.content, 3000);
+          if (!content || content.length < 2) return jsonResponse({ error: "Le message ne peut pas être vide." }, 400);
+          const parentId = body.parentId ? parseInt(body.parentId) : null;
+          let parent = null;
+          if (parentId) {
+            [parent] = await queryNeon("SELECT id, user_id FROM lesson_comments WHERE id = $1 AND lesson_id = $2 LIMIT 1;", [parentId, lesson.id]);
+            if (!parent) return jsonResponse({ error: "Message d'origine introuvable." }, 404);
+          }
+          const [comment] = await queryNeon(
+            "INSERT INTO lesson_comments (lesson_id, user_id, parent_id, content, created_at, updated_at) VALUES ($1, $2, $3, $4, NOW(), NOW()) RETURNING *;",
+            [lesson.id, user.id, parentId, content]
+          );
+          const target = parent ? parent.user_id : lesson.coach_id;
+          if (target !== user.id) {
+            await notify(
+              target, parent ? "Nouvelle réponse · رد جديد" : "Nouvelle question · سؤال جديد",
+              `${user.name} — « ${lesson.title} »`, "info", `/student/learn/${lesson.course_id}?lessonId=${lesson.id}`
+            );
+          }
+          return jsonResponse({
+            id: comment.id, lessonId: lesson.id, userId: user.id, parentId, content, createdAt: iso(comment.created_at),
+            userName: user.name, userAvatar: user.avatar_url ?? null, userRole: user.role, replies: [],
+          }, 201);
         }
 
         // ==========================================
@@ -1257,13 +1187,10 @@ export default {
 
         // GET /api/enrollments & GET /api/enrollments/my
         if ((url.pathname === "/api/enrollments" || url.pathname === "/api/enrollments/my") && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-
+          const user = await requireUser(request);
           const rows = await queryNeon(
-            `SELECT e.id, e.user_id, e.course_id, e.enrolled_at,
-                    c.title, c.subtitle, c.description, c.image_url, c.category, c.level, c.price, c.duration_hours,
-                    u.name as coach_name
+            `SELECT c.*, u.name AS coach_name, e.id AS enrollment_id, e.enrolled_at, true AS is_enrolled,
+                    (SELECT COUNT(*)::int FROM enrollments x WHERE x.course_id = c.id) AS enrollment_count
              FROM enrollments e
              JOIN courses c ON e.course_id = c.id
              JOIN users u ON c.coach_id = u.id
@@ -1271,78 +1198,73 @@ export default {
              ORDER BY e.enrolled_at DESC;`,
             [user.id]
           );
-
-          return jsonResponse(
-            rows.map((r) => ({
-              id: r.id,
-              userId: r.user_id,
-              courseId: r.course_id,
-              enrolledAt: r.enrolled_at ? new Date(r.enrolled_at).toISOString() : new Date().toISOString(),
-              course: {
-                id: r.course_id,
-                title: r.title,
-                subtitle: r.subtitle ?? null,
-                description: r.description,
-                imageUrl: r.image_url ?? null,
-                category: r.category,
-                level: r.level,
-                price: r.price,
-                durationHours: r.duration_hours ?? null,
-                coachName: r.coach_name,
-              },
-            }))
-          );
+          return jsonResponse(rows.map((r) => ({
+            id: r.enrollment_id, userId: user.id, courseId: r.id, enrolledAt: iso(r.enrolled_at), course: formatCourse(r),
+          })));
         }
 
-        // POST /api/enrollments (Free course direct enrollment)
+        // POST /api/enrollments : inscription gratuite, accès immédiat.
+        // Une seule instruction SQL : l'inscription, le journal et les notifications
+        // réussissent ou échouent ensemble, et un double clic ne crée rien en double.
         if (url.pathname === "/api/enrollments" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const body = await request.json();
-          const courseId = parseInt(body.courseId);
+          const user = await requireUser(request);
+          const courseId = parseInt((await readJson(request)).courseId);
+          if (!Number.isInteger(courseId)) return jsonResponse({ error: "Formation invalide." }, 400);
+          const { course, manage } = await loadCourse(request, courseId);
+          if (!course.is_published) return jsonResponse({ error: "Cette formation n'est pas ouverte aux inscriptions." }, 400);
+          if (manage && user.role !== "admin") return jsonResponse({ error: "Vous êtes le formateur de cette formation." }, 400);
 
-          const courses = await queryNeon("SELECT * FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
-          if (courses.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-
-          await queryNeon(
-            `INSERT INTO enrollments (user_id, course_id, enrolled_at)
-             VALUES ($1, $2, NOW())
-             ON CONFLICT DO NOTHING;`,
-            [user.id, courseId]
+          const created = await queryNeon(
+            `WITH enrolled AS (
+               INSERT INTO enrollments (user_id, course_id, enrolled_at)
+               SELECT $1::int, $2::int, NOW()
+               WHERE NOT EXISTS (SELECT 1 FROM enrollments WHERE user_id = $1::int AND course_id = $2::int)
+               ON CONFLICT DO NOTHING
+               RETURNING id
+             ), staff AS (
+               INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+               SELECT u.id, 'Nouvelle inscription · تسجيل جديد', $3::text, 'success',
+                      CASE WHEN u.role = 'admin' THEN '/admin/courses' ELSE '/coach/courses' END, false, NOW()
+               FROM users u, enrolled
+               WHERE (u.role = 'admin' OR u.id = $4::int) AND u.id <> $1::int
+             ), student AS (
+               INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+               SELECT $1::int, 'Inscription confirmée · تم تأكيد التسجيل', $5::text, 'success', $6::text, false, NOW() FROM enrolled
+             ), log AS (
+               INSERT INTO audit_logs (user_id, action, entity, entity_id, details, ip_address, created_at)
+               SELECT $1::int, 'ENROLL', 'course', $2::int, $7::json, $8::text, NOW() FROM enrolled
+             )
+             SELECT id FROM enrolled;`,
+            [
+              user.id, courseId, `${user.name} — « ${course.title} »`, course.coach_id, `« ${course.title} »`,
+              `/student/learn/${courseId}`, JSON.stringify({ courseTitle: course.title }), clientIp(request),
+            ]
           );
-
-          return jsonResponse({ success: true, message: "Inscription validée", courseId }, 201);
+          const isNew = created.length > 0;
+          return jsonResponse(
+            { success: true, courseId, alreadyEnrolled: !isNew, message: isNew ? "Inscription validée" : "Vous êtes déjà inscrit à cette formation" },
+            isNew ? 201 : 200
+          );
         }
 
         // GET /api/student/library (Student Learning Library & Resources)
         if (url.pathname === "/api/student/library" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-
-          const enrollments = await queryNeon(`
-            SELECT e.id as enrollment_id, e.enrolled_at,
-                   c.id as course_id, c.title, c.subtitle, c.category, c.country, c.level, c.image_url, c.duration_hours,
-                   u.name as coach_name,
-                   COUNT(DISTINCT p.lesson_id) FILTER (WHERE p.is_completed = true)::int as completed_lessons,
-                   (SELECT COUNT(*)::int FROM lessons WHERE course_id = c.id) as total_lessons
-            FROM enrollments e
-            JOIN courses c ON e.course_id = c.id
-            JOIN users u ON c.coach_id = u.id
-            LEFT JOIN lessons l ON l.course_id = c.id
-            LEFT JOIN progress p ON p.user_id = e.user_id AND p.lesson_id = l.id
-            WHERE e.user_id = $1
-            GROUP BY e.id, c.id, u.id
-            ORDER BY e.enrolled_at DESC;
-          `, [user.id]);
-
-          const certificates = await queryNeon(`
-            SELECT cert.*, c.title as course_title
-            FROM certificates cert
-            JOIN courses c ON cert.course_id = c.id
-            WHERE cert.user_id = $1
-            ORDER BY cert.issued_at DESC;
-          `, [user.id]);
-
+          const user = await requireUser(request);
+          const [enrollments, certificates] = await Promise.all([
+            queryNeon(`
+              SELECT e.id AS enrollment_id, e.enrolled_at,
+                     c.id AS course_id, c.title, c.subtitle, c.category, c.country, c.level, c.image_url, c.duration_hours,
+                     u.name AS coach_name,
+                     (SELECT COUNT(*)::int FROM progress p JOIN lessons l ON l.id = p.lesson_id
+                       WHERE p.user_id = $1 AND l.course_id = c.id AND p.is_completed = true) AS completed_lessons,
+                     (SELECT COUNT(*)::int FROM lessons l WHERE l.course_id = c.id) AS total_lessons
+              FROM enrollments e
+              JOIN courses c ON e.course_id = c.id
+              JOIN users u ON c.coach_id = u.id
+              WHERE e.user_id = $1
+              ORDER BY e.enrolled_at DESC;`, [user.id]),
+            queryNeon(`${CERT_SELECT} WHERE c.user_id = $1 ORDER BY c.issued_at DESC;`, [user.id]),
+          ]);
           return jsonResponse({
             courses: enrollments.map((e) => ({
               id: e.course_id,
@@ -1358,16 +1280,9 @@ export default {
               completedLessons: e.completed_lessons,
               totalLessons: e.total_lessons,
               progressPercent: e.total_lessons > 0 ? Math.round((e.completed_lessons / e.total_lessons) * 100) : 0,
-              enrolledAt: e.enrolled_at
+              enrolledAt: e.enrolled_at,
             })),
-            certificates: certificates.map((cert) => ({
-              id: cert.id,
-              certificateCode: cert.certificate_code,
-              courseId: cert.course_id,
-              courseTitle: cert.course_title,
-              issuedAt: cert.issued_at,
-              examScore: cert.exam_score
-            }))
+            certificates: certificates.map(formatCertificate).map((c) => ({ ...c, courseTitle: c.courseName })),
           });
         }
 
@@ -1377,106 +1292,25 @@ export default {
 
         // GET /api/certificates/my
         if (url.pathname === "/api/certificates/my" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-
-          const certs = await queryNeon(
-            `SELECT c.*, co.title as course_title, co.image_url as thumbnail_url, u.name as coach_name
-             FROM certificates c
-             LEFT JOIN courses co ON c.course_id = co.id
-             LEFT JOIN users u ON co.coach_id = u.id
-             WHERE c.user_id = $1
-             ORDER BY c.issued_at DESC;`,
-            [user.id]
-          );
-
-          return jsonResponse(
-            certs.map((c) => ({
-              id: c.id,
-              userId: c.user_id,
-              courseId: c.course_id,
-              certificateCode: c.certificate_code,
-              issuedAt: c.issued_at ? new Date(c.issued_at).toISOString() : new Date().toISOString(),
-              studentName: c.student_name ?? user.name,
-              courseName: c.course_name || c.course_title || "Formation Certifiante",
-              coachName: c.coach_name || "Formateur Tamayuz",
-              examScore: c.exam_score ?? 100,
-              templateId: c.template_id ?? 1,
-              template: {
-                primaryColor: "#0f172a",
-                accentColor: "#334155",
-                logoUrl: null,
-                customTitleText: "Certificat de réussite",
-                signatureTitle: "Direction Tamayyuz",
-                fontFamily: "serif",
-              },
-            }))
-          );
+          const user = await requireUser(request);
+          const certs = await queryNeon(`${CERT_SELECT} WHERE c.user_id = $1 ORDER BY c.issued_at DESC;`, [user.id]);
+          return jsonResponse(certs.map(formatCertificate));
         }
 
-        // GET /api/certificates/:code
-        const certMatch = url.pathname.match(/^\/api\/certificates\/([A-Za-z0-9\-]+)$/);
+        // GET /api/certificates/:code (vérification publique)
+        const certMatch = url.pathname.match(/^\/api\/certificates\/([A-Za-z0-9-]{4,80})$/);
         if (certMatch && request.method === "GET") {
-          const code = certMatch[1];
-          const certs = await queryNeon(
-            `SELECT c.*, co.title as course_title, co.description as course_description, u.name as coach_name
-             FROM certificates c
-             LEFT JOIN courses co ON c.course_id = co.id
-             LEFT JOIN users u ON co.coach_id = u.id
-             WHERE c.certificate_code = $1
-             LIMIT 1;`,
-            [code]
-          );
-
-          if (certs.length === 0) return jsonResponse({ error: "Certificat introuvable ou révoqué" }, 404);
-          const c = certs[0];
-          return jsonResponse({
-            id: c.id,
-            userId: c.user_id,
-            courseId: c.course_id,
-            certificateCode: c.certificate_code,
-            issuedAt: c.issued_at ? new Date(c.issued_at).toISOString() : new Date().toISOString(),
-            studentName: c.student_name,
-            courseName: c.course_name || c.course_title,
-            coachName: c.coach_name,
-            examScore: c.exam_score ?? 100,
-            templateId: c.template_id ?? 1,
-            template: {
-              primaryColor: "#0f172a",
-              accentColor: "#334155",
-              logoUrl: null,
-              customTitleText: "Certificat de réussite",
-              signatureTitle: "Direction Tamayyuz",
-              fontFamily: "serif",
-            },
-          });
+          const [cert] = await queryNeon(`${CERT_SELECT} WHERE c.certificate_code = $1 LIMIT 1;`, [certMatch[1]]);
+          if (!cert) return jsonResponse({ error: "Certificat introuvable ou révoqué" }, 404);
+          return jsonResponse(formatCertificate(cert));
         }
 
-        // POST /api/certificates/generate
+        // POST /api/certificates/generate (formations sans examen final)
         if (url.pathname === "/api/certificates/generate" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const body = await request.json();
-          const courseId = parseInt(body.courseId);
-
-          const courses = await queryNeon(
-            `SELECT c.*, u.name as coach_name FROM courses c JOIN users u ON c.coach_id = u.id WHERE c.id = $1 LIMIT 1;`,
-            [courseId]
-          );
-          if (courses.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-          const course = courses[0];
-
-          const existing = await queryNeon("SELECT * FROM certificates WHERE user_id = $1 AND course_id = $2 LIMIT 1;", [user.id, courseId]);
-          if (existing.length > 0) return jsonResponse(existing[0]);
-
-          const code = `ST-${Math.floor(100000 + Math.random() * 900000)}-${courseId}`;
-          const inserted = await queryNeon(
-            `INSERT INTO certificates (user_id, course_id, certificate_code, issued_at, student_name, course_name, coach_name, exam_score, template_id)
-             VALUES ($1, $2, $3, NOW(), $4, $5, $6, 100, COALESCE((SELECT id FROM certificate_templates LIMIT 1), 8))
-             RETURNING *;`,
-            [user.id, courseId, code, user.name, course.title, course.coach_name]
-          );
-          return jsonResponse(inserted[0], 201);
+          const user = await requireUser(request);
+          const course = await requireCompletedCourse(user, parseInt((await readJson(request)).courseId) || 0);
+          if (course.final_exam) return jsonResponse({ error: "Réussissez l'examen final pour obtenir le certificat." }, 400);
+          return jsonResponse(await issueCertificate(user, course, null), 201);
         }
 
         // ==========================================
@@ -1486,30 +1320,20 @@ export default {
         // GET /api/progress/course/:courseId
         const progCourseMatch = url.pathname.match(/^\/api\/progress\/course\/(\d+)$/);
         if (progCourseMatch && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(progCourseMatch[1]);
-
-          const totalLessonsRes = await queryNeon(`SELECT count(id)::int as count FROM lessons WHERE course_id = $1;`, [courseId]);
-          const totalLessons = totalLessonsRes[0]?.count ?? 0;
-
-          const progressRows = await queryNeon(
-            `SELECT p.lesson_id
-             FROM progress p
-             JOIN lessons l ON p.lesson_id = l.id
-             WHERE p.user_id = $1 AND l.course_id = $2 AND p.is_completed = true;`,
-            [user.id, courseId]
+          const user = await requireUser(request);
+          const rows = await queryNeon(
+            `SELECT l.id, COALESCE(p.is_completed, false) AS done
+             FROM lessons l LEFT JOIN progress p ON p.lesson_id = l.id AND p.user_id = $1
+             WHERE l.course_id = $2;`,
+            [user.id, parseInt(progCourseMatch[1])]
           );
-
-          const completedLessonIds = progressRows.map((r) => r.lesson_id);
-          const completedCount = completedLessonIds.length;
-          const progressPercent = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
-
+          const completedLessonIds = rows.filter((r) => r.done).map((r) => r.id);
+          const total = rows.length;
           return jsonResponse({
-            completedLessons: completedCount,
-            totalLessons,
-            progressPercent,
-            isCompleted: totalLessons > 0 && completedCount >= totalLessons,
+            completedLessons: completedLessonIds.length,
+            totalLessons: total,
+            progressPercent: total > 0 ? Math.round((completedLessonIds.length / total) * 100) : 0,
+            isCompleted: total > 0 && completedLessonIds.length >= total,
             completedLessonIds,
           });
         }
@@ -1517,257 +1341,104 @@ export default {
         // POST /api/progress/lesson/:lessonId/complete
         const progCompleteMatch = url.pathname.match(/^\/api\/progress\/lesson\/(\d+)\/complete$/);
         if (progCompleteMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const lessonId = parseInt(progCompleteMatch[1]);
-
+          const { user, lesson } = await requireLessonAccess(request, parseInt(progCompleteMatch[1]));
           await queryNeon(
             `INSERT INTO progress (user_id, lesson_id, is_completed, last_position_seconds, updated_at)
              VALUES ($1, $2, true, 0, NOW())
-             ON CONFLICT (user_id, lesson_id)
-             DO UPDATE SET is_completed = true, updated_at = NOW();`,
-            [user.id, lessonId]
+             ON CONFLICT (user_id, lesson_id) DO UPDATE SET is_completed = true, updated_at = NOW();`,
+            [user.id, lesson.id]
           );
-
-          return jsonResponse({ success: true, lessonId, isCompleted: true });
+          return jsonResponse({ success: true, lessonId: lesson.id, isCompleted: true });
         }
 
         // POST /api/progress/lesson/:lessonId/timestamp
         const progTimestampMatch = url.pathname.match(/^\/api\/progress\/lesson\/(\d+)\/timestamp$/);
         if (progTimestampMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const lessonId = parseInt(progTimestampMatch[1]);
-          const body = await request.json();
-          const seconds = parseInt(body.timestampSeconds || body.seconds || 0);
-
+          const { user, lesson } = await requireLessonAccess(request, parseInt(progTimestampMatch[1]));
+          const body = await readJson(request);
+          const seconds = Math.min(86400, Math.max(0, parseInt(body.timestampSeconds ?? body.seconds) || 0));
           await queryNeon(
             `INSERT INTO progress (user_id, lesson_id, is_completed, last_position_seconds, updated_at)
              VALUES ($1, $2, false, $3, NOW())
-             ON CONFLICT (user_id, lesson_id)
-             DO UPDATE SET last_position_seconds = $3, updated_at = NOW();`,
-            [user.id, lessonId, seconds]
+             ON CONFLICT (user_id, lesson_id) DO UPDATE SET last_position_seconds = $3, updated_at = NOW();`,
+            [user.id, lesson.id, seconds]
           );
-
           return jsonResponse({ success: true, lastPositionSeconds: seconds });
         }
 
-        // GET /api/courses/:id/exam
-        const examMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/exam$/);
-        if (examMatch && request.method === "GET") {
-          const courseId = parseInt(examMatch[1]);
-          const courses = await queryNeon(`SELECT id, title, final_exam FROM courses WHERE id = $1;`, [courseId]);
-          if (courses.length === 0 || !courses[0].final_exam) {
-            return jsonResponse({ error: "Examen non disponible pour cette formation" }, 404);
-          }
-          return jsonResponse(courses[0].final_exam);
-        }
+        // GET /api/courses/:id/exam & POST /api/courses/:id/exam/submit
+        // Les bonnes réponses ne quittent jamais le serveur avant la réussite.
+        const examMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/exam(\/submit)?$/);
+        if (examMatch && request.method === (examMatch[2] ? "POST" : "GET")) {
+          const user = await requireUser(request);
+          const course = await requireCompletedCourse(user, parseInt(examMatch[1]));
+          const questions = course.final_exam?.questions ?? [];
+          if (questions.length === 0) return jsonResponse({ error: "Aucun examen n'est configuré pour cette formation." }, 404);
+          const passingScore = course.final_exam.passingScore ?? 70;
 
-        // POST /api/courses/:id/exam/submit
-        const examSubmitMatch = url.pathname.match(/^\/api\/courses\/(\d+)\/exam\/submit$/);
-        if (examSubmitMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const courseId = parseInt(examSubmitMatch[1]);
-          const body = await request.json();
-          const { answers = [] } = body;
-
-          const courses = await queryNeon(
-            `SELECT c.*, u.name as coach_name FROM courses c JOIN users u ON c.coach_id = u.id WHERE c.id = $1;`,
-            [courseId]
-          );
-          if (courses.length === 0 || !courses[0].final_exam) {
-            return jsonResponse({ error: "Examen introuvable" }, 404);
+          if (!examMatch[2]) {
+            return jsonResponse({ passingScore, questions: questions.map((q) => ({ question: q.question, options: q.options })) });
           }
 
-          const exam = courses[0].final_exam;
-          const questions = exam.questions || [];
-          let correct = 0;
-          for (let i = 0; i < questions.length; i++) {
-            if (answers[i] === questions[i].correctAnswer) correct++;
+          const { answers } = await readJson(request);
+          if (!Array.isArray(answers) || answers.length !== questions.length || !answers.every(Number.isInteger)) {
+            return jsonResponse({ error: "Répondez à toutes les questions." }, 400);
           }
-          const score = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 100;
-          const passed = score >= (exam.passingScore || 70);
-
+          const correctAnswers = questions.map((q) => q.answer ?? q.correctAnswer);
+          const correct = correctAnswers.filter((answer, i) => answer === answers[i]).length;
+          const score = Math.round((correct / questions.length) * 100);
+          const passed = score >= passingScore;
           await queryNeon(
-            `INSERT INTO exam_attempts (user_id, course_id, score, passed, attempted_at)
-             VALUES ($1, $2, $3, $4, NOW());`,
-            [user.id, courseId, score, passed]
+            "INSERT INTO exam_attempts (user_id, course_id, score, passed, attempted_at) VALUES ($1, $2, $3, $4, NOW());",
+            [user.id, course.id, score, passed]
           );
-
-          let certificate = null;
-          if (passed) {
-            const certCode = `ST-${Math.floor(100000 + Math.random() * 900000)}-${courseId}`;
-            const [createdCert] = await queryNeon(
-              `INSERT INTO certificates (user_id, course_id, certificate_code, issued_at, student_name, course_name, coach_name, exam_score, template_id)
-               VALUES ($1, $2, $3, NOW(), $4, $5, $6, $7, COALESCE((SELECT id FROM certificate_templates LIMIT 1), 8))
-               ON CONFLICT (certificate_code) DO NOTHING
-               RETURNING *;`,
-              [user.id, courseId, certCode, user.name, courses[0].title, courses[0].coach_name, score]
-            );
-            certificate = createdCert;
-          }
-
-          return jsonResponse({ score, passed, certificate });
+          return jsonResponse({
+            score, passed, passingScore,
+            correctAnswers: passed ? correctAnswers : [],
+            certificate: passed ? await issueCertificate(user, course, score) : null,
+          });
         }
 
         // ==========================================
-        // 7. PURCHASES & COUPONS
-        // ==========================================
-
-        // GET /api/purchases/my
-        if (url.pathname === "/api/purchases/my" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-
-          const purchases = await queryNeon(
-            `SELECT p.id, p.course_id, p.amount, p.currency, p.coupon_code, p.discount_applied, p.paid_at,
-                    i.invoice_number, i.status as invoice_status,
-                    c.title as course_title, c.image_url as course_image, c.level as course_level, c.duration_hours as course_duration,
-                    u.name as coach_name
-             FROM purchases p
-             LEFT JOIN invoices i ON p.id = i.purchase_id
-             JOIN courses c ON p.course_id = c.id
-             JOIN users u ON c.coach_id = u.id
-             WHERE p.user_id = $1
-             ORDER BY p.paid_at DESC;`,
-            [user.id]
-          );
-
-          return jsonResponse(
-            purchases.map((p) => ({
-              id: p.id,
-              courseId: p.course_id,
-              amount: p.amount,
-              currency: p.currency,
-              couponCode: p.coupon_code ?? null,
-              discountApplied: p.discount_applied ?? "0",
-              paidAt: p.paid_at ? new Date(p.paid_at).toISOString() : new Date().toISOString(),
-              invoiceNumber: p.invoice_number ?? `INV-${p.id}`,
-              invoiceStatus: p.invoice_status ?? "paid",
-              course: {
-                title: p.course_title,
-                imageUrl: p.course_image ?? null,
-                coachName: p.coach_name,
-                level: p.course_level ?? "beginner",
-                durationHours: p.course_duration ?? null,
-              },
-            }))
-          );
-        }
-
-        // POST /api/coupons/validate
-        if (url.pathname === "/api/coupons/validate" && request.method === "POST") {
-          const body = await request.json();
-          const { code, courseId } = body;
-          if (!code) return jsonResponse({ error: "Code requis" }, 400);
-
-          const coupons = await queryNeon(
-            `SELECT * FROM coupons WHERE UPPER(code) = UPPER($1) AND is_active = true LIMIT 1;`,
-            [code.trim()]
-          );
-          if (coupons.length === 0) {
-            return jsonResponse({ error: "Code promo invalide ou expiré" }, 404);
-          }
-          const cp = coupons[0];
-          if (cp.max_uses && cp.used_count >= cp.max_uses) {
-            return jsonResponse({ error: "Ce code promo a atteint sa limite d'utilisation" }, 400);
-          }
-          if (cp.expires_at && new Date(cp.expires_at) < new Date()) {
-            return jsonResponse({ error: "Ce code promo a expiré" }, 400);
-          }
-          return jsonResponse({ valid: true, discountPercent: cp.discount_percent, coupon: cp });
-        }
-
-        // POST /api/purchases
-        if (url.pathname === "/api/purchases" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const body = await request.json();
-          const courseId = parseInt(body.courseId);
-          const couponCode = body.couponCode ? body.couponCode.trim().toUpperCase() : null;
-
-          const courses = await queryNeon("SELECT * FROM courses WHERE id = $1 LIMIT 1;", [courseId]);
-          if (courses.length === 0) return jsonResponse({ error: "Formation introuvable" }, 404);
-          const course = courses[0];
-
-          let discountApplied = "0.00";
-          let finalAmount = course.price;
-
-          if (couponCode) {
-            const cps = await queryNeon("SELECT * FROM coupons WHERE UPPER(code) = $1 AND is_active = true LIMIT 1;", [couponCode]);
-            if (cps.length > 0) {
-              const cp = cps[0];
-              const discount = (parseFloat(course.price) * cp.discount_percent) / 100;
-              discountApplied = discount.toFixed(2);
-              finalAmount = Math.max(0, parseFloat(course.price) - discount).toFixed(2);
-              await queryNeon("UPDATE coupons SET used_count = used_count + 1 WHERE id = $1;", [cp.id]);
-            }
-          }
-
-          const [purchase] = await queryNeon(
-            `INSERT INTO purchases (user_id, course_id, amount, currency, status, coupon_code, discount_applied, payment_method, paid_at)
-             VALUES ($1, $2, $3, 'DZD', 'paid', $4, $5, 'card', NOW())
-             RETURNING *;`,
-            [user.id, courseId, finalAmount, couponCode, discountApplied]
-          );
-
-          await queryNeon(
-            `INSERT INTO enrollments (user_id, course_id, enrolled_at)
-             VALUES ($1, $2, NOW())
-             ON CONFLICT DO NOTHING;`,
-            [user.id, courseId]
-          );
-
-          await queryNeon(
-            `INSERT INTO invoices (invoice_number, user_id, purchase_id, amount, currency, status, issued_at, paid_at, notes, created_at)
-             VALUES ($1, $2, $3, $4, 'DZD', 'paid', NOW(), NOW(), 'Achat automatique validé', NOW());`,
-            [`INV-2026-${purchase.id.toString().padStart(4, "0")}`, user.id, purchase.id, finalAmount]
-          );
-
-          return jsonResponse({ success: true, purchaseId: purchase.id, courseId }, 201);
-        }
-
-        // ==========================================
-        // 8. TICKETS & SUPPORT
+        // 7. TICKETS & SUPPORT
         // ==========================================
 
         // GET /api/tickets/my
         if (url.pathname === "/api/tickets/my" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const tickets = await queryNeon(`SELECT * FROM tickets WHERE user_id = $1 ORDER BY created_at DESC;`, [user.id]);
-          return jsonResponse(
-            tickets.map((t) => ({
-              id: t.id,
-              subject: t.subject,
-              description: t.description,
-              status: t.status,
-              priority: t.priority,
-              category: t.category,
-              resolution: t.resolution ?? null,
-              createdAt: t.created_at ? new Date(t.created_at).toISOString() : new Date().toISOString(),
-              updatedAt: t.updated_at ? new Date(t.updated_at).toISOString() : new Date().toISOString(),
-              resolvedAt: t.resolved_at ? new Date(t.resolved_at).toISOString() : null,
-            }))
-          );
+          const user = await requireUser(request);
+          const tickets = await queryNeon("SELECT * FROM tickets WHERE user_id = $1 ORDER BY created_at DESC;", [user.id]);
+          return jsonResponse(tickets.map((t) => ({
+            id: t.id,
+            subject: t.subject,
+            description: t.description,
+            status: t.status,
+            priority: t.priority,
+            category: t.category,
+            resolution: t.resolution ?? null,
+            createdAt: iso(t.created_at),
+            updatedAt: iso(t.updated_at),
+            resolvedAt: t.resolved_at ? iso(t.resolved_at) : null,
+          })));
         }
 
         // POST /api/tickets
         if (url.pathname === "/api/tickets" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const body = await request.json();
-          const { subject, description, category = "other", priority = "medium" } = body;
+          const user = await requireUser(request);
+          const body = await readJson(request);
+          const subject = text(body.subject, 200);
+          const description = text(body.description, 5000);
           if (!subject || !description) return jsonResponse({ error: "Sujet et description requis" }, 400);
-
-          const [tk] = await queryNeon(
+          const [ticket] = await queryNeon(
             `INSERT INTO tickets (user_id, subject, description, category, priority, status, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, 'open', NOW(), NOW())
-             RETURNING *;`,
-            [user.id, subject.trim(), description.trim(), category, priority]
+             VALUES ($1, $2, $3, $4, $5, 'open', NOW(), NOW()) RETURNING *;`,
+            [user.id, subject, description, body.category || "other", body.priority || "medium"]
           );
-          return jsonResponse(tk, 201);
+          await queryNeon(
+            `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+             SELECT id, 'Nouveau ticket · تذكرة دعم جديدة', $1, 'info', '/admin/tickets', false, NOW() FROM users WHERE role = 'admin';`,
+            [`${user.name} — ${subject}`]
+          );
+          return jsonResponse(ticket, 201);
         }
 
         // ==========================================
@@ -1775,18 +1446,23 @@ export default {
         // ==========================================
         if (url.pathname === "/api/announcements" && request.method === "GET") {
           const announcements = await queryNeon(
-            `SELECT a.*, u.name as author_name FROM announcements a JOIN users u ON a.author_id = u.id WHERE a.is_published = true ORDER BY a.is_pinned DESC, a.created_at DESC;`
+            `SELECT a.*, u.name AS author_name FROM announcements a JOIN users u ON a.author_id = u.id
+             WHERE a.is_published = true AND (a.expires_at IS NULL OR a.expires_at > NOW())
+             ORDER BY a.is_pinned DESC, a.created_at DESC LIMIT 50;`
           );
-          return jsonResponse(
-            announcements.map((a) => ({
-              id: a.id,
-              title: a.title,
-              content: a.content,
-              type: a.type,
-              pinned: a.is_pinned,
-              createdAt: a.created_at ? new Date(a.created_at).toISOString() : new Date().toISOString(),
-            }))
-          );
+          return jsonResponse(announcements.map((a) => ({
+            id: a.id,
+            title: a.title,
+            content: a.content,
+            type: a.type,
+            imageUrl: a.image_url ?? null,
+            authorName: a.author_name,
+            isPublished: true,
+            isApproved: true,
+            pinned: a.is_pinned,
+            isPinned: a.is_pinned,
+            createdAt: iso(a.created_at),
+          })), 200, cacheFor(60));
         }
 
         // ==========================================
@@ -1795,31 +1471,8 @@ export default {
 
         // GET /api/notifications
         if (url.pathname === "/api/notifications" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user) {
-            return jsonResponse({ notifications: [], unreadCount: 0 });
-          }
-
-          let notifs = await queryNeon(
-            `SELECT * FROM in_app_notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50;`,
-            [user.id]
-          );
-
-          // If no notifications exist yet, generate friendly welcome notifications
-          if (notifs.length === 0) {
-            await queryNeon(
-              `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
-               VALUES ($1, '🎉 Bienvenue sur Tamayuz !', 'Accédez dès maintenant à votre espace de formation et découvrez les nouveaux cours certifiants.', 'info', '/student/courses', false, NOW() - INTERVAL '1 day'),
-                      ($1, '⭐ Certificats officiels vérifiables', 'Obtenez votre certificat d''excellence dès validation de l''examen final avec score supérieur à 70%.', 'success', '/student/certificates', false, NOW());`,
-              [user.id]
-            );
-            notifs = await queryNeon(
-              `SELECT * FROM in_app_notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50;`,
-              [user.id]
-            );
-          }
-
-          const unreadCount = notifs.filter((n) => !n.is_read).length;
+          const user = await requireUser(request);
+          const notifs = await queryNeon("SELECT * FROM in_app_notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50;", [user.id]);
           return jsonResponse({
             notifications: notifs.map((n) => ({
               id: n.id,
@@ -1828,29 +1481,24 @@ export default {
               type: n.type || "info",
               link: n.link ?? null,
               isRead: !!n.is_read,
-              createdAt: n.created_at ? new Date(n.created_at).toISOString() : new Date().toISOString(),
+              createdAt: iso(n.created_at),
             })),
-            unreadCount,
+            unreadCount: notifs.filter((n) => !n.is_read).length,
           });
         }
 
         // PATCH /api/notifications/mark-all-read
         if (url.pathname === "/api/notifications/mark-all-read" && request.method === "PATCH") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-
-          await queryNeon("UPDATE in_app_notifications SET is_read = true WHERE user_id = $1;", [user.id]);
+          const user = await requireUser(request);
+          await queryNeon("UPDATE in_app_notifications SET is_read = true WHERE user_id = $1 AND is_read = false;", [user.id]);
           return jsonResponse({ success: true, message: "Toutes les notifications ont été marquées comme lues" });
         }
 
         // PATCH /api/notifications/:id/read
         const notifReadMatch = url.pathname.match(/^\/api\/notifications\/(\d+)\/read$/);
         if (notifReadMatch && request.method === "PATCH") {
-          const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const notifId = parseInt(notifReadMatch[1]);
-
-          await queryNeon("UPDATE in_app_notifications SET is_read = true WHERE id = $1 AND user_id = $2;", [notifId, user.id]);
+          const user = await requireUser(request);
+          await queryNeon("UPDATE in_app_notifications SET is_read = true WHERE id = $1 AND user_id = $2;", [parseInt(notifReadMatch[1]), user.id]);
           return jsonResponse({ success: true, message: "Notification marquée comme lue" });
         }
 
@@ -1859,75 +1507,60 @@ export default {
         // ==========================================
 
         // POST /api/uploads
+        // Ouvert sans compte car un formateur joint ses diplômes avant de s'inscrire,
+        // d'où la limite par adresse IP et le contrôle du contenu réel du fichier.
         if (url.pathname === "/api/uploads" && request.method === "POST") {
-          try {
-            const formData = await request.formData();
-            const file = formData.get("file");
-            if (!file || typeof file === "string") {
-              return jsonResponse({ error: "Aucun fichier fourni" }, 400);
-            }
-
-            const rawName = file.name || "upload.png";
-            const ext = rawName.includes(".") ? rawName.slice(rawName.lastIndexOf(".")).toLowerCase() : ".png";
-            const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}${ext}`;
-            const mimeType = file.type || "application/octet-stream";
-
-            const buffer = await file.arrayBuffer();
-            const bytes = new Uint8Array(buffer);
-
-            // Chunked conversion to avoid call stack limits on larger binary payloads
-            let binary = "";
-            const chunkSize = 8192;
-            for (let i = 0; i < bytes.length; i += chunkSize) {
-              binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
-            }
-            const base64Data = btoa(binary);
-
-            await queryNeon(
-              `INSERT INTO uploaded_files (filename, mime_type, data, created_at)
-               VALUES ($1, $2, $3, NOW());`,
-              [filename, mimeType, base64Data]
-            );
-
-            return jsonResponse(
-              {
-                url: `/api/uploads/${filename}`,
-                filename,
-                size: bytes.length,
-                mimetype: mimeType,
-              },
-              201
-            );
-          } catch (uploadErr) {
-            return jsonResponse({ error: uploadErr.message || "Échec du téléversement" }, 500);
+          const user = await getAuthUser(request);
+          if (Number(request.headers.get("content-length") || 0) > 16 * MB) {
+            return jsonResponse({ error: "Fichier trop volumineux (15 Mo maximum). Pour une vidéo, collez plutôt un lien YouTube." }, 413);
           }
+          if ((await countRecent(request, user ? "UPLOAD" : "UPLOAD_GUEST", 60)).byIp >= (user ? 120 : 15)) return jsonResponse({ error: TOO_MANY }, 429);
+
+          let file;
+          try { file = (await request.formData()).get("file"); } catch { throw new HttpError(400, "Envoi du fichier invalide."); }
+          if (!file || typeof file === "string") return jsonResponse({ error: "Aucun fichier fourni" }, 400);
+
+          const mimeType = file.type === "image/jpg" ? "image/jpeg" : file.type;
+          const rule = UPLOAD_TYPES[mimeType];
+          if (!rule || (!user && mimeType.startsWith("video/"))) return jsonResponse({ error: "Format non accepté. Utilisez PNG, JPG, WebP, GIF, PDF, MP4 ou WebM." }, 415);
+          if (file.size > rule.max) return jsonResponse({ error: `Fichier trop volumineux (${rule.max / MB} Mo maximum).` }, 413);
+
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (!rule.magic(bytes)) return jsonResponse({ error: "Le contenu du fichier ne correspond pas à son format." }, 415);
+
+          const filename = `${crypto.randomUUID()}${rule.ext}`;
+          await queryNeon("INSERT INTO uploaded_files (filename, mime_type, data, created_at) VALUES ($1, $2, $3, NOW());", [filename, mimeType, toBase64(bytes)]);
+          await audit(request, user?.id ?? null, user ? "UPLOAD" : "UPLOAD_GUEST", "file", null, { filename, size: bytes.length });
+          return jsonResponse({ url: `/api/uploads/${filename}`, filename, size: bytes.length, mimetype: mimeType }, 201);
         }
 
         // GET /api/uploads/:filename
-        const uploadGetMatch = url.pathname.match(/^\/api\/uploads\/([a-zA-Z0-9.\-_]+)$/);
+        const uploadGetMatch = url.pathname.match(/^\/api\/uploads\/([a-zA-Z0-9._-]+)$/);
         if (uploadGetMatch && request.method === "GET") {
-          const filename = uploadGetMatch[1];
-          const rows = await queryNeon(
-            `SELECT mime_type, data FROM uploaded_files WHERE filename = $1 LIMIT 1;`,
-            [filename]
-          );
-
-          if (rows.length === 0) {
-            return new Response("Fichier introuvable", { status: 404 });
+          const [row] = await queryNeon("SELECT mime_type, data FROM uploaded_files WHERE filename = $1 LIMIT 1;", [uploadGetMatch[1]]);
+          if (!row) return jsonResponse({ error: "Fichier introuvable" }, 404);
+          const bytes = fromBase64(row.data);
+          const known = Object.hasOwn(UPLOAD_TYPES, row.mime_type) || row.mime_type === "image/jpg";
+          const headers = {
+            ...corsHeaders,
+            // Un ancien fichier d'un type non autorisé est téléchargé, jamais exécuté.
+            "Content-Type": known ? row.mime_type : "application/octet-stream",
+            "Content-Disposition": known ? "inline" : "attachment",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "Accept-Ranges": "bytes",
+          };
+          // Safari exige les lectures partielles pour jouer une vidéo.
+          const range = request.headers.get("Range")?.match(/^bytes=(\d*)-(\d*)$/);
+          if (range && (range[1] || range[2])) {
+            const start = range[1] ? parseInt(range[1]) : Math.max(0, bytes.length - parseInt(range[2]));
+            const end = range[1] && range[2] ? Math.min(parseInt(range[2]), bytes.length - 1) : bytes.length - 1;
+            if (start > end) return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${bytes.length}` } });
+            return new Response(bytes.subarray(start, end + 1), {
+              status: 206, headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${bytes.length}` },
+            });
           }
-
-          const fileRow = rows[0];
-          const binString = atob(fileRow.data);
-          const bytes = Uint8Array.from(binString, (c) => c.charCodeAt(0));
-
-          return new Response(bytes, {
-            status: 200,
-            headers: {
-              ...corsHeaders,
-              "Content-Type": fileRow.mime_type,
-              "Cache-Control": "public, max-age=31536000, immutable",
-            },
-          });
+          return new Response(bytes, { status: 200, headers });
         }
 
         // ==========================================
@@ -1936,159 +1569,112 @@ export default {
 
         // GET /api/admin/stats
         if (url.pathname === "/api/admin/stats" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") {
-            return jsonResponse({ error: "Accès refusé. Administrateur requis." }, 403);
-          }
+          const [stats] = await queryNeon(`
+            SELECT (SELECT COUNT(*)::int FROM users) AS "totalUsers",
+                   (SELECT COUNT(*)::int FROM users WHERE role = 'student') AS "totalStudents",
+                   (SELECT COUNT(*)::int FROM users WHERE role = 'coach') AS "totalCoaches",
+                   (SELECT COUNT(*)::int FROM users WHERE role = 'coach' AND is_approved IS NOT TRUE) AS "pendingCoaches",
+                   (SELECT COUNT(*)::int FROM courses) AS "totalCourses",
+                   (SELECT COUNT(*)::int FROM courses WHERE is_published = true) AS "publishedCourses",
+                   (SELECT COUNT(*)::int FROM enrollments) AS "totalEnrollments",
+                   (SELECT COUNT(*)::int FROM enrollments WHERE enrolled_at > NOW() - INTERVAL '7 days') AS "weekEnrollments",
+                   (SELECT COUNT(*)::int FROM certificates) AS "totalCertificates",
+                   (SELECT COUNT(*)::int FROM tickets WHERE status = 'open') AS "openTickets",
+                   (SELECT COUNT(*)::int FROM announcements WHERE is_approved = false) AS "pendingAds";`);
+          return jsonResponse(stats);
+        }
 
-          const [usersCount] = await queryNeon("SELECT COUNT(*)::int as count FROM users;");
-          const [studentsCount] = await queryNeon("SELECT COUNT(*)::int as count FROM users WHERE role = 'student';");
-          const [coachesCount] = await queryNeon("SELECT COUNT(*)::int as count FROM users WHERE role = 'coach';");
-          const [pendingCoachesCount] = await queryNeon("SELECT COUNT(*)::int as count FROM users WHERE role = 'coach' AND (is_approved = false OR is_approved IS NULL);");
-          const [coursesCount] = await queryNeon("SELECT COUNT(*)::int as count FROM courses;");
-          const [publishedCoursesCount] = await queryNeon("SELECT COUNT(*)::int as count FROM courses WHERE is_published = true;");
-          const [enrollmentsCount] = await queryNeon("SELECT COUNT(*)::int as count FROM enrollments;");
-          const [purchasesCount] = await queryNeon("SELECT COUNT(*)::int as count FROM purchases;");
-          const [revenueRow] = await queryNeon("SELECT COALESCE(SUM(amount), 0)::text as total FROM purchases WHERE status = 'paid';");
-          const [couponsCount] = await queryNeon("SELECT COUNT(*)::int as count FROM coupons WHERE is_active = true;");
-          const [certCount] = await queryNeon("SELECT COUNT(*)::int as count FROM certificates;");
-          const [ticketsCount] = await queryNeon("SELECT COUNT(*)::int as count FROM tickets WHERE status = 'open';");
-          const [adsCount] = await queryNeon("SELECT COUNT(*)::int as count FROM announcements WHERE is_approved = false;");
-
-          return jsonResponse({
-            totalUsers: usersCount?.count ?? 0,
-            totalStudents: studentsCount?.count ?? 0,
-            totalCoaches: coachesCount?.count ?? 0,
-            pendingCoaches: pendingCoachesCount?.count ?? 0,
-            totalCourses: coursesCount?.count ?? 0,
-            publishedCourses: publishedCoursesCount?.count ?? 0,
-            totalEnrollments: enrollmentsCount?.count ?? 0,
-            totalPurchases: purchasesCount?.count ?? 0,
-            totalRevenue: revenueRow?.total ?? "0",
-            activeCoupons: couponsCount?.count ?? 0,
-            totalCertificates: certCount?.count ?? 0,
-            openTickets: ticketsCount?.count ?? 0,
-            pendingAds: adsCount?.count ?? 0,
-          });
+        // GET /api/admin/enrollments : les dernières inscriptions reçues
+        if (url.pathname === "/api/admin/enrollments" && request.method === "GET") {
+          const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit")) || 20));
+          const rows = await queryNeon(`
+            SELECT e.id, e.enrolled_at AS "enrolledAt", s.id AS "studentId", s.name AS "studentName", s.email AS "studentEmail", s.phone AS "studentPhone",
+                   c.id AS "courseId", c.title AS "courseTitle", u.name AS "coachName"
+            FROM enrollments e
+            JOIN users s ON s.id = e.user_id
+            JOIN courses c ON c.id = e.course_id
+            JOIN users u ON u.id = c.coach_id
+            ORDER BY e.enrolled_at DESC LIMIT $1;`, [limit]);
+          return jsonResponse(rows.map((r) => ({ ...r, enrolledAt: iso(r.enrolledAt) })));
         }
 
         // GET /api/admin/reports
         if (url.pathname === "/api/admin/reports" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") {
-            return jsonResponse({ error: "Accès refusé. Administrateur requis." }, 403);
-          }
-
-          const enrollmentsByMonth = await queryNeon(`
-            SELECT TO_CHAR(enrolled_at, 'YYYY-MM') as month, COUNT(*)::int as count
-            FROM enrollments
-            GROUP BY TO_CHAR(enrolled_at, 'YYYY-MM')
-            ORDER BY TO_CHAR(enrolled_at, 'YYYY-MM') ASC;
-          `);
-
-          const revenueByMonth = await queryNeon(`
-            SELECT TO_CHAR(paid_at, 'YYYY-MM') as month, COALESCE(SUM(amount), 0)::text as revenue
-            FROM purchases
-            WHERE status = 'paid'
-            GROUP BY TO_CHAR(paid_at, 'YYYY-MM')
-            ORDER BY TO_CHAR(paid_at, 'YYYY-MM') ASC;
-          `);
-
-          const topCourses = await queryNeon(`
-            SELECT c.id as "courseId", c.title, COUNT(e.id)::int as "enrollmentCount", COALESCE(SUM(p.amount), 0)::text as revenue
-            FROM courses c
-            LEFT JOIN enrollments e ON e.course_id = c.id
-            LEFT JOIN purchases p ON p.course_id = c.id AND p.status = 'paid'
-            GROUP BY c.id, c.title
-            ORDER BY COUNT(e.id) DESC
-            LIMIT 10;
-          `);
-
-          const categoryDistribution = await queryNeon(`
-            SELECT category, COUNT(*)::int as count
-            FROM courses
-            WHERE is_published = true
-            GROUP BY category
-            ORDER BY COUNT(*) DESC;
-          `);
-
-          const userGrowth = await queryNeon(`
-            SELECT TO_CHAR(created_at, 'YYYY-MM') as month, COUNT(*)::int as count
-            FROM users
-            GROUP BY TO_CHAR(created_at, 'YYYY-MM')
-            ORDER BY TO_CHAR(created_at, 'YYYY-MM') ASC;
-          `);
-
-          return jsonResponse({
-            enrollmentsByMonth: enrollmentsByMonth.map((r) => ({ month: r.month, count: Number(r.count) })),
-            revenueByMonth: revenueByMonth.map((r) => ({ month: r.month, revenue: String(r.revenue) })),
-            topCourses: topCourses.map((r) => ({
-              courseId: r.courseId,
-              title: r.title,
-              enrollmentCount: Number(r.enrollmentCount),
-              revenue: String(r.revenue),
-            })),
-            categoryDistribution: categoryDistribution.map((r) => ({ category: r.category, count: Number(r.count) })),
-            userGrowth: userGrowth.map((r) => ({ month: r.month, count: Number(r.count) })),
-          });
+          const [enrollmentsByMonth, topCourses, categoryDistribution, userGrowth] = await Promise.all([
+            queryNeon(`SELECT TO_CHAR(enrolled_at, 'YYYY-MM') AS month, COUNT(*)::int AS count FROM enrollments GROUP BY 1 ORDER BY 1;`),
+            queryNeon(`
+              SELECT c.id AS "courseId", c.title, COUNT(e.id)::int AS "enrollmentCount"
+              FROM courses c LEFT JOIN enrollments e ON e.course_id = c.id
+              GROUP BY c.id, c.title ORDER BY COUNT(e.id) DESC, c.id LIMIT 10;`),
+            queryNeon(`SELECT category, COUNT(*)::int AS count FROM courses WHERE is_published = true GROUP BY category ORDER BY COUNT(*) DESC;`),
+            queryNeon(`SELECT TO_CHAR(created_at, 'YYYY-MM') AS month, COUNT(*)::int AS count FROM users GROUP BY 1 ORDER BY 1;`),
+          ]);
+          return jsonResponse({ enrollmentsByMonth, topCourses, categoryDistribution, userGrowth });
         }
 
         // GET /api/admin/coaches
         if (url.pathname === "/api/admin/coaches" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-
-          const coaches = await queryNeon("SELECT * FROM users WHERE role = 'coach' ORDER BY created_at DESC;");
-          const results = [];
-          for (const coach of coaches) {
-            const [cCount] = await queryNeon("SELECT COUNT(*)::int as count FROM courses WHERE coach_id = $1;", [coach.id]);
-            const [sCount] = await queryNeon(`
-              SELECT COUNT(*)::int as count 
-              FROM enrollments e 
-              INNER JOIN courses c ON e.course_id = c.id 
-              WHERE c.coach_id = $1;
-            `, [coach.id]);
-            const [commRow] = await queryNeon(`
-              SELECT 
-                COALESCE(SUM(amount), 0)::text as total,
-                COALESCE(SUM(CASE WHEN is_paid = true THEN amount ELSE 0 END), 0)::text as paid
-              FROM commissions 
-              WHERE coach_id = $1;
-            `, [coach.id]);
-
-            const totalComms = parseFloat(commRow?.total ?? "0");
-            const paidComms = parseFloat(commRow?.paid ?? "0");
-
-            results.push({
-              ...formatUser(coach),
-              totalCourses: cCount?.count ?? 0,
-              totalStudents: sCount?.count ?? 0,
-              totalCommissions: totalComms,
-              paidCommissions: paidComms,
-              pendingCommissions: Math.max(0, totalComms - paidComms),
-            });
-          }
-          return jsonResponse(results);
+          const coaches = await queryNeon(`
+            SELECT u.*,
+                   (SELECT COUNT(*)::int FROM courses c WHERE c.coach_id = u.id) AS total_courses,
+                   (SELECT COUNT(*)::int FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE c.coach_id = u.id) AS total_students
+            FROM users u WHERE u.role = 'coach' ORDER BY u.created_at DESC;`);
+          return jsonResponse(coaches.map((c) => ({
+            ...formatUser(c), centerId: c.center_id ?? null, totalCourses: c.total_courses, totalStudents: c.total_students,
+          })));
         }
 
         // POST /api/admin/coaches
         if (url.pathname === "/api/admin/coaches" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
-          const { name, email, password, bio, domain, phone } = body;
-          if (!name || !email || !password) {
-            return jsonResponse({ error: "Nom, email et mot de passe requis" }, 400);
-          }
-          const existing = await queryNeon("SELECT id FROM users WHERE email = $1 LIMIT 1;", [email.toLowerCase().trim()]);
+          const user = await requireUser(request);
+          const body = await readJson(request);
+          const name = text(body.name, 120);
+          const email = normalizeEmail(body.email);
+          if (!name || !isEmail(email)) return jsonResponse({ error: "Nom et adresse email valides requis" }, 400);
+          checkPassword(body.password);
+          const existing = await queryNeon("SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1;", [email]);
           if (existing.length > 0) return jsonResponse({ error: "Cet email est déjà utilisé" }, 400);
-          const passwordHash = `sha256$${await sha256(password)}`;
-          const inserted = await queryNeon(`
+          const [coach] = await queryNeon(`
             INSERT INTO users (name, email, password_hash, role, is_approved, bio, domain, phone, created_at)
             VALUES ($1, $2, $3, 'coach', true, $4, $5, $6, NOW())
             RETURNING *;
-          `, [name.trim(), email.toLowerCase().trim(), passwordHash, bio ?? null, domain ?? null, phone ?? null]);
-          return jsonResponse(formatUser(inserted[0]), 201);
+          `, [name, email, await bcrypt.hash(body.password, 10), text(body.bio, 5000), text(body.domain, 120), text(body.phone, 40)]);
+          await audit(request, user.id, "CREATE_COACH", "user", coach.id, { email });
+          return jsonResponse(formatUser(coach), 201);
+        }
+
+        // POST /api/admin/users/:id/reset-password : mot de passe provisoire, affiché une seule fois
+        const resetPasswordMatch = url.pathname.match(/^\/api\/admin\/users\/(\d+)\/reset-password$/);
+        if (resetPasswordMatch && request.method === "POST") {
+          const admin = await requireUser(request);
+          const targetId = parseInt(resetPasswordMatch[1]);
+          const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+          const temporaryPassword = Array.from(crypto.getRandomValues(new Uint8Array(14)), (b) => alphabet[b % alphabet.length]).join("");
+          const [updated] = await queryNeon(
+            "UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2 RETURNING id, email;",
+            [await bcrypt.hash(temporaryPassword, 10), targetId]
+          );
+          if (!updated) return jsonResponse({ error: "Utilisateur introuvable" }, 404);
+          await audit(request, admin.id, "RESET_PASSWORD", "user", targetId, { email: updated.email });
+          return jsonResponse({ email: updated.email, temporaryPassword });
+        }
+
+        // PATCH /api/admin/coaches/:id/diplomas/:index/verify
+        const diplomaMatch = url.pathname.match(/^\/api\/admin\/coaches\/(\d+)\/diplomas\/(\d+)\/verify$/);
+        if (diplomaMatch && request.method === "PATCH") {
+          const admin = await requireUser(request);
+          const { verified } = await readJson(request);
+          if (typeof verified !== "boolean") return jsonResponse({ error: "Valeur « verified » requise" }, 400);
+          const coachId = parseInt(diplomaMatch[1]);
+          const index = parseInt(diplomaMatch[2]);
+          const [coach] = await queryNeon("SELECT * FROM users WHERE id = $1 AND role = 'coach' LIMIT 1;", [coachId]);
+          if (!coach) return jsonResponse({ error: "Formateur introuvable" }, 404);
+          const diplomas = [...(coach.diplomas ?? [])];
+          if (!diplomas[index]) return jsonResponse({ error: "Diplôme introuvable" }, 404);
+          diplomas[index] = { ...diplomas[index], verified };
+          const [updated] = await queryNeon("UPDATE users SET diplomas = $1 WHERE id = $2 RETURNING *;", [JSON.stringify(diplomas), coachId]);
+          await audit(request, admin.id, verified ? "VERIFY_DIPLOMA" : "UNVERIFY_DIPLOMA", "user", coachId, { diplomaName: diplomas[index].name });
+          return jsonResponse(formatUser(updated));
         }
 
         // POST /api/admin/coaches/:id/approve
@@ -2105,7 +1691,7 @@ export default {
           }
 
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES ($1, 'APPROVE_COACH', 'user', $2, NOW());", [user.id, coachId]);
-          await queryNeon("INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at) VALUES ($1, 'Profil Coach Validé !', 'Félicitations, votre candidature coach a été validée par le Superadmin Tamayuz.', 'success', '/coach/dashboard', false, NOW());", [coachId]);
+          await queryNeon("INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at) VALUES ($1, 'Profil Coach Validé !', 'Félicitations, votre candidature coach a été validée par l''équipe Tamayyuz.', 'success', '/coach/dashboard', false, NOW());", [coachId]);
           return jsonResponse(formatUser(updated[0]));
         }
 
@@ -2117,7 +1703,7 @@ export default {
           const coachId = parseInt(coachRejectMatch[1]);
           let reason = "Informations complémentaires requises";
           try {
-            const body = await request.json();
+            const body = await readJson(request);
             if (body.reason) reason = body.reason;
           } catch {}
           const updated = await queryNeon("UPDATE users SET is_approved = false WHERE id = $1 RETURNING *;", [coachId]);
@@ -2141,17 +1727,11 @@ export default {
           // 1. Fetch courses uploaded by this coach
           const coursesRaw = await queryNeon(`
             SELECT c.*,
-                   COUNT(DISTINCT e.id)::int as enrollment_count,
-                   COUNT(DISTINCT l.id)::int as lessons_count,
-                   COUNT(DISTINCT ch.id)::int as chapters_count,
-                   COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'paid'), 0)::text as revenue_generated
+                   (SELECT COUNT(*)::int FROM enrollments e WHERE e.course_id = c.id) as enrollment_count,
+                   (SELECT COUNT(*)::int FROM lessons l WHERE l.course_id = c.id) as lessons_count,
+                   (SELECT COUNT(*)::int FROM chapters ch WHERE ch.course_id = c.id) as chapters_count
             FROM courses c
-            LEFT JOIN enrollments e ON e.course_id = c.id
-            LEFT JOIN lessons l ON l.course_id = c.id
-            LEFT JOIN chapters ch ON ch.course_id = c.id
-            LEFT JOIN purchases p ON p.course_id = c.id
             WHERE c.coach_id = $1
-            GROUP BY c.id
             ORDER BY c.created_at DESC;
           `, [coachId]);
 
@@ -2162,16 +1742,13 @@ export default {
             category: c.category,
             country: c.country ?? "dz",
             level: c.level,
-            price: c.price,
-            currency: c.currency || "DZD",
-            isFree: c.is_free,
+            ...FREE,
             isPublished: c.is_published,
             imageUrl: c.image_url,
             durationHours: c.duration_hours,
             enrollmentCount: Number(c.enrollment_count || 0),
             lessonsCount: Number(c.lessons_count || 0),
             chaptersCount: Number(c.chapters_count || 0),
-            revenueGenerated: parseFloat(c.revenue_generated || "0"),
             createdAt: c.created_at ? new Date(c.created_at).toISOString() : null,
           }));
 
@@ -2184,26 +1761,6 @@ export default {
             WHERE al.user_id = $1 OR (al.entity = 'user' AND al.entity_id = $1)
             ORDER BY al.created_at DESC
             LIMIT 50;
-          `, [coachId]);
-
-          // 3. Fetch price requests submitted by this coach
-          const priceReqsRaw = await queryNeon(`
-            SELECT pr.*, c.title as course_title
-            FROM price_requests pr
-            LEFT JOIN courses c ON c.id = pr.course_id
-            WHERE pr.coach_id = $1
-            ORDER BY pr.created_at DESC;
-          `, [coachId]);
-
-          // 4. Fetch granular commissions ledger
-          const commissionsRaw = await queryNeon(`
-            SELECT cm.*, c.title as course_title, u.name as student_name, u.email as student_email
-            FROM commissions cm
-            LEFT JOIN courses c ON c.id = cm.course_id
-            LEFT JOIN purchases p ON p.id = cm.purchase_id
-            LEFT JOIN users u ON u.id = p.user_id
-            WHERE cm.coach_id = $1
-            ORDER BY cm.created_at DESC;
           `, [coachId]);
 
           // 5. Fetch announcements authored by this coach
@@ -2238,47 +1795,11 @@ export default {
                 action: c.isPublished ? "PUBLISH_COURSE" : "CREATE_COURSE",
                 entity: "course",
                 entityId: c.id,
-                details: { title: c.title, category: c.category, price: `${c.price} ${c.currency}` },
+                details: { title: c.title, category: c.category },
                 actorName: coach.name,
                 timestamp: c.createdAt,
               });
             }
-          }
-
-          for (const pr of priceReqsRaw) {
-            activities.push({
-              id: `price-req-${pr.id}`,
-              action: "PRICE_REQUEST_SUBMITTED",
-              entity: "course",
-              entityId: pr.course_id,
-              details: {
-                courseTitle: pr.course_title,
-                currentPrice: `${parseFloat(pr.current_price || 0)} DZD`,
-                requestedPrice: `${parseFloat(pr.requested_price || 0)} DZD`,
-                justification: pr.justification,
-                status: pr.status
-              },
-              actorName: coach.name,
-              timestamp: pr.created_at ? new Date(pr.created_at).toISOString() : new Date().toISOString(),
-            });
-          }
-
-          for (const cm of commissionsRaw) {
-            activities.push({
-              id: `commission-${cm.id}`,
-              action: "COMMISSION_EARNED",
-              entity: "commission",
-              entityId: cm.id,
-              details: {
-                student: cm.student_name,
-                courseTitle: cm.course_title,
-                amount: `${parseFloat(cm.amount || 0)} ${cm.currency || 'DZD'}`,
-                ratePercent: `${cm.rate_percent || 70}%`,
-                isPaid: cm.is_paid
-              },
-              actorName: "Système de Vente",
-              timestamp: cm.created_at ? new Date(cm.created_at).toISOString() : new Date().toISOString(),
-            });
           }
 
           for (const an of announcementsRaw) {
@@ -2347,22 +1868,6 @@ export default {
             };
           });
 
-          // 4. Financials & Payouts
-          const [commRow] = await queryNeon(`
-            SELECT 
-              COALESCE(SUM(amount), 0)::text as total,
-              COALESCE(SUM(CASE WHEN is_paid = true THEN amount ELSE 0 END), 0)::text as paid
-            FROM commissions 
-            WHERE coach_id = $1;
-          `, [coachId]);
-
-          const totalComms = parseFloat(commRow?.total ?? "0");
-          const paidComms = parseFloat(commRow?.paid ?? "0");
-
-          const payouts = await queryNeon(`
-            SELECT * FROM payouts WHERE coach_id = $1 ORDER BY created_at DESC;
-          `, [coachId]);
-
           return jsonResponse({
             coach: {
               ...formatUser(coach),
@@ -2375,37 +1880,10 @@ export default {
               publishedCourses: courses.filter(c => c.isPublished).length,
               totalLessons: courses.reduce((acc, c) => acc + c.lessonsCount, 0),
               totalStudents: cohorts.length,
-              totalCommissions: totalComms,
-              paidCommissions: paidComms,
-              pendingCommissions: Math.max(0, totalComms - paidComms),
             },
             courses,
             activities,
             cohorts,
-            priceRequests: priceReqsRaw.map((pr) => ({
-              id: pr.id,
-              courseId: pr.course_id,
-              courseTitle: pr.course_title,
-              currentPrice: parseFloat(pr.current_price || 0),
-              requestedPrice: parseFloat(pr.requested_price || 0),
-              currency: pr.currency || "DZD",
-              justification: pr.justification,
-              status: pr.status,
-              createdAt: pr.created_at ? new Date(pr.created_at).toISOString() : null,
-              resolvedAt: pr.resolved_at ? new Date(pr.resolved_at).toISOString() : null,
-            })),
-            commissionsList: commissionsRaw.map((cm) => ({
-              id: cm.id,
-              courseTitle: cm.course_title,
-              studentName: cm.student_name,
-              studentEmail: cm.student_email,
-              amount: parseFloat(cm.amount || 0),
-              currency: cm.currency || "DZD",
-              ratePercent: parseFloat(cm.rate_percent || 70),
-              status: cm.status,
-              isPaid: cm.is_paid,
-              createdAt: cm.created_at ? new Date(cm.created_at).toISOString() : null,
-            })),
             announcements: announcementsRaw.map((an) => ({
               id: an.id,
               title: an.title,
@@ -2420,17 +1898,6 @@ export default {
               durationMinutes: ls.durationMinutes,
               courseTitle: ls.course_title,
               createdAt: ls.created_at ? new Date(ls.created_at).toISOString() : null,
-            })),
-            payouts: payouts.map((p) => ({
-              id: p.id,
-              amount: p.amount,
-              currency: p.currency || "DZD",
-              status: p.status,
-              paymentMethod: p.payment_method,
-              referenceNumber: p.reference_number,
-              notes: p.notes,
-              createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,
-              processedAt: p.processed_at ? new Date(p.processed_at).toISOString() : null,
             })),
           });
         }
@@ -2457,9 +1924,7 @@ export default {
             shortDescription: c.short_description,
             thumbnailUrl: c.thumbnail_url,
             videoPreviewUrl: c.video_preview_url,
-            price: c.price,
-            currency: c.currency,
-            isFree: c.is_free,
+            ...FREE,
             isPublished: c.is_published,
             level: c.level,
             category: c.category,
@@ -2486,6 +1951,11 @@ export default {
             return jsonResponse({ error: "Ce cours a déjà été publié par un autre administrateur.", alreadyProcessed: true }, 409);
           }
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES ($1, 'PUBLISH_COURSE', 'course', $2, NOW());", [user.id, courseId]);
+          await queryNeon(
+            `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
+             VALUES ($1, 'Formation publiée · تم نشر دورتك', $2, 'success', '/coach/courses', false, NOW());`,
+            [updated[0].coach_id, updated[0].title]
+          );
           return jsonResponse(updated[0]);
         }
 
@@ -2643,9 +2113,7 @@ export default {
               category: c.category,
             country: c.country ?? "dz",
               level: c.level,
-              price: c.price,
-              currency: c.currency || "DZD",
-              isFree: c.is_free,
+              ...FREE,
               isPublished: c.is_published,
               durationHours: c.duration_hours,
               imageUrl: c.image_url,
@@ -2655,7 +2123,7 @@ export default {
               requirements: c.requirements || [],
               targetAudience: c.target_audience || [],
               tags: c.tags || [],
-              hasFinalExam: c.has_final_exam,
+              hasFinalExam: !!c.final_exam,
               finalExam: c.final_exam || null,
               coach: {
                 id: c.coach_id,
@@ -2712,7 +2180,8 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const targetId = parseInt(userRoleMatch[1]);
-          const body = await request.json();
+          if (user.id === targetId) return jsonResponse({ error: "Impossible de modifier votre propre rôle." }, 400);
+          const body = await readJson(request);
           if (!["student", "coach", "admin"].includes(body.role)) return jsonResponse({ error: "Rôle invalide" }, 400);
           const updated = await queryNeon("UPDATE users SET role = $1 WHERE id = $2 RETURNING *;", [body.role, targetId]);
           if (updated.length === 0) return jsonResponse({ error: "Utilisateur introuvable" }, 404);
@@ -2736,15 +2205,6 @@ export default {
 
           if (userRows.length === 0) return jsonResponse({ error: "Utilisateur introuvable" }, 404);
           const targetUser = userRows[0];
-
-          // 1. Purchases
-          const purchases = await queryNeon(`
-            SELECT p.*, c.title as course_title, c.price as course_official_price
-            FROM purchases p
-            LEFT JOIN courses c ON p.course_id = c.id
-            WHERE p.user_id = $1
-            ORDER BY p.paid_at DESC NULLS LAST, p.id DESC;
-          `, [targetId]);
 
           // 2. Enrollments with progress
           const enrollments = await queryNeon(`
@@ -2828,8 +2288,6 @@ export default {
 
           // 10. Coach specific data
           let coachCourses = [];
-          let coachPayouts = [];
-          let coachPriceRequests = [];
           if (targetUser.role === "coach") {
             coachCourses = await queryNeon(`
               SELECT c.*, count(DISTINCT e.id)::int as student_count
@@ -2840,17 +2298,6 @@ export default {
               ORDER BY c.created_at DESC;
             `, [targetId]);
 
-            coachPayouts = await queryNeon(`
-              SELECT * FROM payouts WHERE coach_id = $1 ORDER BY created_at DESC;
-            `, [targetId]);
-
-            coachPriceRequests = await queryNeon(`
-              SELECT pr.*, c.title as course_title
-              FROM price_requests pr
-              JOIN courses c ON pr.course_id = c.id
-              WHERE pr.coach_id = $1
-              ORDER BY pr.created_at DESC;
-            `, [targetId]);
           }
 
           // Generate Unified Chronological Timeline
@@ -2868,21 +2315,6 @@ export default {
               timestamp: new Date(targetUser.created_at).toISOString(),
             });
           }
-
-          // Purchases
-          purchases.forEach((p) => {
-            const date = p.paid_at || targetUser.created_at;
-            timeline.push({
-              id: `purchase-${p.id}`,
-              type: "PURCHASE",
-              title: `Paiement ${p.payment_method?.toUpperCase() || "DIRECT"} : ${p.course_title || "Formation"}`,
-              description: `Montant : ${Number(p.amount).toLocaleString("fr-FR")} ${p.currency || "DZD"}${p.discount_applied ? ` (Remise : ${p.discount_applied}%)` : ""} · Statut : ${p.status === "approved" ? "Validé" : p.status === "rejected" ? `Rejeté (${p.rejection_reason || "Reçu non conforme"})` : "En attente"}`,
-              badge: "Transaction",
-              status: p.status === "approved" ? "success" : p.status === "rejected" ? "error" : "warning",
-              timestamp: new Date(date).toISOString(),
-              metadata: { purchaseId: p.id, receiptUrl: p.receipt_url, amount: p.amount, method: p.payment_method }
-            });
-          });
 
           // Enrollments
           enrollments.forEach((e) => {
@@ -2988,7 +2420,7 @@ export default {
               id: `coach-course-${cc.id}`,
               type: "COACH_COURSE",
               title: `Formation publiée : ${cc.title}`,
-              description: `Catégorie : ${cc.category} · Prix : ${cc.price} DZD · Apprenantes inscrites : ${cc.student_count}`,
+              description: `Catégorie : ${cc.category} · Apprenants inscrits : ${cc.student_count}`,
               badge: "Pédagogie",
               status: "success",
               timestamp: new Date(cc.created_at).toISOString(),
@@ -2996,26 +2428,8 @@ export default {
             });
           });
 
-          // Coach payouts
-          coachPayouts.forEach((po) => {
-            timeline.push({
-              id: `payout-${po.id}`,
-              type: "PAYOUT",
-              title: `Versement formateur #${po.id} : ${Number(po.amount).toLocaleString("fr-FR")} DZD`,
-              description: `Statut : ${po.status} · Réf : ${po.reference_number || "En traitement"} · Notes : ${po.notes || "N/A"}`,
-              badge: "Finances",
-              status: po.status === "completed" ? "success" : po.status === "rejected" ? "error" : "warning",
-              timestamp: new Date(po.created_at).toISOString(),
-              metadata: { payoutId: po.id, amount: po.amount, status: po.status }
-            });
-          });
-
           // Sort timeline chronologically (latest first)
           timeline.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-          // Aggregate statistics
-          const totalSpent = purchases.filter(p => p.status === "approved").reduce((sum, p) => sum + Number(p.amount || 0), 0);
-          const totalEarnings = coachPayouts.filter(p => p.status === "completed").reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
           return jsonResponse({
             user: {
@@ -3038,9 +2452,6 @@ export default {
               createdAt: targetUser.created_at ? new Date(targetUser.created_at).toISOString() : new Date().toISOString(),
             },
             stats: {
-              totalPurchases: purchases.length,
-              approvedPurchases: purchases.filter(p => p.status === "approved").length,
-              totalSpent: totalSpent.toString(),
               totalEnrollments: enrollments.length,
               completedLessons: progressRows.filter(p => p.is_completed).length,
               totalExamAttempts: examAttempts.length,
@@ -3050,10 +2461,8 @@ export default {
               commentsCount: comments.length,
               auditLogsCount: auditLogs.length,
               coursesCreated: coachCourses.length,
-              totalEarnings: totalEarnings.toString(),
             },
             timeline,
-            purchases,
             enrollments,
             progress: progressRows,
             examAttempts,
@@ -3064,228 +2473,8 @@ export default {
             auditLogs,
             coachData: {
               courses: coachCourses,
-              payouts: coachPayouts,
-              priceRequests: coachPriceRequests,
             }
           });
-        }
-
-        // GET /api/admin/invoices
-        if (url.pathname === "/api/admin/invoices" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const invoices = await queryNeon(`
-            SELECT i.*, u.name as user_name, u.email as user_email
-            FROM invoices i
-            INNER JOIN users u ON i.user_id = u.id
-            ORDER BY i.issued_at DESC;
-          `);
-          return jsonResponse(invoices.map((inv) => ({
-            id: inv.id,
-            invoiceNumber: inv.invoice_number,
-            userId: inv.user_id,
-            userName: inv.user_name,
-            userEmail: inv.user_email,
-            amount: inv.amount,
-            currency: inv.currency,
-            status: inv.status,
-            issuedAt: inv.issued_at ? new Date(inv.issued_at).toISOString() : new Date().toISOString(),
-            paidAt: inv.paid_at ? new Date(inv.paid_at).toISOString() : null,
-            notes: inv.notes,
-          })));
-        }
-
-        // POST /api/admin/invoices
-        if (url.pathname === "/api/admin/invoices" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
-          const { userId, amount, status, notes, invoiceNumber } = body;
-          if (!userId || !amount) return jsonResponse({ error: "userId et amount requis" }, 400);
-          const num = invoiceNumber?.trim() || `INV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-          const inserted = await queryNeon(`
-            INSERT INTO invoices (invoice_number, user_id, amount, currency, status, notes, issued_at, paid_at, created_at)
-            VALUES ($1, $2, $3, 'DZD', $4, $5, NOW(), $6, NOW())
-            RETURNING *;
-          `, [num, userId, String(amount), status || "issued", notes || null, status === "paid" ? new Date().toISOString() : null]);
-          return jsonResponse(inserted[0], 201);
-        }
-
-        // PATCH /api/admin/invoices/:id
-        const invoiceUpdateMatch = url.pathname.match(/^\/api\/admin\/invoices\/(\d+)$/);
-        if (invoiceUpdateMatch && request.method === "PATCH") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const invoiceId = parseInt(invoiceUpdateMatch[1]);
-          const body = await request.json();
-          const updated = await queryNeon(`
-            UPDATE invoices
-            SET status = COALESCE($1, status),
-                notes = COALESCE($2, notes),
-                paid_at = CASE WHEN $1 = 'paid' THEN NOW() ELSE paid_at END
-            WHERE id = $3 RETURNING *;
-          `, [body.status, body.notes, invoiceId]);
-          if (updated.length === 0) return jsonResponse({ error: "Facture introuvable" }, 404);
-          return jsonResponse(updated[0]);
-        }
-
-        // GET /api/admin/commissions
-        if (url.pathname === "/api/admin/commissions" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const commissions = await queryNeon(`
-            SELECT c.*, u.name as coach_name, co.title as course_title
-            FROM commissions c
-            INNER JOIN users u ON c.coach_id = u.id
-            LEFT JOIN courses co ON c.course_id = co.id
-            ORDER BY c.created_at DESC;
-          `);
-          return jsonResponse(commissions.map((c) => ({
-            id: c.id,
-            coachId: c.coach_id,
-            coachName: c.coach_name,
-            courseId: c.course_id,
-            courseName: c.course_title,
-            amount: c.amount,
-            currency: c.currency,
-            ratePercent: c.rate_percent,
-            status: c.status,
-            isPaid: c.is_paid,
-            paidAt: c.paid_at ? new Date(c.paid_at).toISOString() : null,
-            createdAt: c.created_at ? new Date(c.created_at).toISOString() : new Date().toISOString(),
-          })));
-        }
-
-        // PATCH /api/admin/commissions/:id/pay
-        const commPayMatch = url.pathname.match(/^\/api\/admin\/commissions\/(\d+)\/pay$/);
-        if (commPayMatch && request.method === "PATCH") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const commId = parseInt(commPayMatch[1]);
-          const updated = await queryNeon("UPDATE commissions SET is_paid = true, status = 'paid', paid_at = NOW() WHERE id = $1 RETURNING *;", [commId]);
-          if (updated.length === 0) return jsonResponse({ error: "Commission introuvable" }, 404);
-          await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, created_at) VALUES ($1, 'PAY_COMMISSION', 'commission', $2, NOW());", [user.id, commId]);
-          return jsonResponse(updated[0]);
-        }
-
-        // GET /api/admin/purchases
-        if (url.pathname === "/api/admin/purchases" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const purchases = await queryNeon(`
-            SELECT p.*, u.name as user_name, u.email as user_email, c.title as course_title, coach.name as coach_name,
-                   inv.id as invoice_id, inv.invoice_number, inv.status as invoice_status,
-                   comm.id as commission_id, comm.amount as commission_amount, comm.status as commission_status, comm.rate_percent as commission_rate
-            FROM purchases p
-            INNER JOIN users u ON p.user_id = u.id
-            INNER JOIN courses c ON p.course_id = c.id
-            LEFT JOIN users coach ON c.coach_id = coach.id
-            LEFT JOIN invoices inv ON inv.purchase_id = p.id
-            LEFT JOIN commissions comm ON comm.purchase_id = p.id
-            ORDER BY p.paid_at DESC;
-          `);
-          return jsonResponse(purchases.map((r) => ({
-            id: r.id,
-            userId: r.user_id,
-            userName: r.user_name,
-            userEmail: r.user_email,
-            courseId: r.course_id,
-            courseTitle: r.course_title,
-            coachName: r.coach_name ?? "Coach Tamayuz",
-            amount: r.amount,
-            currency: r.currency,
-            couponCode: r.coupon_code,
-            discountApplied: r.discount_applied,
-            status: r.status,
-            paymentMethod: r.payment_method,
-            receiptUrl: r.receipt_url,
-            rejectionReason: r.rejection_reason,
-            paidAt: r.paid_at ? new Date(r.paid_at).toISOString() : new Date().toISOString(),
-            invoiceId: r.invoice_id,
-            invoiceNumber: r.invoice_number,
-            invoiceStatus: r.invoice_status,
-            commissionId: r.commission_id,
-            commissionAmount: r.commission_amount,
-            commissionStatus: r.commission_status,
-            commissionRate: r.commission_rate,
-          })));
-        }
-
-        // POST /api/admin/purchases/:id/verify
-        const purchaseVerifyMatch = url.pathname.match(/^\/api\/admin\/purchases\/(\d+)\/verify$/);
-        if (purchaseVerifyMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const purchaseId = parseInt(purchaseVerifyMatch[1]);
-          const updated = await queryNeon(
-            "UPDATE purchases SET status = 'paid', rejection_reason = NULL, paid_at = NOW() WHERE id = $1 AND status != 'paid' RETURNING *;",
-            [purchaseId]
-          );
-          if (updated.length === 0) {
-            const pRows = await queryNeon("SELECT id, status FROM purchases WHERE id = $1 LIMIT 1;", [purchaseId]);
-            if (pRows.length === 0) return jsonResponse({ error: "Achat introuvable" }, 404);
-            return jsonResponse({ error: "Ce paiement a déjà été validé par un autre administrateur.", alreadyProcessed: true }, 409);
-          }
-          const purchase = updated[0];
-
-          await queryNeon("INSERT INTO enrollments (user_id, course_id, enrolled_at) VALUES ($1, $2, NOW()) ON CONFLICT DO NOTHING;", [purchase.user_id, purchase.course_id]);
-          await queryNeon("UPDATE invoices SET status = 'paid', paid_at = NOW() WHERE purchase_id = $1;", [purchaseId]);
-
-          // Coach commission (only inserted once due to atomic status guard above)
-          const [cRow] = await queryNeon("SELECT coach_id FROM courses WHERE id = $1 LIMIT 1;", [purchase.course_id]);
-          if (cRow) {
-            const commAmount = (parseFloat(purchase.amount) * 0.70).toFixed(2);
-            await queryNeon(`
-              INSERT INTO commissions (coach_id, purchase_id, course_id, amount, currency, rate_percent, status, is_paid, created_at)
-              VALUES ($1, $2, $3, $4, $5, '70', 'pending', false, NOW());
-            `, [cRow.coach_id, purchase.id, purchase.course_id, commAmount, purchase.currency]);
-          }
-
-          await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'VERIFY_PURCHASE', 'purchase', $2, $3, NOW());", [
-            user.id,
-            purchaseId,
-            JSON.stringify({ studentId: purchase.user_id, courseId: purchase.course_id, amount: purchase.amount, method: purchase.payment_method })
-          ]);
-
-          await queryNeon("INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at) VALUES ($1, 'Paiement Validé !', 'Votre reçu a été approuvé par le Superadmin. Bon apprentissage !', 'success', $2, false, NOW());", [purchase.user_id, `/student/learn/${purchase.course_id}`]);
-
-          return jsonResponse({ message: "Paiement validé avec succès" });
-        }
-
-        // POST /api/admin/purchases/:id/reject
-        const purchaseRejectMatch = url.pathname.match(/^\/api\/admin\/purchases\/(\d+)\/reject$/);
-        if (purchaseRejectMatch && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const purchaseId = parseInt(purchaseRejectMatch[1]);
-          const body = await request.json().catch(() => ({}));
-          const reason = body.reason || "Reçu non conforme ou illisible";
-
-          const updated = await queryNeon(
-            "UPDATE purchases SET status = 'rejected', rejection_reason = $1, updated_at = NOW() WHERE id = $2 AND status NOT IN ('paid', 'rejected') RETURNING *;",
-            [reason, purchaseId]
-          );
-          if (updated.length === 0) {
-            const pRows = await queryNeon("SELECT id, status FROM purchases WHERE id = $1 LIMIT 1;", [purchaseId]);
-            if (pRows.length === 0) return jsonResponse({ error: "Achat introuvable" }, 404);
-            return jsonResponse({ error: "Cette transaction a déjà été traitée par un autre administrateur.", alreadyProcessed: true }, 409);
-          }
-          const purchase = updated[0];
-
-          await queryNeon("UPDATE invoices SET status = 'cancelled' WHERE purchase_id = $1;", [purchaseId]);
-
-          await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'REJECT_PURCHASE', 'purchase', $2, $3, NOW());", [
-            user.id,
-            purchaseId,
-            JSON.stringify({ studentId: purchase.user_id, courseId: purchase.course_id, reason })
-          ]);
-
-          await queryNeon("INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at) VALUES ($1, 'Justificatif Non Conforme', $2, 'warning', '/student/purchases', false, NOW());", [
-            purchase.user_id,
-            `Votre justificatif de paiement n'a pas pu être validé : ${reason}. Veuillez soumettre un reçu valide.`
-          ]);
-
-          return jsonResponse({ message: "Paiement rejeté" });
         }
 
         // GET /api/admin/tickets
@@ -3321,7 +2510,7 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const ticketId = parseInt(ticketUpdateMatch[1]);
-          const body = await request.json();
+          const body = await readJson(request);
           const status = body.status;
           const resolution = body.resolution ?? null;
           const updated = await queryNeon(`
@@ -3334,6 +2523,9 @@ export default {
           `, [status, resolution, ticketId]);
           if (updated.length === 0) return jsonResponse({ error: "Ticket introuvable" }, 404);
           await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'UPDATE_TICKET', 'ticket', $2, $3, NOW());", [user.id, ticketId, JSON.stringify(body)]);
+          if (body.resolution || status) {
+            await notify(updated[0].user_id, "Réponse à votre demande · رد على طلبك", updated[0].subject, "info", "/student/support");
+          }
           return jsonResponse(updated[0]);
         }
 
@@ -3341,7 +2533,7 @@ export default {
         if (url.pathname === "/api/admin/audit-logs" && request.method === "GET") {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const limit = parseInt(url.searchParams.get("limit") || "100");
+          const limit = Math.min(500, Math.max(1, parseInt(url.searchParams.get("limit")) || 100));
           const logs = await queryNeon(`
             SELECT a.*, u.name as user_name
             FROM audit_logs a
@@ -3363,62 +2555,6 @@ export default {
           })));
         }
 
-        // GET /api/coupons
-        if (url.pathname === "/api/coupons" && request.method === "GET") {
-          const coupons = await queryNeon(`
-            SELECT cp.*, c.title as course_name
-            FROM coupons cp
-            LEFT JOIN courses c ON cp.course_id = c.id
-            ORDER BY cp.created_at DESC;
-          `);
-          return jsonResponse(coupons.map((cp) => ({
-            id: cp.id,
-            code: cp.code,
-            discountPercent: cp.discount_percent,
-            maxUses: cp.max_uses,
-            usedCount: cp.used_count ?? 0,
-            expiresAt: cp.expires_at ? new Date(cp.expires_at).toISOString() : null,
-            courseId: cp.course_id,
-            courseName: cp.course_name,
-            isActive: cp.is_active,
-            createdAt: cp.created_at ? new Date(cp.created_at).toISOString() : new Date().toISOString(),
-          })));
-        }
-
-        // POST /api/coupons
-        if (url.pathname === "/api/coupons" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
-          const { code, discountPercent, maxUses, expiresAt, courseId, isActive } = body;
-          if (!code || typeof discountPercent !== "number") {
-            return jsonResponse({ error: "Code et pourcentage requis" }, 400);
-          }
-          const inserted = await queryNeon(`
-            INSERT INTO coupons (code, discount_percent, max_uses, used_count, expires_at, course_id, is_active, created_at)
-            VALUES ($1, $2, $3, 0, $4, $5, $6, NOW())
-            RETURNING *;
-          `, [
-            code.toUpperCase().trim(),
-            discountPercent,
-            maxUses ?? null,
-            expiresAt ? new Date(expiresAt).toISOString() : null,
-            courseId ?? null,
-            isActive ?? true,
-          ]);
-          return jsonResponse(inserted[0], 201);
-        }
-
-        // DELETE /api/coupons/:id
-        const couponDelMatch = url.pathname.match(/^\/api\/coupons\/(\d+)$/);
-        if (couponDelMatch && request.method === "DELETE") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const couponId = parseInt(couponDelMatch[1]);
-          await queryNeon("DELETE FROM coupons WHERE id = $1;", [couponId]);
-          return jsonResponse({ success: true, message: "Coupon supprimé" });
-        }
-
         // GET /api/categories
         if (url.pathname === "/api/categories" && request.method === "GET") {
           const cats = await queryNeon('SELECT id, name, description, created_at as "createdAt" FROM categories ORDER BY id ASC;');
@@ -3434,7 +2570,7 @@ export default {
         if (url.pathname === "/api/categories" && request.method === "POST") {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const { name, description } = await request.json();
+          const { name, description } = await readJson(request);
           if (!name?.trim()) return jsonResponse({ error: "Nom requis" }, 400);
           const inserted = await queryNeon(
             'INSERT INTO categories (name, description, created_at) VALUES ($1, $2, NOW()) RETURNING id, name, description, created_at as "createdAt";',
@@ -3461,7 +2597,6 @@ export default {
               platformName: "Tamayuz",
               platformEmail: "contact@tamayuz.dz",
               defaultCurrency: "DZD",
-              defaultCommissionRate: "70",
               maxCoursesPerCoach: "10",
               requireCoachApproval: true,
               requireAdApproval: true,
@@ -3475,7 +2610,6 @@ export default {
             platformName: s.platform_name,
             platformEmail: s.platform_email,
             defaultCurrency: s.default_currency,
-            defaultCommissionRate: s.default_commission_rate,
             maxCoursesPerCoach: s.max_courses_per_coach,
             requireCoachApproval: s.require_coach_approval,
             requireAdApproval: s.require_ad_approval,
@@ -3488,7 +2622,8 @@ export default {
         if (url.pathname === "/api/admin/settings" && (request.method === "PATCH" || request.method === "PUT")) {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
+          const body = await readJson(request);
+          await queryNeon("INSERT INTO platform_settings (updated_at) SELECT NOW() WHERE NOT EXISTS (SELECT 1 FROM platform_settings);");
           const updated = await queryNeon(`
             UPDATE platform_settings
             SET platform_name = COALESCE($1, platform_name),
@@ -3514,70 +2649,6 @@ export default {
             body.allowFreeCoachRegistration,
             body.maintenanceMode,
           ]);
-          return jsonResponse(updated[0]);
-        }
-
-        // GET /api/admin/price-requests
-        if (url.pathname === "/api/admin/price-requests" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const prs = await queryNeon(`
-            SELECT pr.id, pr.coach_id as "coachId", COALESCE(u.name, 'Coach') as "coachName",
-                   pr.course_id as "courseId", COALESCE(c.title, 'Formation') as "courseTitle",
-                   pr.requested_price as "requestedPrice", pr.current_price as "currentPrice",
-                   pr.currency, pr.justification, pr.status, pr.admin_response as "adminResponse",
-                   pr.counter_price as "counterPrice", pr.created_at as "createdAt",
-                   pr.resolved_at as "resolvedAt"
-            FROM price_requests pr
-            LEFT JOIN users u ON pr.coach_id = u.id
-            LEFT JOIN courses c ON pr.course_id = c.id
-            ORDER BY pr.created_at DESC;
-          `);
-          return jsonResponse(prs.map((p) => ({
-            id: p.id,
-            coachId: p.coachId,
-            coachName: p.coachName,
-            courseId: p.courseId,
-            courseTitle: p.courseTitle,
-            requestedPrice: String(p.requestedPrice ?? "0"),
-            currentPrice: String(p.currentPrice ?? "0"),
-            currency: p.currency || "DZD",
-            justification: p.justification,
-            status: p.status,
-            adminResponse: p.adminResponse,
-            counterPrice: p.counterPrice ? String(p.counterPrice) : null,
-            createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : new Date().toISOString(),
-            resolvedAt: p.resolvedAt ? new Date(p.resolvedAt).toISOString() : null,
-          })));
-        }
-
-        // PATCH /api/admin/price-requests/:id
-        const adminPrMatch = url.pathname.match(/^\/api\/admin\/price-requests\/(\d+)$/);
-        if (adminPrMatch && request.method === "PATCH") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const prId = parseInt(adminPrMatch[1]);
-          const body = await request.json();
-          const { status, adminResponse, counterPrice } = body;
-
-          const pr = await queryNeon("SELECT * FROM price_requests WHERE id = $1 LIMIT 1;", [prId]);
-          if (pr.length === 0) return jsonResponse({ error: "Demande introuvable" }, 404);
-
-          if (status === "approved") {
-            await queryNeon("UPDATE courses SET price = $1, updated_at = NOW() WHERE id = $2;", [pr[0].requested_price, pr[0].course_id]);
-          }
-
-          const updated = await queryNeon(`
-            UPDATE price_requests
-            SET status = $1, admin_response = $2, counter_price = $3, resolved_at = NOW()
-            WHERE id = $4 AND status = 'pending'
-            RETURNING *;
-          `, [status, adminResponse || null, counterPrice || null, prId]);
-
-          if (updated.length === 0) {
-            return jsonResponse({ error: "Cette demande de tarif a déjà été traitée par un autre administrateur.", alreadyProcessed: true }, 409);
-          }
-
           return jsonResponse(updated[0]);
         }
 
@@ -3613,8 +2684,8 @@ export default {
         // POST /api/announcements
         if (url.pathname === "/api/announcements" && request.method === "POST") {
           const user = await getAuthUser(request);
-          if (!user) return jsonResponse({ error: "Non autorisé" }, 401);
-          const body = await request.json();
+          if (!user || user.role === "student") return jsonResponse({ error: "Non autorisé" }, 403);
+          const body = await readJson(request);
           const { title, content, imageUrl, type, isPinned, isPublished, isApproved, expiresAt } = body;
           if (!title?.trim() || !content?.trim()) return jsonResponse({ error: "Titre et contenu requis" }, 400);
 
@@ -3626,7 +2697,7 @@ export default {
             user.id,
             title.trim(),
             content.trim(),
-            imageUrl || null,
+            safeUrl(imageUrl),
             type || "announcement",
             !!isPinned,
             user.role === "admin" ? (isPublished !== false) : false,
@@ -3652,7 +2723,7 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const id = parseInt(adUpdateMatch[1]);
-          const body = await request.json();
+          const body = await readJson(request);
           const updated = await queryNeon(`
             UPDATE announcements
             SET title = COALESCE($1, title),
@@ -3675,90 +2746,6 @@ export default {
           const id = parseInt(adUpdateMatch[1]);
           await queryNeon("DELETE FROM announcements WHERE id = $1;", [id]);
           return jsonResponse({ success: true, message: "Annonce supprimée" });
-        }
-
-        // GET /api/admin/payouts
-        if (url.pathname === "/api/admin/payouts" && request.method === "GET") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const payouts = await queryNeon(`
-            SELECT p.*, u.name as coach_name, u.email as coach_email
-            FROM payouts p
-            INNER JOIN users u ON p.coach_id = u.id
-            ORDER BY p.created_at DESC;
-          `);
-          return jsonResponse(payouts.map((p) => ({
-            id: p.id,
-            coachId: p.coach_id,
-            coachName: p.coach_name,
-            coachEmail: p.coach_email,
-            amount: p.amount,
-            currency: p.currency,
-            status: p.status,
-            paymentMethod: p.payment_method,
-            referenceNumber: p.reference_number,
-            notes: p.notes,
-            processedAt: p.processed_at ? new Date(p.processed_at).toISOString() : null,
-            createdAt: p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString(),
-          })));
-        }
-
-        // POST /api/admin/payouts
-        if (url.pathname === "/api/admin/payouts" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
-          const { coachId, amount, paymentMethod, referenceNumber, notes, commissionIds } = body;
-          if (!coachId || !amount) return jsonResponse({ error: "Coach et montant requis" }, 400);
-
-          const inserted = await queryNeon(`
-            INSERT INTO payouts (coach_id, amount, currency, status, payment_method, reference_number, notes, processed_at, created_at)
-            VALUES ($1, $2, 'DZD', 'processed', $3, $4, $5, NOW(), NOW())
-            RETURNING *;
-          `, [coachId, String(amount), paymentMethod || "baridimob", referenceNumber || null, notes || null]);
-
-          if (Array.isArray(commissionIds) && commissionIds.length > 0) {
-            await queryNeon(`UPDATE commissions SET is_paid = true, status = 'paid' WHERE id = ANY($1);`, [commissionIds]);
-          }
-
-          await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'CREATE_PAYOUT', 'payout', $2, $3, NOW());", [
-            user.id,
-            inserted[0].id,
-            JSON.stringify({ coachId, amount, referenceNumber })
-          ]);
-
-          return jsonResponse(inserted[0], 201);
-        }
-
-        // PATCH /api/admin/payouts/:id
-        const payoutPatchMatch = url.pathname.match(/^\/api\/admin\/payouts\/(\d+)$/);
-        if (payoutPatchMatch && request.method === "PATCH") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const payoutId = parseInt(payoutPatchMatch[1]);
-          const body = await request.json();
-          const { status } = body;
-
-          const updated = await queryNeon(`
-            UPDATE payouts
-            SET status = $1, processed_at = CASE WHEN $1 = 'processed' THEN NOW() ELSE processed_at END
-            WHERE id = $2 AND status IS DISTINCT FROM $1
-            RETURNING *;
-          `, [status, payoutId]);
-
-          if (updated.length === 0) {
-            const existing = await queryNeon("SELECT id FROM payouts WHERE id = $1 LIMIT 1;", [payoutId]);
-            if (existing.length === 0) return jsonResponse({ error: "Versement introuvable" }, 404);
-            return jsonResponse({ error: "Ce versement a déjà ce statut (mis à jour par un autre administrateur).", alreadyProcessed: true }, 409);
-          }
-
-          await queryNeon("INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES ($1, 'UPDATE_PAYOUT_STATUS', 'payout', $2, $3, NOW());", [
-            user.id,
-            payoutId,
-            JSON.stringify({ status })
-          ]);
-
-          return jsonResponse(updated[0]);
         }
 
         // GET /api/admin/certificate-templates & GET /api/certificate-templates
@@ -3785,15 +2772,15 @@ export default {
         if ((url.pathname === "/api/admin/certificate-templates" || url.pathname === "/api/certificate-templates") && request.method === "POST") {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
+          const body = await readJson(request);
           const inserted = await queryNeon(`
             INSERT INTO certificate_templates (name, description, primary_color, accent_color, logo_url, background_url, layout, custom_title_text, signature_title, font_family, is_default, is_active, created_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, NOW())
             RETURNING *;
           `, [
             body.name, body.description || null, body.primaryColor || "#1e293b",
-            body.accentColor || "#3b82f6", body.logoUrl || null, body.backgroundUrl || null,
-            body.layout || "classic", body.customTitleText || "Certificat de Réussite",
+            body.accentColor || "#3b82f6", safeUrl(body.logoUrl), safeUrl(body.backgroundUrl),
+            JSON.stringify(body.layout ?? "classic"), body.customTitleText || "Certificat de Réussite",
             body.signatureTitle || "Directrice Pédagogique", body.fontFamily || "Inter",
             !!body.isDefault
           ]);
@@ -3806,7 +2793,7 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const id = parseInt(certTplMatch[1]);
-          const body = await request.json();
+          const body = await readJson(request);
           const updated = await queryNeon(`
             UPDATE certificate_templates
             SET name = COALESCE($1, name), description = COALESCE($2, description),
@@ -3817,7 +2804,7 @@ export default {
                 is_default = COALESCE($11, is_default)
             WHERE id = $12
             RETURNING *;
-          `, [body.name, body.description, body.primaryColor, body.accentColor, body.logoUrl, body.backgroundUrl, body.layout, body.customTitleText, body.signatureTitle, body.fontFamily, body.isDefault, id]);
+          `, [body.name, body.description, body.primaryColor, body.accentColor, safeUrl(body.logoUrl), safeUrl(body.backgroundUrl), body.layout == null ? null : JSON.stringify(body.layout), body.customTitleText, body.signatureTitle, body.fontFamily, body.isDefault, id]);
           return jsonResponse(updated[0]);
         }
 
@@ -3840,7 +2827,7 @@ export default {
         if (url.pathname === "/api/admin/knowledge-base" && request.method === "POST") {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
+          const body = await readJson(request);
           const inserted = await queryNeon(`
             INSERT INTO knowledge_base (title, content, category, author_id, is_published, "order", created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
@@ -3855,7 +2842,7 @@ export default {
           const user = await getAuthUser(request);
           if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
           const id = parseInt(kbAdminMatch[1]);
-          const body = await request.json();
+          const body = await readJson(request);
           const updated = await queryNeon(`
             UPDATE knowledge_base
             SET title = COALESCE($1, title), content = COALESCE($2, content),
@@ -3912,7 +2899,7 @@ export default {
         if (kbSingleMatch && request.method === "GET") {
           const id = parseInt(kbSingleMatch[1]);
           await queryNeon("UPDATE knowledge_base SET view_count = COALESCE(view_count, 0) + 1 WHERE id = $1;", [id]);
-          const rows = await queryNeon("SELECT kb.*, u.name as \"authorName\" FROM knowledge_base kb LEFT JOIN users u ON kb.author_id = u.id WHERE kb.id = $1 LIMIT 1;", [id]);
+          const rows = await queryNeon("SELECT kb.*, u.name as \"authorName\" FROM knowledge_base kb LEFT JOIN users u ON kb.author_id = u.id WHERE kb.id = $1 AND kb.is_published = true LIMIT 1;", [id]);
           if (rows.length === 0) return jsonResponse({ error: "Article introuvable" }, 404);
           const a = rows[0];
           return jsonResponse({
@@ -3926,57 +2913,106 @@ export default {
           });
         }
 
+        // ==========================================
+        // CENTRES
+        // ==========================================
+        const CENTER_COLUMNS = 'c.id, c.name, c.description, c.address, c.phone, c.email, c.is_active AS "isActive", c.created_at AS "createdAt"';
+
         // GET /api/admin/centers & GET /api/centers
         if ((url.pathname === "/api/admin/centers" || url.pathname === "/api/centers") && request.method === "GET") {
-          const centers = await queryNeon("SELECT * FROM centers ORDER BY name ASC;");
-          return jsonResponse(centers);
+          const centers = await queryNeon(`
+            SELECT ${CENTER_COLUMNS},
+                   (SELECT COUNT(*)::int FROM users u WHERE u.center_id = c.id AND u.role = 'coach') AS "coachCount",
+                   (SELECT COUNT(*)::int FROM courses co JOIN users u ON u.id = co.coach_id WHERE u.center_id = c.id) AS "courseCount",
+                   (SELECT COUNT(*)::int FROM courses co JOIN users u ON u.id = co.coach_id WHERE u.center_id = c.id AND co.is_published = true) AS "publishedCourseCount",
+                   (SELECT COUNT(DISTINCT e.user_id)::int FROM enrollments e JOIN courses co ON co.id = e.course_id JOIN users u ON u.id = co.coach_id WHERE u.center_id = c.id) AS "studentCount"
+            FROM centers c ORDER BY c.name ASC;`);
+          return jsonResponse(centers.map(({ coachCount, courseCount, publishedCourseCount, studentCount, ...center }) => ({
+            ...center, stats: { coachCount, courseCount, publishedCourseCount, studentCount },
+          })));
         }
 
-        // POST /api/centers
-        if (url.pathname === "/api/centers" && request.method === "POST") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const body = await request.json();
-          const inserted = await queryNeon(`
-            INSERT INTO centers (name, wilaya, address, phone, email, manager_name, capacity, is_active, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW())
-            RETURNING *;
-          `, [body.name, body.wilaya, body.address, body.phone || null, body.email || null, body.managerName || null, body.capacity || 30]);
-          return jsonResponse(inserted[0], 201);
-        }
+        const centerMatch = url.pathname.match(/^\/api\/centers\/(\d+)(\/analysis)?$/);
+        const centerAssignMatch = url.pathname.match(/^\/api\/centers\/coaches\/(\d+)\/assign$/);
+        if (centerMatch || centerAssignMatch || (url.pathname === "/api/centers" && request.method === "POST")) {
+          const user = await requireUser(request);
+          if (user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
 
-        // PUT /api/centers/:id
-        const centerMatch = url.pathname.match(/^\/api\/centers\/(\d+)$/);
-        if (centerMatch && request.method === "PUT") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const id = parseInt(centerMatch[1]);
-          const body = await request.json();
-          const updated = await queryNeon(`
-            UPDATE centers
-            SET name = COALESCE($1, name), wilaya = COALESCE($2, wilaya),
-                address = COALESCE($3, address), phone = COALESCE($4, phone),
-                email = COALESCE($5, email), manager_name = COALESCE($6, manager_name),
-                capacity = COALESCE($7, capacity)
-            WHERE id = $8
-            RETURNING *;
-          `, [body.name, body.wilaya, body.address, body.phone, body.email, body.managerName, body.capacity, id]);
-          return jsonResponse(updated[0]);
-        }
+          // GET /api/centers/:id/analysis
+          if (centerMatch?.[2] && request.method === "GET") {
+            const id = parseInt(centerMatch[1]);
+            const [[center], coaches] = await Promise.all([
+              queryNeon(`SELECT ${CENTER_COLUMNS} FROM centers c WHERE c.id = $1 LIMIT 1;`, [id]),
+              queryNeon(`
+                SELECT u.id, u.name, u.email, u.is_approved AS "isApproved", u.avatar_url AS "avatarUrl",
+                       (SELECT COUNT(*)::int FROM courses co WHERE co.coach_id = u.id) AS "courseCount",
+                       (SELECT COUNT(*)::int FROM courses co WHERE co.coach_id = u.id AND co.is_published = true) AS "publishedCourseCount",
+                       (SELECT COUNT(DISTINCT e.user_id)::int FROM enrollments e JOIN courses co ON co.id = e.course_id WHERE co.coach_id = u.id) AS "studentCount"
+                FROM users u WHERE u.center_id = $1 AND u.role = 'coach' ORDER BY u.name;`, [id]),
+            ]);
+            if (!center) return jsonResponse({ error: "Centre introuvable" }, 404);
+            const sum = (key) => coaches.reduce((total, coach) => total + coach[key], 0);
+            return jsonResponse({
+              center,
+              stats: { coachCount: coaches.length, courseCount: sum("courseCount"), publishedCourseCount: sum("publishedCourseCount"), studentCount: sum("studentCount") },
+              coaches,
+            });
+          }
 
-        // DELETE /api/centers/:id
-        if (centerMatch && request.method === "DELETE") {
-          const user = await getAuthUser(request);
-          if (!user || user.role !== "admin") return jsonResponse({ error: "Non autorisé" }, 403);
-          const id = parseInt(centerMatch[1]);
-          await queryNeon("DELETE FROM centers WHERE id = $1;", [id]);
-          return jsonResponse({ success: true, message: "Centre supprimé" });
+          // PATCH /api/centers/coaches/:id/assign
+          if (centerAssignMatch && request.method === "PATCH") {
+            const coachId = parseInt(centerAssignMatch[1]);
+            const { centerId = null } = await readJson(request);
+            const [updated] = await queryNeon(
+              `UPDATE users SET center_id = $1::int
+               WHERE id = $2 AND role = 'coach' AND ($1::int IS NULL OR EXISTS (SELECT 1 FROM centers WHERE id = $1::int))
+               RETURNING id, name, center_id AS "centerId";`, [centerId, coachId]);
+            if (!updated) return jsonResponse({ error: "Formateur ou centre introuvable" }, 404);
+            await audit(request, user.id, "ASSIGN_COACH_CENTER", "user", coachId, { centerId });
+            return jsonResponse(updated);
+          }
+
+          // POST /api/centers
+          if (!centerMatch && !centerAssignMatch) {
+            const body = await readJson(request);
+            if (!text(body.name, 200)) return jsonResponse({ error: "Nom du centre requis" }, 400);
+            const [center] = await queryNeon(
+              `INSERT INTO centers AS c (name, description, address, phone, email, is_active, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING ${CENTER_COLUMNS};`,
+              [text(body.name, 200), text(body.description, 5000), text(body.address, 500), text(body.phone, 40), text(body.email, 254), body.isActive !== false]);
+            return jsonResponse(center, 201);
+          }
+
+          // PUT /api/centers/:id
+          if (centerMatch && !centerMatch[2] && request.method === "PUT") {
+            const body = await readJson(request);
+            const [center] = await queryNeon(
+              `UPDATE centers c
+               SET name = COALESCE($1, name), description = COALESCE($2, description), address = COALESCE($3, address),
+                   phone = COALESCE($4, phone), email = COALESCE($5, email), is_active = COALESCE($6, is_active), updated_at = NOW()
+               WHERE c.id = $7 RETURNING ${CENTER_COLUMNS};`,
+              [text(body.name, 200), text(body.description, 5000), text(body.address, 500), text(body.phone, 40), text(body.email, 254),
+               typeof body.isActive === "boolean" ? body.isActive : null, parseInt(centerMatch[1])]);
+            if (!center) return jsonResponse({ error: "Centre introuvable" }, 404);
+            return jsonResponse(center);
+          }
+
+          // DELETE /api/centers/:id
+          if (centerMatch && !centerMatch[2] && request.method === "DELETE") {
+            await queryNeon("DELETE FROM centers WHERE id = $1;", [parseInt(centerMatch[1])]);
+            return jsonResponse({ success: true, message: "Centre supprimé" });
+          }
         }
 
         // Default 404 for any other API endpoint (Prevents returning object that breaks frontend Array.map)
         return jsonResponse({ error: `Route API non trouvée : ${url.pathname}` }, 404);
       } catch (err) {
-        return jsonResponse({ error: err.message || "Erreur interne du serveur" }, 500);
+        if (err instanceof HttpError) return jsonResponse({ error: err.message }, err.status);
+        // Le détail technique reste dans les journaux, jamais dans la réponse.
+        console.error(`${request.method} ${url.pathname} :`, err.message);
+        if (err.code === "23505") return jsonResponse({ error: "Cet élément existe déjà." }, 409);
+        if (/^(22|23)/.test(err.code ?? "")) return jsonResponse({ error: "Données invalides." }, 400);
+        return jsonResponse({ error: "Une erreur est survenue. Réessayez dans un instant." }, 500);
       }
     }
 

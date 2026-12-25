@@ -14,7 +14,6 @@ export const translations = {
   // ADMIN SIDEBAR
   "admin.section.principal": { ar: "الرئيسية", fr: "Principal", en: "Principal" },
   "admin.section.catalogue": { ar: "الكتالوج", fr: "Catalogue", en: "Catalogue" },
-  "admin.section.finances": { ar: "المالية", fr: "Finances", en: "Finances" },
   "admin.section.gestion": { ar: "الإدارة", fr: "Gestion", en: "Management" },
   "admin.section.system": { ar: "النظام", fr: "Système", en: "System" },
 
@@ -24,11 +23,6 @@ export const translations = {
   "admin.courses": { ar: "الدورات", fr: "Formations", en: "Courses" },
   "admin.categories": { ar: "الفئات", fr: "Catégories", en: "Categories" },
   "admin.centers": { ar: "مراكز التدريب", fr: "Centres de formation", en: "Training Centers" },
-  "admin.purchases_history": { ar: "سجل الشراء", fr: "Historique d'achats", en: "Purchase History" },
-  "admin.invoices": { ar: "الفواتير", fr: "Factures", en: "Invoices" },
-  "admin.commissions": { ar: "العمولات", fr: "Commissions", en: "Commissions" },
-  "admin.payouts": { ar: "المدفوعات", fr: "Versements", en: "Payouts" },
-  "admin.coupons": { ar: "القسائم", fr: "Coupons", en: "Coupons" },
   "admin.knowledge_base": { ar: "قاعدة المعرفة", fr: "Base de connaissances", en: "Knowledge Base" },
   "admin.announcements": { ar: "الإعلانات", fr: "Annonces", en: "Announcements" },
   "admin.cert_templates": { ar: "قوالب الشهادات", fr: "Modèles certificat", en: "Certificate Templates" },
@@ -37,7 +31,6 @@ export const translations = {
   "admin.audit_log": { ar: "سجل المراجعة", fr: "Journal d'audit", en: "Audit Log" },
   "admin.settings": { ar: "الإعدادات", fr: "Paramètres", en: "Settings" },
   "admin.coaches": { ar: "المدربون", fr: "Coachs", en: "Coaches" },
-  "admin.price_requests": { ar: "طلبات التسعير", fr: "Demandes de prix", en: "Price Requests" },
 
   // COMMON
   "common.save": { ar: "حفظ", fr: "Enregistrer", en: "Save" },
@@ -69,7 +62,6 @@ export const translations = {
 
   // COURSES
   "course.free": { ar: "مجاني", fr: "Gratuit", en: "Free" },
-  "course.paid": { ar: "مدفوع", fr: "Payant", en: "Paid" },
   "course.beginner": { ar: "مبتدئ", fr: "Débutant", en: "Beginner" },
   "course.intermediate": { ar: "متوسط", fr: "Intermédiaire", en: "Intermediate" },
   "course.advanced": { ar: "متقدم", fr: "Avancé", en: "Advanced" },
@@ -79,15 +71,12 @@ export const translations = {
   // COACH SIDEBAR
   "coach.section.principal": { ar: "الرئيسية", fr: "Principal", en: "Principal" },
   "coach.section.content": { ar: "المحتوى", fr: "Contenu", en: "Content" },
-  "coach.section.finances": { ar: "المالية", fr: "Finances", en: "Finances" },
   "coach.section.account": { ar: "الحساب", fr: "Compte", en: "Account" },
 
   "coach.dashboard": { ar: "لوحة القيادة", fr: "Tableau de bord", en: "Dashboard" },
   "coach.courses": { ar: "دوراتي", fr: "Mes formations", en: "My Courses" },
   "coach.students": { ar: "الطالبات", fr: "Étudiantes", en: "Students" },
   "coach.announcements": { ar: "الإعلانات", fr: "Annonces", en: "Announcements" },
-  "coach.price_requests": { ar: "طلبات التسعير", fr: "Demandes de prix", en: "Price Requests" },
-  "coach.earnings": { ar: "الأرباح", fr: "Revenus", en: "Earnings" },
   "coach.profile": { ar: "الملف الشخصي", fr: "Profil", en: "Profile" },
 
   "coach.new_course": { ar: "دورة جديدة", fr: "Nouvelle formation", en: "New Course" },
@@ -106,7 +95,6 @@ export const translations = {
   "student.marketplace": { ar: "المتجر", fr: "Marketplace", en: "Marketplace" },
   "student.my_courses": { ar: "دوراتي", fr: "Mes formations", en: "My Courses" },
   "student.certificates": { ar: "شهاداتي", fr: "Certificats", en: "Certificates" },
-  "student.purchases": { ar: "مشترياتي", fr: "Mes achats", en: "My Purchases" },
   "student.support": { ar: "الدعم الفني", fr: "Support", en: "Support" },
   "nav.help_center": { ar: "مركز المساعدة", fr: "Centre d'aide", en: "Help Center" },
   "student.profile": { ar: "الملف الشخصي", fr: "Profil", en: "Profile" },
@@ -118,12 +106,10 @@ export const translations = {
   "marketplace.all_categories": { ar: "كل الفئات", fr: "Toutes les catégories", en: "All Categories" },
   "marketplace.all_levels": { ar: "كل المستويات", fr: "Tous les niveaux", en: "All Levels" },
   "marketplace.free_only": { ar: "مجاني فقط", fr: "Gratuit uniquement", en: "Free only" },
-  "marketplace.paid_only": { ar: "مدفوع فقط", fr: "Payant uniquement", en: "Paid only" },
   "marketplace.sort_newest": { ar: "الأحدث", fr: "Plus récentes", en: "Newest" },
   "marketplace.sort_popular": { ar: "الأكثر شعبية", fr: "Plus populaires", en: "Most popular" },
   "marketplace.no_results": { ar: "لا توجد دورات مطابقة", fr: "Aucune formation trouvée", en: "No courses found" },
   "marketplace.enroll_free": { ar: "التسجيل مجانًا", fr: "S'inscrire gratuitement", en: "Enroll for free" },
-  "marketplace.buy_now": { ar: "الشراء الآن", fr: "Acheter maintenant", en: "Buy now" },
   "marketplace.continue_learning": { ar: "متابعة التعلّم", fr: "Continuer l'apprentissage", en: "Continue learning" },
   "marketplace.signup_cta_title": { ar: "ابدئي رحلتك التعليمية اليوم", fr: "Commencez votre parcours dès aujourd'hui", en: "Start your learning journey today" },
   "marketplace.signup_cta_body": { ar: "أنشئي حسابًا مجانيًا للوصول إلى مئات الدورات وتتبع تقدمك والحصول على شهادات معتمدة.", fr: "Créez un compte gratuit pour accéder à des centaines de formations, suivre votre progression et obtenir des certificats.", en: "Create a free account to access hundreds of courses, track your progress, and earn certificates." },

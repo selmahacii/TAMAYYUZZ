@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
   Building2, Plus, Edit2, Trash2, Mail, Phone, MapPin, Loader2,
-  ChevronDown, ChevronUp, Users, BookOpen, GraduationCap, Wallet,
+  ChevronDown, ChevronUp, Users, BookOpen, GraduationCap,
   UserPlus, UserMinus, BarChart3,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -25,7 +25,6 @@ interface CenterStats {
   courseCount: number;
   publishedCourseCount: number;
   studentCount: number;
-  totalRevenue: string;
 }
 
 interface Center {
@@ -42,7 +41,7 @@ interface Center {
 
 interface CoachDetail {
   id: number; name: string; email: string; isApproved: boolean; avatarUrl: string | null;
-  courseCount: number; studentCount: number; revenue: string;
+  courseCount: number; studentCount: number;
 }
 
 interface CenterAnalysis {
@@ -79,7 +78,7 @@ export default function AdminCentersPage() {
     queryKey: ["admin", "centers"],
     queryFn: async () => {
       const res = await fetch("/api/centers", { headers });
-      if (!res.ok) throw new Error("Failed to fetch centers");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحميل المراكز", fr: "Échec du chargement des centres", en: "Failed to fetch centers" }[lang]));
       return res.json();
     },
   });
@@ -89,7 +88,7 @@ export default function AdminCentersPage() {
     queryKey: ["admin", "coaches", "raw"],
     queryFn: async () => {
       const res = await fetch("/api/admin/coaches", { headers });
-      if (!res.ok) throw new Error("Failed to fetch coaches");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحميل المدربات", fr: "Échec du chargement des formatrices", en: "Failed to fetch coaches" }[lang]));
       return res.json();
     },
   });
@@ -100,7 +99,7 @@ export default function AdminCentersPage() {
     enabled: expandedId !== null,
     queryFn: async () => {
       const res = await fetch(`/api/centers/${expandedId}/analysis`, { headers });
-      if (!res.ok) throw new Error("Failed to fetch center analysis");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحميل تحليل المركز", fr: "Échec de l'analyse du centre", en: "Failed to fetch center analysis" }[lang]));
       return res.json();
     },
   });
@@ -108,7 +107,7 @@ export default function AdminCentersPage() {
   const createMutation = useMutation({
     mutationFn: async (newCenter: Omit<Center, "id" | "createdAt" | "stats">) => {
       const res = await fetch("/api/centers", { method: "POST", headers, body: JSON.stringify(newCenter) });
-      if (!res.ok) throw new Error("Failed to create center");
+      if (!res.ok) throw new Error(({ ar: "تعذر إنشاء المركز", fr: "Échec de la création du centre", en: "Failed to create center" }[lang]));
       return res.json();
     },
     onSuccess: () => {
@@ -123,7 +122,7 @@ export default function AdminCentersPage() {
   const updateMutation = useMutation({
     mutationFn: async (updated: Center) => {
       const res = await fetch(`/api/centers/${updated.id}`, { method: "PUT", headers, body: JSON.stringify(updated) });
-      if (!res.ok) throw new Error("Failed to update center");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحديث المركز", fr: "Échec de la mise à jour du centre", en: "Failed to update center" }[lang]));
       return res.json();
     },
     onSuccess: () => {
@@ -138,7 +137,7 @@ export default function AdminCentersPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const res = await fetch(`/api/centers/${id}`, { method: "DELETE", headers });
-      if (!res.ok) throw new Error("Failed to delete center");
+      if (!res.ok) throw new Error(({ ar: "تعذر حذف المركز", fr: "Échec de la suppression du centre", en: "Failed to delete center" }[lang]));
       return res.json();
     },
     onSuccess: () => {
@@ -153,7 +152,7 @@ export default function AdminCentersPage() {
   const assignMutation = useMutation({
     mutationFn: async ({ coachId, centerId }: { coachId: number; centerId: number | null }) => {
       const res = await fetch(`/api/centers/coaches/${coachId}/assign`, { method: "PATCH", headers, body: JSON.stringify({ centerId }) });
-      if (!res.ok) throw new Error("Failed to assign coach");
+      if (!res.ok) throw new Error(({ ar: "تعذر تعيين المدربة", fr: "Échec de l'affectation de la formatrice", en: "Failed to assign coach" }[lang]));
       return res.json();
     },
     onSuccess: () => {
@@ -185,7 +184,6 @@ export default function AdminCentersPage() {
     else createMutation.mutate(payload);
   };
 
-  const fmtMoney = (v: string) => `${parseFloat(v).toLocaleString("fr-DZ")} DZD`;
 
   return (
     <AdminLayout
@@ -203,8 +201,8 @@ export default function AdminCentersPage() {
               {{ ar: "إضافة مركز", fr: "Ajouter un centre", en: "Add Center" }[lang]}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-xl bg-white border border-border p-0 overflow-hidden rounded-2xl shadow-2xl">
-            <div className="bg-neutral-900 text-white p-5 border-b border-neutral-800">
+          <DialogContent className="max-w-xl bg-white border border-border p-0 overflow-x-hidden rounded-2xl shadow-2xl">
+            <div className="bg-primary text-white p-5 border-b border-neutral-800">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800 text-neutral-300 border border-neutral-700 mb-1.5">
                 <Building2 className="w-3.5 h-3.5" />
                 {{ ar: "المؤسسات الشريكة", fr: "Centre de Formation Partenaire", en: "Partner Training Center" }[lang]}
@@ -223,12 +221,12 @@ export default function AdminCentersPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5 md:col-span-2">
                   <Label htmlFor="name" className="text-xs font-bold text-foreground">{{ ar: "اسم المركز الرسمي", fr: "Dénomination officielle du centre", en: "Official Center Name" }[lang]} *</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Institut Supérieur des Métiers Numériques" required className="bg-neutral-50 border-border text-sm focus:bg-white" />
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={{ ar: "مثال: المعهد العالي للمهن الرقمية", fr: "ex. Institut Supérieur des Métiers Numériques", en: "e.g. Higher Institute of Digital Professions" }[lang]} required className="bg-neutral-50 border-border text-sm focus:bg-white" />
                 </div>
 
                 <div className="space-y-1.5 md:col-span-2">
                   <Label htmlFor="description" className="text-xs font-bold text-foreground">{{ ar: "نبذة عن التجهيزات والاعتماد", fr: "Équipements et accréditation", en: "Equipment & accreditation" }[lang]}</Label>
-                  <Textarea id="description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Salles informatiques équipées, laboratoires de langues, agrément ministère..." className="bg-neutral-50 border-border text-xs focus:bg-white resize-none" />
+                  <Textarea id="description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={{ ar: "قاعات إعلام آلي مجهزة، مخابر لغات، اعتماد وزاري...", fr: "Salles informatiques équipées, laboratoires de langues, agrément ministère...", en: "Equipped computer rooms, language labs, ministry accreditation..." }[lang]} className="bg-neutral-50 border-border text-xs focus:bg-white resize-none" />
                 </div>
 
                 <div className="space-y-1.5">
@@ -258,8 +256,8 @@ export default function AdminCentersPage() {
                 <Button type="button" variant="outline" onClick={() => { setIsOpen(false); setEditingCenter(null); }} className="text-xs">
                   {{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                 </Button>
-                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || !name.trim()} className="bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs px-5">
-                  {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || !name.trim()} className="bg-primary hover:bg-primary/90 text-white font-bold text-xs px-5">
+                  {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
                   {{ ar: "حفظ البيانات", fr: "Enregistrer le centre", en: "Save Center" }[lang]}
                 </Button>
               </div>
@@ -307,29 +305,25 @@ export default function AdminCentersPage() {
                   </div>
 
                   {/* Aggregated stats grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                    <div className="rounded-lg bg-violet-50 border border-violet-100 p-3">
-                      <div className="flex items-center gap-1.5 text-violet-600 text-[10px] font-bold uppercase tracking-wider mb-1"><Users className="w-3 h-3" />{{ ar: "مدربات", fr: "Coaches", en: "Coaches" }[lang]}</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                    <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-3">
+                      <div className="flex items-center gap-1.5 text-emerald-600 text-xs font-bold uppercase tracking-wider mb-1"><Users className="w-3 h-3" />{{ ar: "مدربات", fr: "Coaches", en: "Coaches" }[lang]}</div>
                       <div className="text-lg font-black text-foreground">{center.stats.coachCount}</div>
                     </div>
                     <div className="rounded-lg bg-blue-50 border border-blue-100 p-3">
-                      <div className="flex items-center gap-1.5 text-blue-600 text-[10px] font-bold uppercase tracking-wider mb-1"><BookOpen className="w-3 h-3" />{{ ar: "دورات", fr: "Formations", en: "Courses" }[lang]}</div>
+                      <div className="flex items-center gap-1.5 text-blue-600 text-xs font-bold uppercase tracking-wider mb-1"><BookOpen className="w-3 h-3" />{{ ar: "دورات", fr: "Formations", en: "Courses" }[lang]}</div>
                       <div className="text-lg font-black text-foreground">{center.stats.courseCount}<span className="text-xs text-muted-foreground font-medium"> / {center.stats.publishedCourseCount} {{ ar: "منشورة", fr: "publiées", en: "published" }[lang]}</span></div>
                     </div>
                     <div className="rounded-lg bg-cyan-50 border border-cyan-100 p-3">
-                      <div className="flex items-center gap-1.5 text-cyan-600 text-[10px] font-bold uppercase tracking-wider mb-1"><GraduationCap className="w-3 h-3" />{{ ar: "طالبات", fr: "Étudiantes", en: "Students" }[lang]}</div>
+                      <div className="flex items-center gap-1.5 text-cyan-600 text-xs font-bold uppercase tracking-wider mb-1"><GraduationCap className="w-3 h-3" />{{ ar: "طالبات", fr: "Étudiantes", en: "Students" }[lang]}</div>
                       <div className="text-lg font-black text-foreground">{center.stats.studentCount}</div>
-                    </div>
-                    <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-3">
-                      <div className="flex items-center gap-1.5 text-emerald-600 text-[10px] font-bold uppercase tracking-wider mb-1"><Wallet className="w-3 h-3" />{{ ar: "الإيرادات", fr: "Revenus", en: "Revenue" }[lang]}</div>
-                      <div className="text-lg font-black text-foreground">{fmtMoney(center.stats.totalRevenue)}</div>
                     </div>
                   </div>
 
                   <div className="flex justify-between items-center pt-3 border-t border-border">
                     <button
                       onClick={() => setExpandedId(isExpanded ? null : center.id)}
-                      className="flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:text-violet-800"
+                      className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800"
                     >
                       <BarChart3 className="w-3.5 h-3.5" />
                       {{ ar: "تحليل مفصل", fr: "Analyse détaillée", en: "Detailed analysis" }[lang]}
@@ -363,18 +357,17 @@ export default function AdminCentersPage() {
                             {analysis.coaches.map((coach) => (
                               <div key={coach.id} className="flex items-center justify-between gap-3 p-3 bg-white border border-border rounded-lg">
                                 <div className="flex items-center gap-3 min-w-0">
-                                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 bg-violet-600">
+                                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 bg-emerald-600">
                                     {coach.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
                                   </div>
                                   <div className="min-w-0">
                                     <p className="text-xs font-bold text-foreground truncate">{coach.name}</p>
-                                    <p className="text-[10px] text-muted-foreground truncate">{coach.email}</p>
+                                    <p className="text-xs text-muted-foreground truncate">{coach.email}</p>
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-4 text-[10px] text-muted-foreground shrink-0">
+                                <div className="flex items-center gap-4 text-xs text-muted-foreground shrink-0">
                                   <span className="flex items-center gap-1"><BookOpen className="w-3 h-3" />{coach.courseCount}</span>
                                   <span className="flex items-center gap-1"><GraduationCap className="w-3 h-3" />{coach.studentCount}</span>
-                                  <span className="font-bold text-emerald-700">{fmtMoney(coach.revenue)}</span>
                                   <button
                                     onClick={() => assignMutation.mutate({ coachId: coach.id, centerId: null })}
                                     disabled={assignMutation.isPending}
@@ -413,7 +406,7 @@ export default function AdminCentersPage() {
                                 assignMutation.mutate({ coachId, centerId: center.id });
                                 setAssignCoachId((s) => ({ ...s, [center.id]: "" }));
                               }}
-                              className="gap-1.5 bg-black hover:bg-black/90 text-white text-xs font-bold"
+                              className="gap-1.5 bg-primary hover:bg-primary/90 text-white text-xs font-bold"
                             >
                               <UserPlus className="w-3.5 h-3.5" />
                               {{ ar: "إضافة", fr: "Affilier", en: "Affiliate" }[lang]}
@@ -451,7 +444,7 @@ export default function AdminCentersPage() {
               disabled={deleteMutation.isPending}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
               {{ ar: "حذف", fr: "Supprimer", en: "Delete" }[lang]}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -1,6 +1,11 @@
 const { Pool } = require('pg');
+if (!process.env.DATABASE_URL) {
+  console.error("Définissez DATABASE_URL avant de lancer ce script.");
+  process.exit(1);
+}
+
 const pool = new Pool({
-  connectionString: 'postgresql://neondb_owner:npg_9uXMe4xpLZoC@ep-spring-mode-ba1olrfk-pooler.c-8.eu-central-1.aws.neon.tech/neondb?sslmode=require'
+  connectionString: process.env.DATABASE_URL
 });
 
 async function run() {

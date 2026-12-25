@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, like, sql, count } from "drizzle-orm";
-import { db, coursesTable, usersTable, enrollmentsTable, lessonsTable, purchasesTable, chaptersTable, certificateTemplatesTable, auditLogsTable, type FinalExam } from "@workspace/db";
+import { db, coursesTable, usersTable, enrollmentsTable, lessonsTable, chaptersTable, certificateTemplatesTable, auditLogsTable, type FinalExam } from "@workspace/db";
 import {
   GetCoursesQueryParams,
   CreateCourseBody,
@@ -9,7 +9,8 @@ import {
   UpdateCourseBody,
   DeleteCourseParams,
 } from "@workspace/api-zod";
-import { requireAuth, requireRole, JWT_SECRET, type AuthenticatedRequest } from "../middlewares/auth";
+import { courseAccess, hideContent } from "../lib/courseAccess";
+import { requireAuth, requireRole, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -27,8 +28,8 @@ function formatCourse(course: typeof coursesTable.$inferSelect, coachName: strin
     enrollmentCount,
     durationHours: course.durationHours ?? null,
     level: course.level,
-    isFree: course.isFree,
-    price: course.price ?? "0",
+    isFree: true,
+    price: "0",
     currency: course.currency ?? "DZD",
     language: course.language ?? "fr",
     tags: course.tags ?? [],
@@ -102,7 +103,7 @@ router.post("/courses", requireRole("coach"), async (req: AuthenticatedRequest, 
 
   const [course] = await db
     .insert(coursesTable)
-    .values({ ...parsed.data, coachId: req.user.id })
+    .values({ ...parsed.data, isFree: true, price: "0", coachId: req.user.id, isPublished: req.user.role === "admin" })
     .returning();
 
   try {
@@ -112,7 +113,7 @@ router.post("/courses", requireRole("coach"), async (req: AuthenticatedRequest, 
       entity: "course",
       entityId: course.id,
       details: { title: course.title, category: course.category, price: course.price },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -217,6 +218,10 @@ router.get("/courses/:id", async (req: AuthenticatedRequest, res): Promise<void>
 
   if (!row) { res.status(404).json({ error: "Course not found" }); return; }
 
+  const { isStaff, isEnrolled } = await courseAccess(req, row.course);
+  if (!row.course.isPublished && !isStaff && !isEnrolled) { res.status(404).json({ error: "Course not found" }); return; }
+  const canSeeContent = isStaff || isEnrolled;
+
   // Order by the lesson's chapter position first (chapterless lessons sort last),
   // then by the lesson's own order within that chapter — a flat "order by lessons.order"
   // alone breaks whenever chapters each restart their lesson numbering at 1.
@@ -228,41 +233,11 @@ router.get("/courses/:id", async (req: AuthenticatedRequest, res): Promise<void>
     .orderBy(sql`coalesce(${chaptersTable.order}, 2147483647)`, lessonsTable.order)
     .then((rows) => rows.map((r) => r.lesson));
 
-  let isEnrolled = false;
-  let isPurchased = false;
-  let canSeeExamAnswers = false;
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    const token = authHeader.slice(7);
-    try {
-      const jwt = await import("jsonwebtoken");
-      const payload = jwt.verify(token, JWT_SECRET) as unknown as { sub: number };
-      const [enrollment] = await db
-        .select({ id: enrollmentsTable.id })
-        .from(enrollmentsTable)
-        .where(and(eq(enrollmentsTable.userId, payload.sub), eq(enrollmentsTable.courseId, params.data.id)));
-      isEnrolled = !!enrollment;
-      const [purchase] = await db
-        .select({ id: purchasesTable.id })
-        .from(purchasesTable)
-        .where(and(eq(purchasesTable.userId, payload.sub), eq(purchasesTable.courseId, params.data.id)));
-      isPurchased = !!purchase;
-      // The final exam's correct answers must never reach students (or anyone but the
-      // owning coach / an admin) — everyone else only sees `hasFinalExam` from formatCourse.
-      if (payload.sub === row.course.coachId) {
-        canSeeExamAnswers = true;
-      } else {
-        const [requester] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, payload.sub));
-        canSeeExamAnswers = requester?.role === "admin";
-      }
-    } catch { /* unauthenticated */ }
-  }
-
   const formatted = formatCourse(row.course, row.coach.name, row.enrollmentCount);
   res.json({
     ...formatted,
-    ...(canSeeExamAnswers ? { finalExam: row.course.finalExam ?? null } : {}),
-    lessons: lessons.map((l) => ({
+    ...(isStaff ? { finalExam: row.course.finalExam ?? null } : {}),
+    lessons: lessons.map((l) => (canSeeContent ? l : hideContent(l))).map((l) => ({
       id: l.id,
       courseId: l.courseId,
       title: l.title,
@@ -275,7 +250,7 @@ router.get("/courses/:id", async (req: AuthenticatedRequest, res): Promise<void>
       quizData: l.quizData ?? null,
     })),
     isEnrolled,
-    isPurchased,
+    isPurchased: false,
     lessonCount: lessons.length,
   });
 });
@@ -298,7 +273,7 @@ router.patch("/courses/:id", requireRole("coach"), async (req: AuthenticatedRequ
 
   const [updated] = await db
     .update(coursesTable)
-    .set(parsed.data)
+    .set({ ...parsed.data, isFree: true, price: "0" })
     .where(eq(coursesTable.id, params.data.id))
     .returning();
 
@@ -309,7 +284,7 @@ router.patch("/courses/:id", requireRole("coach"), async (req: AuthenticatedRequ
       entity: "course",
       entityId: updated.id,
       details: { title: updated.title, changes: Object.keys(parsed.data) },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -344,7 +319,7 @@ router.delete("/courses/:id", requireRole("coach"), async (req: AuthenticatedReq
       entity: "course",
       entityId: params.data.id,
       details: { title: course.title },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {

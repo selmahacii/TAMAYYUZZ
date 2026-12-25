@@ -9,6 +9,7 @@ import {
   UpdateLessonBody,
   DeleteLessonParams,
 } from "@workspace/api-zod";
+import { courseAccess, hideContent } from "../lib/courseAccess";
 import { requireRole, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -33,13 +34,18 @@ router.get("/courses/:id/lessons", async (req, res): Promise<void> => {
   const params = GetCourseLessonsParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid course ID" }); return; }
 
+  const [course] = await db.select().from(coursesTable).where(eq(coursesTable.id, params.data.id));
+  const access = course ? await courseAccess(req, course) : null;
+  const allowed = !!access && (access.isStaff || access.isEnrolled);
+  if (!course || (!course.isPublished && !allowed)) { res.status(404).json({ error: "Course not found" }); return; }
+
   const lessons = await db
     .select()
     .from(lessonsTable)
     .where(eq(lessonsTable.courseId, params.data.id))
     .orderBy(lessonsTable.order);
 
-  res.json(lessons.map(formatLesson));
+  res.json(lessons.map((l) => formatLesson(allowed ? l : hideContent(l))));
 });
 
 router.post("/courses/:id/lessons", requireRole("coach"), async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -85,7 +91,7 @@ router.post("/courses/:id/lessons", requireRole("coach"), async (req: Authentica
       entity: "lesson",
       entityId: lesson.id,
       details: { courseId: params.data.id, title: lesson.title, type: lesson.type },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -140,7 +146,7 @@ router.patch("/courses/:id/lessons/:lessonId", requireRole("coach"), async (req:
       entity: "lesson",
       entityId: updated.id,
       details: { courseId: params.data.id, title: updated.title },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -168,7 +174,7 @@ router.delete("/courses/:id/lessons/:lessonId", requireRole("coach"), async (req
       entity: "lesson",
       entityId: params.data.lessonId,
       details: { courseId: params.data.id },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {

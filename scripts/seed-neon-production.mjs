@@ -2,6 +2,11 @@ import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const pg = require("../lib/db/node_modules/pg");
 const bcrypt = require("../artifacts/api-server/node_modules/bcrypt");
+if (!process.env.ACCOUNT_PASSWORD) {
+  console.error("Définissez ACCOUNT_PASSWORD (mot de passe du compte) avant de lancer ce script.");
+  process.exit(1);
+}
+
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -27,10 +32,10 @@ async function query(text, params) {
 
 console.log("Connected to Neon DB via Pool. Starting complete production seed...");
 
-const passwordHash = await bcrypt.hash("Password123!", 10);
-const passAdmin = await bcrypt.hash("Admin@2026!", 10);
-const passCoach = await bcrypt.hash("Coach123!", 10);
-const passStudent = await bcrypt.hash("Student123!", 10);
+const passwordHash = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
+const passAdmin = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
+const passCoach = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
+const passStudent = await bcrypt.hash(process.env.ACCOUNT_PASSWORD, 10);
 
 // 1. Clear existing data
 await query(`

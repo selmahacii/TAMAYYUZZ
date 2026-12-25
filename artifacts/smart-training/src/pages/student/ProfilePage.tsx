@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n";
 import { StudentLayout } from "@/components/student/StudentLayout";
 import { Button } from "@/components/ui/button";
+import { ChangePassword } from "@/components/shared/ChangePassword";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -100,7 +101,7 @@ export default function StudentProfilePage() {
                 {(editing ? form.avatarUrl : profile?.avatarUrl) ? (
                   <img src={editing ? form.avatarUrl : profile!.avatarUrl!} alt="" className="w-20 h-20 rounded-2xl object-cover border border-border" />
                 ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-black flex items-center justify-center">
+                  <div className="w-20 h-20 rounded-2xl bg-primary flex items-center justify-center">
                     <User className="w-10 h-10 text-white" />
                   </div>
                 )}
@@ -108,7 +109,7 @@ export default function StudentProfilePage() {
                   <>
                     <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarFile} />
                     <button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadMutation.isPending}
-                      className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-black text-white flex items-center justify-center border-2 border-white shadow-sm">
+                      className="absolute -bottom-1.5 -end-1.5 w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center border-2 border-white shadow-sm">
                       {uploadMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                     </button>
                   </>
@@ -120,11 +121,11 @@ export default function StudentProfilePage() {
                     <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={{ ar: "الاسم", fr: "Votre nom", en: "Your name" }[lang]} />
                     <Textarea value={form.bio} onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))} placeholder={{ ar: "أخبرينا عن نفسك...", fr: "Parlez-nous de vous...", en: "Tell us about yourself..." }[lang]} rows={3} />
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={save} disabled={updateMutation.isPending} className="bg-black hover:bg-black/90 text-white font-bold">
-                        <Check className="w-4 h-4 mr-1" />{{ ar: "حفظ", fr: "Enregistrer", en: "Save" }[lang]}
+                      <Button size="sm" onClick={save} disabled={updateMutation.isPending} className="bg-primary hover:bg-primary/90 text-white font-bold">
+                        <Check className="w-4 h-4 me-1" />{{ ar: "حفظ", fr: "Enregistrer", en: "Save" }[lang]}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
-                        <X className="w-4 h-4 mr-1" />{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
+                        <X className="w-4 h-4 me-1" />{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                       </Button>
                     </div>
                   </div>
@@ -178,7 +179,7 @@ export default function StudentProfilePage() {
                         type="button"
                         onClick={() => toggleInterest(cat)}
                         className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
-                          interests.includes(cat) ? "bg-black text-white border-black" : "bg-white text-foreground border-border hover:border-black"
+                          interests.includes(cat) ? "bg-primary text-white border-primary" : "bg-white text-foreground border-border hover:border-primary"
                         }`}
                       >
                         {cat}
@@ -190,15 +191,15 @@ export default function StudentProfilePage() {
             ) : (
               <div className="space-y-3">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "مجال الدراسة", fr: "Domaine d'études", en: "Field of study" }[lang]}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "مجال الدراسة", fr: "Domaine d'études", en: "Field of study" }[lang]}</span>
                   <p className="text-sm text-foreground">{profile?.domain || { ar: "غير محدد بعد", fr: "Non précisé", en: "Not set yet" }[lang]}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">{{ ar: "الاهتمامات", fr: "Centres d'intérêt", en: "Interests" }[lang]}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">{{ ar: "الاهتمامات", fr: "Centres d'intérêt", en: "Interests" }[lang]}</span>
                   {profile?.interests && profile.interests.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {profile.interests.map((cat) => (
-                        <span key={cat} className="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-100">{cat}</span>
+                        <span key={cat} className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">{cat}</span>
                       ))}
                     </div>
                   ) : (
@@ -227,6 +228,8 @@ export default function StudentProfilePage() {
               </div>
             </div>
           </div>
+
+          <ChangePassword />
         </div>
       )}
     </StudentLayout>

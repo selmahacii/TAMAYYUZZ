@@ -63,8 +63,8 @@ const typeConfig: Record<string, { label: Record<string, string>; icon: React.Re
   article: {
     label: { ar: "مقالة", fr: "Article", en: "Article" },
     icon: <FileText className="w-3.5 h-3.5" />,
-    color: "text-purple-700 border-purple-100",
-    bg: "bg-purple-50/50"
+    color: "text-emerald-700 border-emerald-100",
+    bg: "bg-emerald-50/50"
   },
 };
 
@@ -155,7 +155,7 @@ export default function AdminAnnouncementsPage() {
         setIsOpen(false);
         fetchItems();
       } else {
-        throw new Error("Failed to create announcement");
+        throw new Error(({ ar: "تعذر إنشاء الإعلان", fr: "Échec de la création de l'annonce", en: "Failed to create announcement" }[lang]));
       }
     } catch (err: any) {
       toast({ title: err.message, variant: "destructive" });
@@ -170,7 +170,7 @@ export default function AdminAnnouncementsPage() {
       toast({ title: { ar: "تمت الموافقة", fr: "Approuvé", en: "Approved" }[lang] });
       fetchItems();
     } else {
-      toast({ title: "Erreur", variant: "destructive" });
+      toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
     }
   };
 
@@ -192,7 +192,7 @@ export default function AdminAnnouncementsPage() {
         setItems((prev) => prev.filter((item) => item.id !== id));
       }
     } catch (err) {
-      toast({ title: "Erreur", variant: "destructive" });
+      toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
     } finally {
       setDeleting(false);
       setPendingDelete(null);
@@ -205,7 +205,7 @@ export default function AdminAnnouncementsPage() {
       subtitle={{ ar: "إدارة الإعلانات وإشهارات المدربين", fr: "Gérer les annonces et publicités des coachs", en: "Manage platform announcements and coach ads" }[lang]}
     >
       <div className="flex justify-end mb-6">
-        <Button onClick={handleOpenAdd} className="flex items-center gap-2 bg-black hover:bg-black/90 text-white font-bold shadow-sm">
+        <Button onClick={handleOpenAdd} className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold shadow-sm">
           <Plus className="w-4 h-4" />
           {{ ar: "إنشاء إعلان", fr: "Créer une annonce", en: "Create Announcement" }[lang]}
         </Button>
@@ -239,18 +239,18 @@ export default function AdminAnnouncementsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <span className="font-bold text-foreground text-sm">{item.title}</span>
-                      <Badge variant="secondary" className="capitalize text-[10px]">
+                      <Badge variant="secondary" className="capitalize text-xs">
                         {tc.label[lang]}
                       </Badge>
                       {!item.isApproved && (
-                        <Badge variant="outline" className="border-amber-100 text-amber-700 bg-amber-50 text-[10px]">
+                        <Badge variant="outline" className="border-amber-100 text-amber-700 bg-amber-50 text-xs">
                           {{ ar: "في انتظار الموافقة", fr: "En attente d'approbation", en: "Pending approval" }[lang]}
                         </Badge>
                       )}
                       {item.isPinned && <Pin className="w-3 h-3 text-amber-600 fill-amber-600" />}
                     </div>
                     <p className="text-muted-foreground text-xs font-medium line-clamp-1 leading-relaxed">{item.content}</p>
-                    <div className="flex items-center gap-3 mt-1.5 text-[10px] text-muted-foreground font-semibold">
+                    <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground font-semibold">
                       <span className="text-neutral-800">{item.authorName}</span>
                       <span>•</span>
                       <span>{new Date(item.createdAt).toLocaleDateString()}</span>
@@ -317,7 +317,7 @@ export default function AdminAnnouncementsPage() {
             
             {/* Type selector buttons */}
             <div className="space-y-1.5">
-              <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+              <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                 {{ ar: "النوع", fr: "Type de diffusion", en: "Broadcast Type" }[lang]}
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -334,7 +334,7 @@ export default function AdminAnnouncementsPage() {
                             ? "bg-blue-50 border-blue-500 text-blue-700"
                             : t === "ad"
                             ? "bg-amber-50 border-amber-500 text-amber-700"
-                            : "bg-purple-50 border-purple-500 text-purple-700"
+                            : "bg-emerald-50 border-emerald-500 text-emerald-700"
                           : "bg-white border-border text-muted-foreground hover:bg-muted"
                       }`}
                     >
@@ -347,7 +347,7 @@ export default function AdminAnnouncementsPage() {
 
             {/* Title */}
             <div className="space-y-1">
-              <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+              <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                 {{ ar: "العنوان", fr: "Titre de l'annonce", en: "Title" }[lang]} *
               </label>
               <Input
@@ -361,7 +361,7 @@ export default function AdminAnnouncementsPage() {
 
             {/* Content */}
             <div className="space-y-1">
-              <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+              <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                 {{ ar: "المحتوى", fr: "Contenu", en: "Content" }[lang]} *
               </label>
               <Textarea
@@ -376,7 +376,7 @@ export default function AdminAnnouncementsPage() {
 
             {/* Image URL */}
             <div className="space-y-1">
-              <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+              <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                 {{ ar: "رابط الصورة (اختياري)", fr: "URL de l'image (optionnel)", en: "Image URL (optional)" }[lang]}
               </label>
               <Input
@@ -389,7 +389,7 @@ export default function AdminAnnouncementsPage() {
 
             {/* Expiration Date */}
             <div className="space-y-1">
-              <label className="font-bold text-foreground text-[10px] uppercase tracking-wider block">
+              <label className="font-bold text-foreground text-xs uppercase tracking-wider block">
                 {{ ar: "تاريخ الانتهاء (اختياري)", fr: "Date d'expiration (optionnel)", en: "Expiry Date (optional)" }[lang]}
               </label>
               <Input
@@ -404,8 +404,8 @@ export default function AdminAnnouncementsPage() {
               <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="flex-1 border-border text-foreground">
                 {{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
               </Button>
-              <Button type="submit" disabled={creating} className="flex-1 bg-black hover:bg-black/90 text-white font-bold">
-                {creating && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              <Button type="submit" disabled={creating} className="flex-1 bg-primary hover:bg-primary/90 text-white font-bold">
+                {creating && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
                 {{ ar: "إنشاء", fr: "Créer", en: "Create" }[lang]}
               </Button>
             </div>
@@ -434,7 +434,7 @@ export default function AdminAnnouncementsPage() {
               disabled={deleting}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
               {{ ar: "حذف", fr: "Supprimer", en: "Delete" }[lang]}
             </AlertDialogAction>
           </AlertDialogFooter>

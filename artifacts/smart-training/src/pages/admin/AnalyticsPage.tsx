@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useI18n } from "@/i18n";
-import { TrendingUp, Users, BookOpen, Award, ShoppingBag, BarChart3 } from "lucide-react";
+import { Users, BookOpen, Award, BarChart3 } from "lucide-react";
 
 interface ReportData {
   enrollmentsByMonth: { month: string; count: number }[];
-  revenueByMonth: { month: string; revenue: string }[];
-  topCourses: { courseId: number; title: string; enrollmentCount: number; revenue: string }[];
+  topCourses: { courseId: number; title: string; enrollmentCount: number; }[];
   categoryDistribution: { category: string; count: number }[];
   userGrowth: { month: string; count: number }[];
 }
@@ -43,7 +42,7 @@ function StatCard({ title, value, sub, icon, color, chartData }: { title: string
           <span style={{ color }}>{icon}</span>
         </div>
       </div>
-      <div className="text-2xl font-black text-foreground" style={{ fontFamily: "Cairo, sans-serif" }}>{value}</div>
+      <div className="text-2xl font-black text-foreground">{value}</div>
       {sub && <div className="text-xs text-muted-foreground/60 mt-0.5">{sub}</div>}
       {chartData && chartData.length > 1 && <MiniChart data={chartData} color={color} />}
     </div>
@@ -79,7 +78,6 @@ export default function AdminAnalyticsPage() {
       .then((r) => r.json()).then(setReports).finally(() => setLoading(false));
   }, []);
 
-  const totalRevenue = (reports?.revenueByMonth ?? []).reduce((s, d) => s + parseFloat(d.revenue), 0);
   const totalEnrollments = (reports?.enrollmentsByMonth ?? []).reduce((s, d) => s + d.count, 0);
   const totalUsers = (reports?.userGrowth ?? []).reduce((s, d) => s + d.count, 0);
   const maxCategory = Math.max(...(reports?.categoryDistribution ?? []).map((c) => c.count), 1);
@@ -87,7 +85,7 @@ export default function AdminAnalyticsPage() {
   const maxCourse = Math.max(...(reports?.topCourses ?? []).map((c) => c.enrollmentCount), 1);
   const totalCourseEnroll = (reports?.topCourses ?? []).reduce((s, c) => s + c.enrollmentCount, 0);
 
-  const PALETTE = ["#6d28d9", "#f59e0b", "#10b981", "#3b82f6", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#84cc16"];
+  const PALETTE = ["#0c3b2e", "#d4af37", "#2f8f6b", "#8a6a1f", "#8cc4ac"];
 
   return (
     <AdminLayout
@@ -95,18 +93,15 @@ export default function AdminAnalyticsPage() {
       subtitle={{ ar: "نظرة معمّقة على أداء المنصة", fr: "Vue approfondie des performances de la plateforme", en: "Deep platform performance insights" }[lang]}
     >
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {Array.from({ length: 8 }).map((_, i) => <div key={i} className="bg-muted shadow-2xs rounded-2xl h-32 animate-pulse" />)}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="bg-muted shadow-2xs rounded-2xl h-32 animate-pulse" />)}
         </div>
       ) : (
         <>
           {/* KPI cards with sparklines */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <StatCard title={{ ar: "إجمالي الإيرادات", fr: "Revenu total", en: "Total Revenue" }[lang]}
-              value={`${totalRevenue.toLocaleString("fr-DZ")} DZD`} icon={<TrendingUp className="w-4 h-4" />} color="#f59e0b"
-              chartData={reports?.revenueByMonth.map(d => Math.round(parseFloat(d.revenue)))} />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <StatCard title={{ ar: "الإنتساب", fr: "Total inscriptions", en: "Enrollments" }[lang]}
-              value={totalEnrollments.toLocaleString()} icon={<BookOpen className="w-4 h-4" />} color="#6d28d9"
+              value={totalEnrollments.toLocaleString()} icon={<BookOpen className="w-4 h-4" />} color="#0c3b2e"
               chartData={reports?.enrollmentsByMonth.map(d => d.count)} />
             <StatCard title={{ ar: "نمو المستخدمين", fr: "Croissance utilisateurs", en: "User Growth" }[lang]}
               value={totalUsers.toLocaleString()} icon={<Users className="w-4 h-4" />} color="#10b981"
@@ -117,29 +112,10 @@ export default function AdminAnalyticsPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-            {/* Revenue by month */}
-            <div className="bg-white border border-border shadow-sm rounded-2xl p-5">
-              <h3 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-amber-400" />
-                {{ ar: "الإيرادات الشهرية (DZD)", fr: "Revenus mensuels (DZD)", en: "Monthly Revenue (DZD)" }[lang]}
-              </h3>
-              {!reports?.revenueByMonth.length ? (
-                <div className="text-center py-8 text-muted-foreground/60 text-sm">{{ ar: "لا توجد بيانات", fr: "Pas de données", en: "No data" }[lang]}</div>
-              ) : (
-                <div className="space-y-2">
-                  {reports.revenueByMonth.slice(-6).map((d) => (
-                    <HBar key={d.month} label={d.month} value={Math.round(parseFloat(d.revenue))}
-                      max={Math.max(...reports.revenueByMonth.map(x => parseFloat(x.revenue)), 1)}
-                      total={totalRevenue} color="#f59e0b" />
-                  ))}
-                </div>
-              )}
-            </div>
-
             {/* Enrollments by month */}
-            <div className="bg-white border border-border shadow-sm rounded-2xl p-5">
+            <div className="lg:col-span-2 bg-white border border-border shadow-sm rounded-2xl p-5">
               <h3 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
-                <Users className="w-4 h-4 text-violet-400" />
+                <Users className="w-4 h-4 text-emerald-400" />
                 {{ ar: "الإنتساب الشهري", fr: "Inscriptions par mois", en: "Monthly Enrollments" }[lang]}
               </h3>
               {!reports?.enrollmentsByMonth.length ? (
@@ -149,7 +125,7 @@ export default function AdminAnalyticsPage() {
                   {reports.enrollmentsByMonth.slice(-6).map((d) => (
                     <HBar key={d.month} label={d.month} value={d.count}
                       max={Math.max(...reports.enrollmentsByMonth.map(x => x.count), 1)}
-                      total={totalEnrollments} color="#6d28d9" />
+                      total={totalEnrollments} color="#0c3b2e" />
                   ))}
                 </div>
               )}
@@ -168,7 +144,6 @@ export default function AdminAnalyticsPage() {
                   {reports.topCourses.map((c, i) => (
                     <div key={c.courseId}>
                       <HBar label={c.title} value={c.enrollmentCount} max={maxCourse} total={totalCourseEnroll} color={PALETTE[i % PALETTE.length]} />
-                      <div className="text-xs text-amber-600/80 mt-0.5">{parseFloat(c.revenue).toLocaleString("fr-DZ")} DZD</div>
                     </div>
                   ))}
                 </div>

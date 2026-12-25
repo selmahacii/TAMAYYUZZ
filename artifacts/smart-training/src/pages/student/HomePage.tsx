@@ -8,7 +8,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
 import { StudentLayout } from "@/components/student/StudentLayout";
-import { TamayuzDigitalLogo } from "@/components/shared/TamayuzDigitalLogo";
+import { LogoMark } from "@/components/shared/Logo";
 import {
   FlagDZ, FlagSA, FlagEG, FlagMA, FlagTN, FlagKW, FlagJO,
   EducationalPillarIcon, HumanPillarIcon, ProfessionalPillarIcon, LibraryPillarIcon,
@@ -39,8 +39,8 @@ export default function StudentHomePage() {
     {
       title: {
         ar: "مرحباً بك في منصة التميز الرقمي",
-        fr: "Bienvenue sur la Plateforme Numérique Tamayuz",
-        en: "Welcome to the Digital Tamayuz Platform",
+        fr: "Bienvenue sur Tamayyuz",
+        en: "Welcome to Tamayyuz",
       },
       subtitle: {
         ar: "منصة عربية رائدة في المعرفة والتعلم والتوجيه،\nلنبني معاً مستقبلاً أكثر تميزاً",
@@ -246,13 +246,11 @@ export default function StudentHomePage() {
             <div key={activeSlide} className="flex-1 text-center max-w-xl mx-auto order-1 lg:order-2 animate-in fade-in duration-300">
               <h1
                 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight mb-3"
-                style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
                 {heroSlides[activeSlide].title[lang]}
               </h1>
               <p
                 className="text-white/85 text-xs sm:text-sm lg:text-base leading-relaxed mb-6 font-medium max-w-lg mx-auto whitespace-pre-line"
-                style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
                 {heroSlides[activeSlide].subtitle[lang]}
               </p>
@@ -260,10 +258,9 @@ export default function StudentHomePage() {
               <button
                 onClick={() => setLocation(heroSlides[activeSlide].href)}
                 className="inline-flex items-center gap-2 px-7 py-2.5 rounded-xl bg-[#c59336] hover:bg-[#b5832a] active:bg-[#a07221] text-white font-bold text-sm sm:text-base shadow-md transition-all hover:scale-103 cursor-pointer"
-                style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
                 <span>{heroSlides[activeSlide].cta[lang]}</span>
-                <span className="text-base font-mono">{isRTL ? "←" : "→"}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
 
               {/* 4 Interactive Carousel Pagination Indicator Dots */}
@@ -272,6 +269,7 @@ export default function StudentHomePage() {
                   <button
                     key={idx}
                     type="button"
+                    data-compact
                     onClick={() => setActiveSlide(idx)}
                     aria-label={`Slide ${idx + 1}`}
                     className={`h-2 rounded-full transition-all cursor-pointer ${
@@ -288,7 +286,6 @@ export default function StudentHomePage() {
             <div className={`hidden xl:flex flex-col items-center justify-center text-center px-6 py-4 rounded-xl bg-black/20 border border-[#d4af37]/30 shrink-0 ${isRTL ? "order-3" : "order-3"}`}>
               <p
                 className="text-[#e5b858] font-black text-xl lg:text-2xl leading-relaxed"
-                style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
                 {{
                   ar: "معرفة اليوم ..",
@@ -298,7 +295,6 @@ export default function StudentHomePage() {
               </p>
               <p
                 className="text-[#e5b858] font-black text-xl lg:text-2xl leading-relaxed mt-0.5"
-                style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
                 {{
                   ar: "تصنع نجاح الغد",
@@ -309,7 +305,7 @@ export default function StudentHomePage() {
               {/* Elegant curve divider */}
               <div className="w-32 h-0.5 bg-gradient-to-r from-transparent via-[#d4af37]/60 to-transparent my-3" />
               <div className="w-12 h-12 rounded-full bg-white/10 border border-[#d4af37]/40 flex items-center justify-center p-1.5 shadow-inner">
-                <TamayuzDigitalLogo showText={false} light={true} className="w-8 h-8" />
+                <LogoMark light className="w-10 h-10" />
               </div>
             </div>
           </div>
@@ -321,7 +317,7 @@ export default function StudentHomePage() {
             {/* Title with Globe Icon */}
             <div className="flex items-center gap-2 text-neutral-800 font-bold text-xs sm:text-sm min-w-0">
               <Globe className="w-4 h-4 text-[#0c3b2e] shrink-0" />
-              <span className="leading-snug" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+              <span className="leading-snug">
                 {{
                   ar: "اختر بلدك لعرض المحتوى المناسب",
                   fr: "Sélectionnez votre pays pour afficher le contenu adapté",
@@ -343,7 +339,6 @@ export default function StudentHomePage() {
                         ? "bg-[#0c3b2e] text-white shadow-xs border border-[#0c3b2e]"
                         : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200/70 border border-neutral-200/60"
                     }`}
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                   >
                     <span>{c.name[lang]}</span>
                     {c.flag}
@@ -368,10 +363,10 @@ export default function StudentHomePage() {
                       <GraduationCap className="w-4 h-4" />
                     </div>
                   </div>
-                  <h3 className="font-extrabold text-[#0c3b2e] text-base mb-1" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <h3 className="font-extrabold text-[#0c3b2e] text-base mb-1">
                     {{ ar: "التميز التعليمي", fr: "Excellence Académique", en: "Educational Excellence" }[lang]}
                   </h3>
-                  <p className="text-neutral-600 text-xs font-medium mb-3" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <p className="text-neutral-600 text-xs font-medium mb-3">
                     {{ ar: "دروس ومحاضرات حسب بلدك", fr: "Cours et conférences selon votre pays", en: "Lectures tailored to your country" }[lang]}
                   </p>
                 </div>
@@ -380,7 +375,6 @@ export default function StudentHomePage() {
                   <button
                     onClick={() => setLocation("/student/courses?category=Technology")}
                     className="px-3 py-1.5 rounded-xl bg-[#1c75c8] hover:bg-[#165ea3] text-white text-xs font-bold shadow-2xs transition-transform hover:scale-102 flex items-center gap-1 cursor-pointer"
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                   >
                     <span>{{ ar: "استكشف الدورات", fr: "Explorer les cours", en: "Explore courses" }[lang]}</span>
                     <span>{isRTL ? "←" : "→"}</span>
@@ -397,10 +391,10 @@ export default function StudentHomePage() {
                       <Users className="w-4 h-4" />
                     </div>
                   </div>
-                  <h3 className="font-extrabold text-[#5c3710] text-base mb-1" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <h3 className="font-extrabold text-[#5c3710] text-base mb-1">
                     {{ ar: "التميز الإنساني", fr: "Excellence Humaine", en: "Human Excellence" }[lang]}
                   </h3>
-                  <p className="text-neutral-600 text-xs font-medium mb-3" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <p className="text-neutral-600 text-xs font-medium mb-3">
                     {{ ar: "تطوير الذات وبناء علاقات أفضل", fr: "Développement personnel et relations", en: "Self-growth & better relations" }[lang]}
                   </p>
                 </div>
@@ -409,7 +403,6 @@ export default function StudentHomePage() {
                   <button
                     onClick={() => setLocation("/student/courses?category=Personal%20Development")}
                     className="px-3 py-1.5 rounded-xl bg-[#b06f24] hover:bg-[#945c1c] text-white text-xs font-bold shadow-2xs transition-transform hover:scale-102 flex items-center gap-1 cursor-pointer"
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                   >
                     <span>{{ ar: "استكشف الدورات", fr: "Explorer les cours", en: "Explore courses" }[lang]}</span>
                     <span>{isRTL ? "←" : "→"}</span>
@@ -426,10 +419,10 @@ export default function StudentHomePage() {
                       <TrendingUp className="w-4 h-4" />
                     </div>
                   </div>
-                  <h3 className="font-extrabold text-[#0c3b2e] text-base mb-1" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <h3 className="font-extrabold text-[#0c3b2e] text-base mb-1">
                     {{ ar: "التميز المهني", fr: "Excellence Professionnelle", en: "Career Excellence" }[lang]}
                   </h3>
-                  <p className="text-neutral-600 text-xs font-medium mb-3" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <p className="text-neutral-600 text-xs font-medium mb-3">
                     {{ ar: "مهارات مهنية وتطوير مسار حياتك", fr: "Compétences et évolution de carrière", en: "Professional skills & career path" }[lang]}
                   </p>
                 </div>
@@ -438,7 +431,6 @@ export default function StudentHomePage() {
                   <button
                     onClick={() => setLocation("/student/courses?category=Entrepreneuriat")}
                     className="px-3 py-1.5 rounded-xl bg-[#1a7f4f] hover:bg-[#156a42] text-white text-xs font-bold shadow-2xs transition-transform hover:scale-102 flex items-center gap-1 cursor-pointer"
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                   >
                     <span>{{ ar: "استكشف الدورات", fr: "Explorer les cours", en: "Explore courses" }[lang]}</span>
                     <span>{isRTL ? "←" : "→"}</span>
@@ -451,14 +443,14 @@ export default function StudentHomePage() {
               <div className="bg-gradient-to-b from-[#fbf5ff] to-[#f1e2ff] border border-[#e4ccfc] rounded-2xl p-4 flex flex-col justify-between shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden group">
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
-                    <div className="w-9 h-9 rounded-full bg-[#6b3ca5] text-white flex items-center justify-center shadow-xs">
+                    <div className="w-9 h-9 rounded-full bg-[#0c3b2e] text-white flex items-center justify-center shadow-xs">
                       <BookOpen className="w-4 h-4" />
                     </div>
                   </div>
-                  <h3 className="font-extrabold text-[#3f1969] text-base mb-1" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <h3 className="font-extrabold text-[#3f1969] text-base mb-1">
                     {{ ar: "المكتبة الرقمية", fr: "Bibliothèque Numérique", en: "Digital Library" }[lang]}
                   </h3>
-                  <p className="text-neutral-600 text-xs font-medium mb-3" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <p className="text-neutral-600 text-xs font-medium mb-3">
                     {{ ar: "كتب ومصادر معرفية مختارة", fr: "Livres et ressources sélectionnées", en: "Selected books & knowledge resources" }[lang]}
                   </p>
                 </div>
@@ -466,8 +458,7 @@ export default function StudentHomePage() {
                 <div className="flex items-end justify-between mt-2 pt-2 border-t border-[#e4ccfc]/60">
                   <button
                     onClick={() => setLocation("/student/courses?type=ebooks")}
-                    className="px-3 py-1.5 rounded-xl bg-[#6b3ca5] hover:bg-[#582f8a] text-white text-xs font-bold shadow-2xs transition-transform hover:scale-102 flex items-center gap-1 cursor-pointer"
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
+                    className="px-3 py-1.5 rounded-xl bg-[#0c3b2e] hover:bg-[#582f8a] text-white text-xs font-bold shadow-2xs transition-transform hover:scale-102 flex items-center gap-1 cursor-pointer"
                   >
                     <span>{{ ar: "تصفح المكتبة", fr: "Parcourir la bibliothèque", en: "Browse library" }[lang]}</span>
                     <span>{isRTL ? "←" : "→"}</span>
@@ -484,8 +475,7 @@ export default function StudentHomePage() {
                 <div className="flex items-center gap-2">
                   <Star className="w-5 h-5 text-[#d4af37] fill-[#d4af37]" />
                   <h2
-                    className="text-base sm:text-lg font-black text-neutral-900"
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
+                    className="text-base sm:text-lg font-black text-foreground"
                   >
                     {{
                       ar: "محتوى مميز حسب بلدك",
@@ -498,7 +488,6 @@ export default function StudentHomePage() {
                 <button
                   onClick={() => setLocation("/student/courses")}
                   className="px-3.5 py-1 rounded-full bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
-                  style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                 >
                   <span>{{ ar: "عرض الكل", fr: "Voir tout", en: "View all" }[lang]}</span>
                   <span>{isRTL ? "←" : "→"}</span>
@@ -509,14 +498,14 @@ export default function StudentHomePage() {
               {displayedCourses.length === 0 ? (
                 <div className="bg-white border border-neutral-200/90 rounded-2xl p-8 text-center shadow-2xs">
                   <Globe className="w-10 h-10 text-neutral-300 mx-auto mb-3" />
-                  <h3 className="text-sm font-bold text-neutral-800 mb-1" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <h3 className="text-sm font-bold text-neutral-800 mb-1">
                     {{
                       ar: "لا توجد دورات مخصصة لهذا البلد حالياً",
                       fr: "Aucune formation spécifique à ce pays pour le moment",
                       en: "No courses currently available specifically for this country",
                     }[lang]}
                   </h3>
-                  <p className="text-xs text-neutral-500 mb-4 max-w-md mx-auto" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+                  <p className="text-xs text-neutral-500 mb-4 max-w-md mx-auto">
                     {{
                       ar: "يمكنك استكشاف الدورات المتاحة لجميع البلدان أو اختيار الجزائر لتصفح الكتالوج الكامل.",
                       fr: "Vous pouvez explorer nos formations internationales ou sélectionner l'Algérie pour voir le catalogue complet.",
@@ -526,7 +515,6 @@ export default function StudentHomePage() {
                   <button
                     onClick={() => setSelectedCountry("dz")}
                     className="px-4 py-2 rounded-xl bg-[#0c3b2e] text-white text-xs font-bold hover:bg-[#144f3e] transition-colors cursor-pointer shadow-2xs"
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                   >
                     {{ ar: "عرض دورات الجزائر (الكتالوج الكامل)", fr: "Voir les cours (Algérie)", en: "View Algeria Courses" }[lang]}
                   </button>
@@ -538,7 +526,6 @@ export default function StudentHomePage() {
                     const flag = countryFlagMap[cCountry] ?? countryFlagMap["dz"];
                     const countryLabel = countryNameMap[cCountry]?.[lang] ?? countryNameMap["dz"][lang];
                     const levelLabel = levelLabels[course.level]?.[lang] ?? course.level;
-                    const isPaid = !course.isFree && parseFloat(course.price || "0") > 0;
                     const title = canonicalTitles[course.id]?.[lang] ?? course.title;
 
                     return (
@@ -561,26 +548,15 @@ export default function StudentHomePage() {
                               <GraduationCap className="w-10 h-10 text-white/40" />
                             </div>
                           )}
-                          {/* Paid / Free badge */}
-                          <div className={`absolute top-2.5 z-10 ${isRTL ? "right-2.5" : "left-2.5"}`}>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-md text-[11px] font-black shadow-xs ${
-                                isPaid
-                                  ? "bg-[#c59336] text-white"
-                                  : "bg-[#1b7348] text-white"
-                              }`}
-                              style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
-                            >
-                              {isPaid ? { ar: "مدفوع", fr: "Payant", en: "Paid" }[lang] : { ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]}
-                            </span>
-                          </div>
+                          <span className="absolute top-2.5 start-2.5 z-10 px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#1b7348] text-white shadow-xs">
+                            {{ ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]}
+                          </span>
                         </div>
 
                         {/* Course Information */}
                         <div className="p-3.5 flex-1 flex flex-col justify-between">
                           <h4
-                            className="font-bold text-neutral-900 text-xs sm:text-sm line-clamp-2 leading-snug mb-3 group-hover:text-[#0c3b2e] transition-colors"
-                            style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
+                            className="font-bold text-foreground text-xs sm:text-sm line-clamp-2 leading-snug mb-3 group-hover:text-[#0c3b2e] transition-colors"
                           >
                             {title}
                           </h4>
@@ -590,11 +566,11 @@ export default function StudentHomePage() {
                             {/* Rating */}
                             <div className="flex items-center gap-1 font-bold text-neutral-800">
                               <Star className="w-3.5 h-3.5 fill-[#d4af37] text-[#d4af37] shrink-0" />
-                              <span>{course.avgRating ? Number(course.avgRating).toFixed(1) : "4.8"}</span>
+                              <span>{course.avgRating != null ? Number(course.avgRating).toFixed(1) : { ar: "جديد", fr: "Nouveau", en: "New" }[lang]}</span>
                             </div>
 
                             {/* Country Flag & Level Sub-badge */}
-                            <div className="flex items-center gap-1.5 font-medium text-neutral-500 text-[11px]">
+                            <div className="flex items-center gap-1.5 font-medium text-neutral-500 text-xs">
                               <span>{levelLabel}</span>
                               {flag}
                               <span className="text-neutral-700 font-bold">{countryLabel}</span>
@@ -627,7 +603,6 @@ export default function StudentHomePage() {
                         ? "bg-[#144f3e] text-white shadow-2xs border border-emerald-500/20"
                         : "text-white/80 hover:bg-[#144f3e]/60 hover:text-white"
                     } ${isRTL ? "text-right" : "text-left"}`}
-                    style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
                   >
                     <span className="truncate">{item.label}</span>
                     <item.icon className="w-4 h-4 shrink-0 text-white/90" />
@@ -641,16 +616,15 @@ export default function StudentHomePage() {
               <div className="w-12 h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center mb-2.5 shadow-inner">
                 <Headphones className="w-6 h-6 text-[#e5b858]" />
               </div>
-              <h4 className="font-bold text-sm mb-0.5 text-white" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+              <h4 className="font-bold text-sm mb-0.5 text-white">
                 {{ ar: "هل تحتاج إلى مساعدة؟", fr: "Besoin d'aide ?", en: "Need help?" }[lang]}
               </h4>
-              <p className="text-white/70 text-xs mb-3 font-medium" style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}>
+              <p className="text-white/70 text-xs mb-3 font-medium">
                 {{ ar: "فريق الدعم في خدمتكم", fr: "Notre équipe est à votre écoute", en: "Support team at your service" }[lang]}
               </p>
               <button
                 onClick={() => setLocation("/student/support")}
                 className="w-full py-2 px-3 rounded-xl bg-[#c59336] hover:bg-[#b5832a] active:bg-[#a07221] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                style={{ fontFamily: isRTL ? "Cairo, sans-serif" : "inherit" }}
               >
                 <span>{{ ar: "تواصل معنا", fr: "Nous contacter", en: "Contact us" }[lang]}</span>
                 <span>{isRTL ? "←" : "→"}</span>

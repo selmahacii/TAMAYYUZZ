@@ -1,0 +1,5 @@
+# Copier ce fichier vers .dev.vars (ignoré par git) pour lancer l'API en local.
+# En production : wrangler secret put DATABASE_URL puis wrangler secret put JWT_SECRET
+DATABASE_URL="postgresql://utilisateur:motdepasse@hote.neon.tech/base?sslmode=require"
+# 32 caractères minimum. Exemple : node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+JWT_SECRET=""

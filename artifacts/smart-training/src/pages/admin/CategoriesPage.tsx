@@ -74,7 +74,7 @@ export default function AdminCategoriesPage() {
       const res = await fetch("/api/categories", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("Failed to fetch categories");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحميل الفئات", fr: "Échec du chargement des catégories", en: "Failed to fetch categories" }[lang]));
       return res.json();
     },
   });
@@ -86,7 +86,7 @@ export default function AdminCategoriesPage() {
       const res = await fetch("/api/admin/reports", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("Failed to fetch reports");
+      if (!res.ok) throw new Error(({ ar: "تعذر تحميل التقارير", fr: "Échec du chargement des rapports", en: "Failed to fetch reports" }[lang]));
       return res.json();
     },
   });
@@ -104,7 +104,7 @@ export default function AdminCategoriesPage() {
       });
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.error || "Failed to create category");
+        throw new Error(errData.error || ({ ar: "تعذر إنشاء الفئة", fr: "Échec de la création de la catégorie", en: "Failed to create category" }[lang]));
       }
       return res.json();
     },
@@ -135,7 +135,7 @@ export default function AdminCategoriesPage() {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("Failed to delete category");
+      if (!res.ok) throw new Error(({ ar: "تعذر حذف الفئة", fr: "Échec de la suppression de la catégorie", en: "Failed to delete category" }[lang]));
       return res.json();
     },
     onSuccess: () => {
@@ -193,7 +193,7 @@ export default function AdminCategoriesPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Categories list */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="flex justify-between items-center bg-white border border-border p-4 rounded-xl shadow-2xs">
+          <div className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-3 bg-white border border-border p-4 rounded-xl shadow-2xs">
             <div>
               <h3 className="text-sm font-bold text-foreground">
                 {{ ar: "الفئات المعتمدة في المنصة", fr: "Catégories officielles enregistrées", en: "Registered platform categories" }[lang]}
@@ -205,15 +205,15 @@ export default function AdminCategoriesPage() {
             
             <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { setIsOpen(false); setName(""); setDescription(""); setTargetAudience(""); } }}>
               <DialogTrigger asChild>
-                <Button onClick={() => setIsOpen(true)} size="sm" className="flex items-center gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white font-semibold shadow-xs">
+                <Button onClick={() => setIsOpen(true)} size="sm" className="flex items-center gap-1.5 shrink-0 bg-primary hover:bg-primary/90 text-white font-semibold shadow-xs">
                   <Plus className="w-4 h-4" />
                   {{ ar: "إضافة فئة جديدة", fr: "Créer une catégorie", en: "Add Category" }[lang]}
                 </Button>
               </DialogTrigger>
 
-              <DialogContent className="max-w-3xl bg-white border border-border p-0 overflow-hidden shadow-2xl rounded-2xl">
+              <DialogContent className="max-w-3xl bg-white border border-border p-0 overflow-x-hidden shadow-2xl rounded-2xl">
                 {/* Modal Header */}
-                <div className="bg-neutral-900 text-white p-6 border-b border-neutral-800 flex items-start justify-between">
+                <div className="bg-primary text-white p-6 border-b border-neutral-800 flex items-start justify-between">
                   <div>
                     <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800 text-neutral-200 border border-neutral-700 mb-2">
                       <Layers className="w-3.5 h-3.5" />
@@ -239,7 +239,7 @@ export default function AdminCategoriesPage() {
                       <div className="space-y-1.5">
                         <Label htmlFor="catName" className="text-xs font-bold text-foreground flex items-center justify-between">
                           <span>{{ ar: "اسم الفئة الرسمي", fr: "Nom de la catégorie", en: "Category Name" }[lang]} *</span>
-                          {slug && <span className="font-mono text-[10px] text-muted-foreground">/{slug}</span>}
+                          {slug && <span className="font-mono text-xs text-muted-foreground">/{slug}</span>}
                         </Label>
                         <Input
                           id="catName"
@@ -273,7 +273,7 @@ export default function AdminCategoriesPage() {
                           rows={3}
                           value={description}
                           onChange={(e) => setDescription(e.target.value)}
-                          placeholder="Détaillez les compétences enseignées, les cas pratiques et les objectifs professionnels visés..."
+                          placeholder={{ ar: "اذكري المهارات المدرَّسة والحالات التطبيقية والأهداف المهنية...", fr: "Détaillez les compétences enseignées, les cas pratiques et les objectifs professionnels visés...", en: "Describe the skills taught, practical cases and career goals..." }[lang]}
                           className="bg-neutral-50 border-border focus:bg-white text-sm resize-none"
                         />
                       </div>
@@ -294,12 +294,12 @@ export default function AdminCategoriesPage() {
                                 onClick={() => setSelectedIconId(item.id)}
                                 className={`flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all ${
                                   isSelected
-                                    ? "bg-neutral-900 border-neutral-900 text-white shadow-xs"
+                                    ? "bg-primary border-primary text-white shadow-xs"
                                     : "bg-neutral-50 border-border hover:bg-neutral-100 text-neutral-700"
                                 }`}
                               >
                                 <IconComponent className="w-4 h-4 mb-1" />
-                                <span className="text-[10px] font-semibold truncate w-full">{item.label}</span>
+                                <span className="text-xs font-semibold truncate w-full">{item.label}</span>
                               </button>
                             );
                           })}
@@ -322,19 +322,19 @@ export default function AdminCategoriesPage() {
                                 {(() => {
                                   const found = PRESET_ICONS.find(p => p.id === selectedIconId);
                                   const Comp = found ? found.icon : Layers;
-                                  return <Comp className="w-5 h-5 text-neutral-900" />;
+                                  return <Comp className="w-5 h-5 text-foreground" />;
                                 })()}
                               </div>
                               <div>
                                 <div className="text-sm font-bold text-foreground">
                                   {name.trim() || { ar: "اسم الفئة التجريبي", fr: "Nouvelle Catégorie", en: "Category Name" }[lang]}
                                 </div>
-                                <div className="text-[11px] text-muted-foreground">
+                                <div className="text-xs text-muted-foreground">
                                   0 {{ ar: "دورة منشورة", fr: "formation publiée", en: "published course" }[lang]}
                                 </div>
                               </div>
                             </div>
-                            <Badge variant="outline" className="font-mono text-[10px] bg-neutral-50 text-neutral-600 border-neutral-200">
+                            <Badge variant="outline" className="font-mono text-xs bg-neutral-50 text-neutral-600 border-neutral-200">
                               /{slug || "slug-url"}
                             </Badge>
                           </div>
@@ -348,8 +348,8 @@ export default function AdminCategoriesPage() {
                           </p>
 
                           {targetAudience.trim() && (
-                            <div className="pt-2 border-t border-border flex items-center gap-1 text-[11px] text-neutral-600">
-                              <span className="font-semibold text-neutral-800">Public :</span>
+                            <div className="pt-2 border-t border-border flex items-center gap-1 text-xs text-neutral-600">
+                              <span className="font-semibold text-neutral-800">{{ ar: "الجمهور:", fr: "Public :", en: "Audience:" }[lang]}</span>
                               <span className="truncate">{targetAudience.trim()}</span>
                             </div>
                           )}
@@ -362,7 +362,7 @@ export default function AdminCategoriesPage() {
                           <ShieldCheck className="w-4 h-4 text-neutral-700" />
                           <span>{{ ar: "معايير النشر الأكاديمي", fr: "Règles de classification", en: "Classification standards" }[lang]}</span>
                         </div>
-                        <ul className="space-y-1 text-[11px] text-muted-foreground list-disc list-inside">
+                        <ul className="space-y-1 text-xs text-muted-foreground list-disc list-inside">
                           <li>{{ ar: "تجنب التكرار مع الفئات الموجودة مسبقًا", fr: "Éviter les redondances avec les catégories déjà actives", en: "Avoid duplicates with active categories" }[lang]}</li>
                           <li>{{ ar: "ربط الدورات المستقبلية يتم مباشرة من واجهة المدرب", fr: "Rattachement automatique lors de la soumission de cours par les coachs", en: "Automatic linking when coaches submit courses" }[lang]}</li>
                         </ul>
@@ -375,8 +375,8 @@ export default function AdminCategoriesPage() {
                     <Button type="button" variant="outline" onClick={() => setIsOpen(false)} className="border-border text-foreground text-xs">
                       {{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                     </Button>
-                    <Button type="submit" disabled={createMutation.isPending || !name.trim()} className="bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs px-5">
-                      {createMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+                    <Button type="submit" disabled={createMutation.isPending || !name.trim()} className="bg-primary hover:bg-primary/90 text-white font-bold text-xs px-5">
+                      {createMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
                       {{ ar: "تأكيد وإنشاء الفئة", fr: "Enregistrer la catégorie", en: "Save Category" }[lang]}
                     </Button>
                   </div>
@@ -413,10 +413,10 @@ export default function AdminCategoriesPage() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-bold text-foreground tracking-tight">{catName}</span>
-                          <span className="font-mono text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded border border-neutral-200/70">
+                          <span className="font-mono text-xs text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded border border-neutral-200/70">
                             /{categorySlug}
                           </span>
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             {count} {{ ar: "دورة", fr: "formation" + (count > 1 ? "s" : ""), en: "course" + (count > 1 ? "s" : "") }[lang]}
                           </span>
@@ -447,7 +447,7 @@ export default function AdminCategoriesPage() {
         {/* Right Info Panel */}
         <div className="bg-white border border-border shadow-2xs rounded-xl p-5 h-fit space-y-5">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4.5 h-4.5 text-neutral-900" />
+            <BookOpen className="w-4.5 h-4.5 text-foreground" />
             <h3 className="text-sm font-bold text-foreground">
               {{ ar: "دليل الهيكل الأكاديمي", fr: "Architecture des formations", en: "Academic Architecture" }[lang]}
             </h3>
@@ -497,7 +497,7 @@ export default function AdminCategoriesPage() {
               disabled={deleteMutation.isPending}
               className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
             >
-              {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
               {{ ar: "تأكيد الحذف", fr: "Supprimer définitivement", en: "Delete" }[lang]}
             </AlertDialogAction>
           </AlertDialogFooter>

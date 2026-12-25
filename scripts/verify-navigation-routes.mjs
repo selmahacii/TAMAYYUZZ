@@ -1,4 +1,9 @@
 import worker from "../worker.js";
+if (!process.env.ACCOUNT_PASSWORD) {
+  console.error("Définissez ACCOUNT_PASSWORD (mot de passe du compte) avant de lancer ce script.");
+  process.exit(1);
+}
+
 
 async function simulateRequest(path, method = "GET", headers = {}, body = null) {
   const req = new Request(`https://tamayyuzz.selmahacijob.workers.dev${path}`, {
@@ -43,7 +48,7 @@ async function run() {
   console.log("--- 1. Authentification Etudiant ---");
   const loginRes = await simulateRequest("/api/auth/login", "POST", {}, {
     email: "student@tamayuz.dz",
-    password: "Password123!",
+    password: process.env.ACCOUNT_PASSWORD,
   });
   assert(loginRes.status === 200 && !!loginRes.data.token, "Connexion de l'etudiant reussie");
   const token = loginRes.data.token;

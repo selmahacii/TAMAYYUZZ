@@ -133,7 +133,7 @@ router.post("/lessons/:id/comments", requireAuth, async (req: AuthenticatedReque
       entity: "lesson_comment",
       entityId: comment.id,
       details: { lessonId, courseId: lesson.courseId, parentId },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {

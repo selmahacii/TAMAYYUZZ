@@ -4,6 +4,7 @@ import { db, enrollmentsTable, coursesTable, usersTable, auditLogsTable } from "
 import { EnrollCourseBody } from "@workspace/api-zod";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { formatCourse } from "./courses";
+import { createNotification } from "./notifications";
 
 const router: IRouter = Router();
 
@@ -62,21 +63,6 @@ router.post("/enrollments", requireAuth, async (req: AuthenticatedRequest, res):
 
   const { courseId } = parsed.data;
 
-  const [existing] = await db
-    .select({ id: enrollmentsTable.id })
-    .from(enrollmentsTable)
-    .where(
-      and(
-        eq(enrollmentsTable.userId, req.user.id),
-        eq(enrollmentsTable.courseId, courseId)
-      )
-    );
-
-  if (existing) {
-    res.status(400).json({ error: "Already enrolled in this course" });
-    return;
-  }
-
   const [course] = await db
     .select()
     .from(coursesTable)
@@ -90,7 +76,18 @@ router.post("/enrollments", requireAuth, async (req: AuthenticatedRequest, res):
   const [enrollment] = await db
     .insert(enrollmentsTable)
     .values({ userId: req.user.id, courseId })
+    .onConflictDoNothing()
     .returning();
+
+  // Déjà inscrite (double clic, retour arrière) : on renvoie l'inscription existante.
+  if (!enrollment) {
+    const [existing] = await db
+      .select()
+      .from(enrollmentsTable)
+      .where(and(eq(enrollmentsTable.userId, req.user.id), eq(enrollmentsTable.courseId, courseId)));
+    res.json({ ...existing, enrolledAt: existing.enrolledAt.toISOString() });
+    return;
+  }
 
   try {
     await db.insert(auditLogsTable).values({
@@ -99,7 +96,7 @@ router.post("/enrollments", requireAuth, async (req: AuthenticatedRequest, res):
       entity: "enrollment",
       entityId: enrollment.id,
       details: { courseId, courseTitle: course.title },
-      ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers["user-agent"] || null,
     });
   } catch (e) {
@@ -110,6 +107,13 @@ router.post("/enrollments", requireAuth, async (req: AuthenticatedRequest, res):
     .select()
     .from(usersTable)
     .where(eq(usersTable.id, course.coachId));
+
+  const admins = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.role, "admin"));
+  await Promise.all([
+    createNotification({ userId: req.user.id, title: "Inscription confirmée", message: `Vous êtes inscrite à « ${course.title} ».`, type: "success", link: `/student/learn/${courseId}` }),
+    createNotification({ userId: course.coachId, title: "Nouvelle inscription", message: `${req.user.name} s'est inscrite à « ${course.title} ».`, link: "/coach/courses" }),
+    ...admins.map((a) => createNotification({ userId: a.id, title: "Nouvelle inscription", message: `${req.user!.name} s'est inscrite à « ${course.title} ».`, link: "/admin/dashboard" })),
+  ]);
 
   const [countRow] = await db
     .select({ cnt: count() })

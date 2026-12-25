@@ -1,5 +1,6 @@
 import { useGetAdminStats, useGetAdminReports, type AdminStats } from "@workspace/api-client-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { RecentEnrollments } from "@/components/admin/RecentEnrollments";
 import { useI18n } from "@/i18n";
 import { Link } from "wouter";
 import {
@@ -7,11 +8,9 @@ import {
   BookOpen,
   GraduationCap,
   Award,
-  TrendingUp,
   Ticket,
   AlertCircle,
   Megaphone,
-  Tag,
   ArrowUpRight,
   BarChart3,
   Trophy,
@@ -20,6 +19,7 @@ import {
 interface AdminStatsExt extends AdminStats {
   openTickets?: number;
   pendingAds?: number;
+  weekEnrollments?: number;
 }
 
 function Sparkline({ data, color }: { data: number[]; color: string }) {
@@ -44,62 +44,47 @@ export default function AdminDashboardPage() {
     {
       label: { ar: "المستخدمون", fr: "Utilisateurs", en: "Users" }[lang],
       value: s?.totalUsers ?? 0,
-      icon: <Users className="w-5 h-5 text-purple-600" />,
-      bg: "bg-purple-50/50",
-      sub: `${s?.totalStudents ?? 0} students · ${s?.totalCoaches ?? 0} coaches`
+      icon: <Users className="w-5 h-5 text-emerald-600" />,
+      bg: "bg-emerald-50/50",
+      sub: { ar: `${s?.totalStudents ?? 0} طالبة · ${s?.totalCoaches ?? 0} مدرب`, fr: `${s?.totalStudents ?? 0} étudiantes · ${s?.totalCoaches ?? 0} formateurs`, en: `${s?.totalStudents ?? 0} students · ${s?.totalCoaches ?? 0} coaches` }[lang]
     },
     {
       label: { ar: "الدورات", fr: "Formations", en: "Courses" }[lang],
       value: s?.totalCourses ?? 0,
       icon: <BookOpen className="w-5 h-5 text-blue-600" />,
       bg: "bg-blue-50/50",
-      sub: `${s?.publishedCourses ?? 0} published`
-    },
-    {
-      label: { ar: "الإيرادات", fr: "Revenus", en: "Revenue" }[lang],
-      value: `${parseFloat(s?.totalRevenue ?? "0").toLocaleString("fr-DZ")} DZD`,
-      icon: <TrendingUp className="w-5 h-5 text-emerald-600" />,
-      bg: "bg-emerald-50/50",
-      sub: "Total earnings"
+      sub: { ar: `${s?.publishedCourses ?? 0} منشورة`, fr: `${s?.publishedCourses ?? 0} publiées`, en: `${s?.publishedCourses ?? 0} published` }[lang]
     },
     {
       label: { ar: "الإنتساب", fr: "Inscriptions", en: "Enrollments" }[lang],
       value: s?.totalEnrollments ?? 0,
       icon: <GraduationCap className="w-5 h-5 text-cyan-600" />,
       bg: "bg-cyan-50/50",
-      sub: "Total student entries"
+      sub: { ar: `${s?.weekEnrollments ?? 0} هذا الأسبوع`, fr: `${s?.weekEnrollments ?? 0} ces 7 derniers jours`, en: `${s?.weekEnrollments ?? 0} in the last 7 days` }[lang]
     },
     {
       label: { ar: "الشهادات", fr: "Certificats", en: "Certificates" }[lang],
       value: s?.totalCertificates ?? 0,
       icon: <Award className="w-5 h-5 text-rose-600" />,
       bg: "bg-rose-50/50",
-      sub: "Issued certificates"
+      sub: { ar: "شهادات صادرة", fr: "Certificats délivrés", en: "Certificates issued" }[lang]
     },
     {
       label: { ar: "التذاكر", fr: "Tickets ouverts", en: "Open Tickets" }[lang],
       value: s?.openTickets ?? 0,
       icon: <Ticket className="w-5 h-5 text-orange-600" />,
       bg: "bg-orange-50/50",
-      sub: "Support tickets open"
-    },
-    {
-      label: { ar: "القسائم", fr: "Coupons actifs", en: "Active Coupons" }[lang],
-      value: s?.activeCoupons ?? 0,
-      icon: <Tag className="w-5 h-5 text-amber-600" />,
-      bg: "bg-amber-50/50",
-      sub: "Promo codes active"
+      sub: { ar: "طلبات الدعم", fr: "Demandes d'aide", en: "Support requests" }[lang]
     },
     {
       label: { ar: "الإعلانات", fr: "Annonces en attente", en: "Pending Ads" }[lang],
       value: s?.pendingAds ?? 0,
       icon: <Megaphone className="w-5 h-5 text-neutral-800" />,
       bg: "bg-neutral-50/50",
-      sub: "Pending coach ads"
+      sub: { ar: "بانتظار الموافقة", fr: "À valider", en: "To review" }[lang]
     },
   ];
 
-  const revenueTrend = (reports?.revenueByMonth ?? []).map((d) => Math.round(parseFloat(d.revenue)));
   const enrollmentTrend = (reports?.enrollmentsByMonth ?? []).map((d) => d.count);
   const topCourses = [...(reports?.topCourses ?? [])].sort((a, b) => b.enrollmentCount - a.enrollmentCount).slice(0, 3);
   const topCategories = [...(reports?.categoryDistribution ?? [])].sort((a, b) => b.count - a.count).slice(0, 3);
@@ -113,49 +98,33 @@ export default function AdminDashboardPage() {
     >
       {/* Stats Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {Array.from({ length: 8 }).map((_, i) => (
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
+          {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="bg-white border border-border rounded-xl h-28 animate-pulse" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
           {statCards.map((card) => (
-            <div key={card.label} className="bg-white border border-border shadow-2xs rounded-xl p-4 flex flex-col justify-between h-28">
+            <div key={card.label} className="bg-white border border-border shadow-2xs rounded-xl p-4 flex flex-col justify-between gap-2 min-h-28">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">{card.label}</span>
+                <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">{card.label}</span>
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${card.bg}`}>
                   {card.icon}
                 </div>
               </div>
               <div>
-                <div className="text-lg font-black text-foreground" style={{ fontFamily: "Cairo, sans-serif" }}>
+                <div className="text-2xl font-extrabold tabular-nums text-foreground">
                   {typeof card.value === "number" ? card.value.toLocaleString() : card.value}
                 </div>
-                <div className="text-[10px] text-muted-foreground font-semibold mt-0.5">{card.sub}</div>
+                <div className="text-xs text-muted-foreground font-semibold mt-0.5">{card.sub}</div>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Revenue banner */}
-      <div className="bg-white border border-border rounded-xl p-6 mb-6 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
-            {{ ar: "إجمالي الإيرادات", fr: "Revenu total de la plateforme", en: "Total Platform Revenue" }[lang]}
-          </p>
-          <div className="text-3xl font-black text-foreground mt-1" style={{ fontFamily: "Cairo, sans-serif" }}>
-            {parseFloat(s?.totalRevenue ?? "0").toLocaleString("fr-DZ")} <span className="text-base text-muted-foreground font-bold">DZD</span>
-          </div>
-          <p className="text-muted-foreground text-[10px] font-semibold mt-1">
-            {s?.totalPurchases ?? 0} {{ ar: "عمليات شراء", fr: "achats complétés", en: "completed purchases" }[lang]}
-          </p>
-        </div>
-        <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
-          <ArrowUpRight className="w-6 h-6" />
-        </div>
-      </div>
+      <RecentEnrollments />
 
       {/* Alerts */}
       {((s?.pendingCoaches ?? 0) > 0 || (s?.openTickets ?? 0) > 0 || (s?.pendingAds ?? 0) > 0) && (
@@ -171,7 +140,7 @@ export default function AdminDashboardPage() {
                   <span className="text-xs text-neutral-800 font-medium">
                     {s?.pendingCoaches} {{ ar: "مدرب/ة في انتظار الموافقة", fr: "coach(s) en attente d'approbation", en: "coach(es) pending approval" }[lang]}
                   </span>
-                  <span className="text-xs text-amber-700 font-bold">→</span>
+                  <span className="text-xs text-amber-700 font-bold inline-block rtl:rotate-180">→</span>
                 </div>
               </Link>
             )}
@@ -181,7 +150,7 @@ export default function AdminDashboardPage() {
                   <span className="text-xs text-neutral-800 font-medium">
                     {s?.openTickets} {{ ar: "تذكرة مفتوحة", fr: "ticket(s) ouvert(s)", en: "open ticket(s)" }[lang]}
                   </span>
-                  <span className="text-xs text-amber-700 font-bold">→</span>
+                  <span className="text-xs text-amber-700 font-bold inline-block rtl:rotate-180">→</span>
                 </div>
               </Link>
             )}
@@ -191,7 +160,7 @@ export default function AdminDashboardPage() {
                   <span className="text-xs text-neutral-800 font-medium">
                     {s?.pendingAds} {{ ar: "إعلان في انتظار الموافقة", fr: "annonce(s) en attente d'approbation", en: "ad(s) pending approval" }[lang]}
                   </span>
-                  <span className="text-xs text-amber-700 font-bold">→</span>
+                  <span className="text-xs text-amber-700 font-bold inline-block rtl:rotate-180">→</span>
                 </div>
               </Link>
             )}
@@ -205,36 +174,24 @@ export default function AdminDashboardPage() {
           <BarChart3 className="w-3.5 h-3.5" />
           {{ ar: "لمحة عن الأداء", fr: "Aperçu de performance", en: "Performance snapshot" }[lang]}
         </h2>
-        <Link href="/admin/analytics" className="text-xs font-bold text-black hover:underline flex items-center gap-1">
+        <Link href="/admin/analytics" className="text-xs font-bold text-primary hover:underline flex items-center gap-1">
           {{ ar: "التحليلات الكاملة", fr: "Analyse complète", en: "Full analytics" }[lang]} <ArrowUpRight className="w-3 h-3" />
         </Link>
       </div>
 
       {reportsLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="bg-white border border-border rounded-xl h-32 animate-pulse" />)}
+          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="bg-white border border-border rounded-xl h-32 animate-pulse" />)}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-          {/* Revenue trend */}
-          <div className="bg-white border border-border shadow-2xs rounded-xl p-4">
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">
-              {{ ar: "اتجاه الإيرادات", fr: "Tendance des revenus", en: "Revenue trend" }[lang]}
-            </p>
-            {revenueTrend.length > 1 ? (
-              <Sparkline data={revenueTrend} color="#f59e0b" />
-            ) : (
-              <p className="text-xs text-muted-foreground py-3">{{ ar: "بيانات غير كافية", fr: "Pas assez de données", en: "Not enough data yet" }[lang]}</p>
-            )}
-          </div>
-
           {/* Enrollment trend */}
-          <div className="bg-white border border-border shadow-2xs rounded-xl p-4">
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">
+          <div className="lg:col-span-2 bg-white border border-border shadow-2xs rounded-xl p-4">
+            <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-1">
               {{ ar: "اتجاه الإنتساب", fr: "Tendance des inscriptions", en: "Enrollment trend" }[lang]}
             </p>
             {enrollmentTrend.length > 1 ? (
-              <Sparkline data={enrollmentTrend} color="#6d28d9" />
+              <Sparkline data={enrollmentTrend} color="#0c3b2e" />
             ) : (
               <p className="text-xs text-muted-foreground py-3">{{ ar: "بيانات غير كافية", fr: "Pas assez de données", en: "Not enough data yet" }[lang]}</p>
             )}
@@ -242,7 +199,7 @@ export default function AdminDashboardPage() {
 
           {/* Top courses */}
           <div className="bg-white border border-border shadow-2xs rounded-xl p-4">
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5">
+            <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <Trophy className="w-3 h-3 text-amber-500" />
               {{ ar: "أفضل الدورات", fr: "Meilleures formations", en: "Top courses" }[lang]}
             </p>
@@ -253,7 +210,7 @@ export default function AdminDashboardPage() {
                 {topCourses.map((c, i) => (
                   <div key={c.courseId} className="flex items-center justify-between gap-2">
                     <span className="text-xs text-foreground truncate flex-1">
-                      <span className="text-muted-foreground font-bold mr-1">#{i + 1}</span>{c.title}
+                      <span className="text-muted-foreground font-bold me-1">#{i + 1}</span>{c.title}
                     </span>
                     <span className="text-xs font-bold text-foreground shrink-0">{c.enrollmentCount}</span>
                   </div>
@@ -264,7 +221,7 @@ export default function AdminDashboardPage() {
 
           {/* Category distribution */}
           <div className="bg-white border border-border shadow-2xs rounded-xl p-4">
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-3">
+            <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-3">
               {{ ar: "توزيع الفئات", fr: "Répartition par catégorie", en: "Category distribution" }[lang]}
             </p>
             {topCategories.length === 0 ? (

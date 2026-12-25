@@ -1,7 +1,17 @@
 import bcrypt from "bcryptjs";
+if (!process.env.ACCOUNT_PASSWORD) {
+  console.error("Définissez ACCOUNT_PASSWORD (mot de passe du compte) avant de lancer ce script.");
+  process.exit(1);
+}
 
-const NEON_HOST = "ep-spring-mode-ba1olrfk.c-8.eu-central-1.aws.neon.tech";
-const NEON_CONN = "postgresql://neondb_owner:npg_9uXMe4xpLZoC@ep-spring-mode-ba1olrfk-pooler.c-8.eu-central-1.aws.neon.tech/neondb?sslmode=require";
+if (!process.env.DATABASE_URL) {
+  console.error("Définissez DATABASE_URL avant de lancer ce script.");
+  process.exit(1);
+}
+
+
+const NEON_HOST = new URL(process.env.DATABASE_URL).hostname.replace("-pooler", "");
+const NEON_CONN = process.env.DATABASE_URL;
 
 async function queryNeon(sql, params = []) {
   const res = await fetch(`https://${NEON_HOST}/sql`, {
@@ -26,9 +36,9 @@ async function run() {
   console.log("=========================================================\n");
 
   const superadminEmail = "superadmin@tamayuz.dz";
-  const superadminPassword = "SuperAdmin2026!";
+  const superadminPassword = process.env.ACCOUNT_PASSWORD;
 
-  console.log(`1. Hachage sécurisé du mot de passe (${superadminPassword})...`);
+  console.log(`1. Hachage sécurisé du mot de passe...`);
   const passwordHash = await bcrypt.hash(superadminPassword, 10);
 
   console.log(`2. Création / mise à jour du Superadmin (${superadminEmail})...`);
@@ -90,7 +100,7 @@ async function run() {
   console.log("🎉 COMPTE SUPERADMIN OPÉRATIONNEL AVEC SUCCÈS !");
   console.log("=========================================================");
   console.log("Email : superadmin@tamayuz.dz (ou superadmin@tamayuz.com)");
-  console.log("Mot de passe : SuperAdmin2026!");
+  console.log("Mot de passe : (celui de ACCOUNT_PASSWORD)");
   console.log("Rôle : admin (Super Administrateur)");
   console.log("Permissions : Accès total à toutes les sections d'administration");
   console.log("=========================================================");

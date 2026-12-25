@@ -15,16 +15,16 @@ import {
   Paperclip, Loader2, CheckCircle2, User, Mail, Lock, Phone,
   BookOpen, Briefcase, ShieldCheck, ArrowLeft, ArrowRight
 } from "lucide-react";
-import { TamayuzDigitalLogo } from "@/components/shared/TamayuzDigitalLogo";
+import { Logo } from "@/components/shared/Logo";
 
-const schema = z.object({
-  name: z.string().min(2, "Au moins 2 caractères"),
-  email: z.string().email("Email invalide"),
-  password: z.string().min(6, "Au moins 6 caractères"),
+const makeSchema = (lang: "ar" | "fr" | "en") => z.object({
+  name: z.string().min(2, { ar: "حرفان على الأقل", fr: "Au moins 2 caractères", en: "At least 2 characters" }[lang]),
+  email: z.string().email({ ar: "بريد إلكتروني غير صالح", fr: "Email invalide", en: "Invalid email" }[lang]),
+  password: z.string().min(8, { ar: "8 أحرف على الأقل", fr: "Au moins 8 caractères", en: "At least 8 characters" }[lang]),
   role: z.enum(["student", "coach"]),
 });
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 interface DiplomaDraft {
   name: string;
@@ -202,7 +202,7 @@ export default function RegisterPage() {
   }, [user, setLocation, redirectTo]);
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(makeSchema(lang)),
     defaultValues: { name: "", email: "", password: "", role: "student" },
   });
 
@@ -233,7 +233,7 @@ export default function RegisterPage() {
         onSuccess: (data) => {
           setToken(data.token);
           toast({
-            title: { ar: "مرحباً بكِ في منصة التميز!", fr: "Bienvenue sur Tamayuz !", en: "Welcome to Tamayuz!" }[lang],
+            title: { ar: "مرحباً بكِ في منصة التميز!", fr: "Bienvenue sur Tamayyuz !", en: "Welcome to Tamayyuz!" }[lang],
             description: {
               ar: "تم إنشاء حسابكِ بنجاح.",
               fr: "Votre compte a été créé avec succès.",
@@ -258,7 +258,7 @@ export default function RegisterPage() {
         <div className="flex items-center justify-between mb-8">
           <Link href="/student/home">
             <div className="cursor-pointer">
-              <TamayuzDigitalLogo className="w-10 h-10" />
+              <Logo />
             </div>
           </Link>
           <div className="flex items-center gap-1 rounded-lg p-0.5 bg-neutral-100 border border-neutral-200/80 text-xs font-bold shadow-2xs">
@@ -267,8 +267,8 @@ export default function RegisterPage() {
                 key={l}
                 type="button"
                 onClick={() => setLang(l)}
-                className={`px-3 py-1 rounded-md text-[11px] font-bold uppercase transition-all cursor-pointer ${
-                  lang === l ? "bg-[#0c3b2e] text-white shadow-2xs font-black" : "text-neutral-600 hover:text-neutral-900"
+                className={`px-3 py-1 rounded-md text-xs font-bold uppercase transition-all cursor-pointer ${
+                  lang === l ? "bg-[#0c3b2e] text-white shadow-2xs font-black" : "text-neutral-600 hover:text-foreground"
                 }`}
               >
                 {l}
@@ -282,12 +282,11 @@ export default function RegisterPage() {
           {/* Card Title */}
           <div className="text-center mb-8">
             <h1
-              className="text-2xl sm:text-3xl font-black text-neutral-900 mb-2"
-              style={{ fontFamily: "Cairo, sans-serif" }}
+              className="text-2xl sm:text-3xl font-black text-foreground mb-2"
             >
               {{ ar: "إنشاء حساب جديد", fr: "Créer un compte", en: "Create an Account" }[lang]}
             </h1>
-            <p className="text-neutral-500 text-xs sm:text-sm font-medium" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <p className="text-neutral-500 text-xs sm:text-sm font-medium">
               {{
                 ar: "انضمي إلى المنصة الأكاديمية الرائدة وابدئي مسار التميز",
                 fr: "Rejoignez la plateforme académique d'excellence pour débuter votre parcours",
@@ -314,9 +313,9 @@ export default function RegisterPage() {
                 icon: Award,
                 label: { ar: "أستاذة / مدرّبة", fr: "Formatrice / Coach", en: "Coach / Instructor" },
                 desc: {
-                  ar: "نشر البرامج التدريبية، إدارة الأفواج وتحقيق العوائد",
-                  fr: "Publier des formations, encadrer des cohortes et monétiser vos cours",
-                  en: "Publish training courses, mentor student cohorts and earn revenue",
+                  ar: "نشر البرامج التدريبية، وتأطير أفواج المتدربات",
+                  fr: "Publier des formations, accompagner vos groupes d'apprenantes",
+                  en: "Publish training courses, mentor student cohorts",
                 },
               },
             ].map(({ role, icon: Icon, label, desc }) => {
@@ -326,7 +325,7 @@ export default function RegisterPage() {
                   key={role}
                   type="button"
                   onClick={() => form.setValue("role", role)}
-                  className={`p-4 rounded-xl border text-right transition-all flex items-start gap-3.5 cursor-pointer ${
+                  className={`p-4 rounded-xl border text-start transition-all flex items-start gap-3.5 cursor-pointer ${
                     isActive
                       ? "border-[#0c3b2e] bg-[#0c3b2e]/5 ring-1 ring-[#0c3b2e] shadow-2xs"
                       : "border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50"
@@ -343,13 +342,12 @@ export default function RegisterPage() {
                   <div>
                     <h3
                       className={`font-black text-xs sm:text-sm mb-0.5 ${
-                        isActive ? "text-[#0c3b2e]" : "text-neutral-900"
+                        isActive ? "text-[#0c3b2e]" : "text-foreground"
                       }`}
-                      style={{ fontFamily: "Cairo, sans-serif" }}
                     >
                       {label[lang]}
                     </h3>
-                    <p className="text-neutral-500 text-[11px] leading-relaxed font-medium">
+                    <p className="text-neutral-500 text-xs leading-relaxed font-medium">
                       {desc[lang]}
                     </p>
                   </div>
@@ -367,18 +365,18 @@ export default function RegisterPage() {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-neutral-800 font-bold text-xs" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <FormLabel className="text-neutral-800 font-bold text-xs">
                       {{ ar: "الاسم واللقب الكامل", fr: "Nom complet", en: "Full name" }[lang]}
                     </FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Input
                           placeholder={{ ar: "مثال: مريم بن علي", fr: "Ex: Meriem Benali", en: "Ex: Meriem Benali" }[lang]}
-                          className="h-11 rounded-xl bg-white border-neutral-300 text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-[#0c3b2e] pl-10 pr-4 text-xs sm:text-sm"
+                          className="h-11 rounded-xl bg-white border-neutral-300 text-foreground placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-[#0c3b2e] ps-10 pe-4 text-xs sm:text-sm"
                           data-testid="input-name"
                           {...field}
                         />
-                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                        <User className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                       </div>
                     </FormControl>
                     <FormMessage className="text-xs" />
@@ -392,7 +390,7 @@ export default function RegisterPage() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-neutral-800 font-bold text-xs" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <FormLabel className="text-neutral-800 font-bold text-xs">
                       {{ ar: "البريد الإلكتروني", fr: "Adresse email", en: "Email address" }[lang]}
                     </FormLabel>
                     <FormControl>
@@ -400,11 +398,11 @@ export default function RegisterPage() {
                         <Input
                           type="email"
                           placeholder="votre.email@domaine.com"
-                          className="h-11 rounded-xl bg-white border-neutral-300 text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-[#0c3b2e] pl-10 pr-4 text-xs sm:text-sm"
+                          className="h-11 rounded-xl bg-white border-neutral-300 text-foreground placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-[#0c3b2e] ps-10 pe-4 text-xs sm:text-sm"
                           data-testid="input-email"
                           {...field}
                         />
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                        <Mail className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                       </div>
                     </FormControl>
                     <FormMessage className="text-xs" />
@@ -418,22 +416,22 @@ export default function RegisterPage() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-neutral-800 font-bold text-xs" style={{ fontFamily: "Cairo, sans-serif" }}>
-                      {{ ar: "كلمة المرور (6 أحرف كحد أدنى)", fr: "Mot de passe (6 car. min.)", en: "Password (min 6 chars)" }[lang]}
+                    <FormLabel className="text-neutral-800 font-bold text-xs">
+                      {{ ar: "كلمة المرور (8 أحرف كحد أدنى)", fr: "Mot de passe (8 car. min.)", en: "Password (min 8 chars)" }[lang]}
                     </FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Input
                           type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
-                          className="h-11 rounded-xl bg-white border-neutral-300 text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-[#0c3b2e] pl-10 pr-10 text-xs sm:text-sm"
+                          className="h-11 rounded-xl bg-white border-neutral-300 text-foreground placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-[#0c3b2e] ps-10 pe-10 text-xs sm:text-sm"
                           data-testid="input-password"
                           {...field}
                         />
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                        <Lock className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                         <button
                           type="button"
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer"
+                          className="absolute end-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer"
                           onClick={() => setShowPassword((v) => !v)}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -447,7 +445,7 @@ export default function RegisterPage() {
 
               {/* Domain / Field of Study / Specialty */}
               <div>
-                <label className="text-neutral-800 font-bold text-xs block mb-1.5" style={{ fontFamily: "Cairo, sans-serif" }}>
+                <label className="text-neutral-800 font-bold text-xs block mb-1.5">
                   {selectedRole === "coach"
                     ? { ar: "مجال التخصص الأكاديمي والتدريبي", fr: "Domaine de spécialité", en: "Area of specialty" }[lang]
                     : { ar: "مجال الدراسة أو الاهتمام الرئيسي", fr: "Domaine d'études ou d'intérêt", en: "Field of study" }[lang]}
@@ -479,7 +477,7 @@ export default function RegisterPage() {
               {selectedRole === "coach" && (
                 <div className="space-y-4 pt-3 border-t border-neutral-200">
                   <div>
-                    <label className="text-neutral-800 font-bold text-xs block mb-1.5" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <label className="text-neutral-800 font-bold text-xs block mb-1.5">
                       {{ ar: "رقم الهاتف للتواصل الإداري", fr: "Numéro de téléphone", en: "Phone number" }[lang]}
                     </label>
                     <div className="relative">
@@ -488,17 +486,17 @@ export default function RegisterPage() {
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+213 5XX XX XX XX"
-                        className="h-11 rounded-xl bg-white border-neutral-300 pl-10 pr-4 text-xs sm:text-sm"
+                        className="h-11 rounded-xl bg-white border-neutral-300 ps-10 pe-4 text-xs sm:text-sm"
                       />
-                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+                      <Phone className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-neutral-800 font-bold text-xs block mb-1" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <label className="text-neutral-800 font-bold text-xs block mb-1">
                       {{ ar: "الشهادات الأكاديمية والاعتمادات (KYC)", fr: "Diplômes et certifications professionnelles", en: "Academic diplomas & credentials" }[lang]}
                     </label>
-                    <p className="text-[11px] text-neutral-500 mb-2 font-medium">
+                    <p className="text-xs text-neutral-500 mb-2 font-medium">
                       {{
                         ar: "أرفقي نسخاً واضحة من الشهادات ليتم تدقيقها واعتماد ملفكِ من طرف الإدارة الأكاديمية.",
                         fr: "Joignez les copies de vos diplômes pour audit et validation par le comité pédagogique.",
@@ -509,7 +507,7 @@ export default function RegisterPage() {
                   </div>
 
                   <div>
-                    <label className="text-neutral-800 font-bold text-xs block mb-1.5" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <label className="text-neutral-800 font-bold text-xs block mb-1.5">
                       {{ ar: "التكوينات والخبرات الميدانية السابقة", fr: "Formations et expériences antérieures", en: "Prior training & field experience" }[lang]}
                     </label>
                     <TagListEditor
@@ -520,7 +518,7 @@ export default function RegisterPage() {
                   </div>
 
                   <div>
-                    <label className="text-neutral-800 font-bold text-xs block mb-1.5" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <label className="text-neutral-800 font-bold text-xs block mb-1.5">
                       {{ ar: "مخطط النشر والبرنامج التدريبي المقترح", fr: "Plan pédagogique et formations envisagées", en: "Proposed training curriculum" }[lang]}
                     </label>
                     <textarea
@@ -532,14 +530,14 @@ export default function RegisterPage() {
                         fr: "Décrivez les formations que vous souhaitez animer et vos objectifs...",
                         en: "Briefly outline the courses and topics you plan to offer...",
                       }[lang]}
-                      className="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-neutral-900 bg-white border border-neutral-300 outline-none resize-none focus:ring-2 focus:ring-[#0c3b2e]"
+                      className="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-foreground bg-white border border-neutral-300 outline-none resize-none focus:ring-2 focus:ring-[#0c3b2e]"
                     />
                   </div>
 
                   {/* Verification Notice */}
                   <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
                     <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-                    <p className="leading-relaxed font-medium" style={{ fontFamily: "Cairo, sans-serif" }}>
+                    <p className="leading-relaxed font-medium">
                       {{
                         ar: "يخضع حساب المدربة للمراجعة والتدقيق الأكاديمي خلال 24 إلى 48 ساعة قبل نشر الدورات وبدء التدريب.",
                         fr: "Les profils de formatrices sont audités par notre direction pédagogique sous 24-48h avant publication.",
@@ -553,7 +551,7 @@ export default function RegisterPage() {
               {/* Student Interests Badges */}
               {selectedRole === "student" && (
                 <div className="pt-2">
-                  <label className="text-neutral-800 font-bold text-xs flex items-center gap-1.5 mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+                  <label className="text-neutral-800 font-bold text-xs flex items-center gap-1.5 mb-2">
                     <Compass className="w-3.5 h-3.5 text-[#0c3b2e]" />
                     {{
                       ar: "مجالات اهتمامكِ (لتخصيص الاقتراحات ومحتوى بلدكِ)",
@@ -588,7 +586,6 @@ export default function RegisterPage() {
                 type="submit"
                 className="w-full h-11.5 rounded-xl font-bold text-sm bg-[#0c3b2e] hover:bg-[#144f3e] active:bg-[#08281d] text-white transition-all shadow-md hover:shadow-lg disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2 mt-4"
                 disabled={registerMutation.isPending}
-                style={{ fontFamily: "Cairo, sans-serif" }}
                 data-testid="button-register"
               >
                 {registerMutation.isPending ? (
@@ -608,7 +605,7 @@ export default function RegisterPage() {
 
           {/* Login Link */}
           <div className="mt-8 pt-6 border-t border-neutral-100 text-center">
-            <p className="text-xs sm:text-sm text-neutral-600" style={{ fontFamily: "Cairo, sans-serif" }}>
+            <p className="text-xs sm:text-sm text-neutral-600">
               {{ ar: "لديكِ حساب بالفعل؟", fr: "Déjà inscrite ?", en: "Already have an account?" }[lang]}{" "}
               <Link
                 href={redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : "/login"}
@@ -616,15 +613,15 @@ export default function RegisterPage() {
                 data-testid="link-login"
               >
                 <span>{{ ar: "تسجيل الدخول", fr: "Se connecter", en: "Sign In" }[lang]}</span>
-                <span>←</span>
+                <span>{isRTL ? "←" : "→"}</span>
               </Link>
             </p>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="text-center text-[11px] text-neutral-400 mt-6">
-          © {new Date().getFullYear()} منصة التميز الرقمي · Digital Tamayuz Platform
+        <div className="text-center text-xs text-neutral-400 mt-6">
+          © {new Date().getFullYear()} منصة التميز الرقمي · Tamayyuz
         </div>
       </div>
     </div>

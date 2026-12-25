@@ -6,7 +6,8 @@ import { CoachLayout } from "@/components/coach/CoachLayout";
 import { StudentLayout } from "@/components/student/StudentLayout";
 import { useI18n } from "@/i18n";
 import { Button } from "@/components/ui/button";
-import { LogoMark } from "@/components/shared/LogoMark";
+import { Logo } from "@/components/shared/Logo";
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 
 /**
  * Wraps a page that's reachable by any role AND by logged-out visitors
@@ -15,7 +16,7 @@ import { LogoMark } from "@/components/shared/LogoMark";
  * never the old flat NavBar, per the "sidebar everywhere, no navbar" direction.
  */
 export function RoleAwareShell({ children, title, subtitle }: { children: ReactNode; title?: string; subtitle?: string }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { lang } = useI18n();
   const [, setLocation] = useLocation();
 
@@ -24,26 +25,23 @@ export function RoleAwareShell({ children, title, subtitle }: { children: ReactN
   if (user?.role === "student") return <StudentLayout title={title} subtitle={subtitle}>{children}</StudentLayout>;
 
   return (
-    <div className="min-h-screen bg-[#fafafa]">
-      <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
-        <Link href="/marketplace">
-          <div className="flex items-center gap-2.5 cursor-pointer">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white border border-border shadow-xs p-1 shrink-0">
-              <LogoMark className="w-full h-full object-contain" />
-            </div>
-            <span className="font-black text-foreground text-base tracking-tight" style={{ fontFamily: "Cairo, sans-serif" }}>Tamayyuz</span>
-          </div>
+    <div className="min-h-dvh bg-background">
+      <header className="max-w-6xl mx-auto px-4 h-20 flex items-center justify-between gap-3">
+        <Link href="/marketplace" aria-label="Tamayyuz">
+          <Logo compact />
         </Link>
         <div className="flex items-center gap-2">
-          <button onClick={() => setLocation("/login")} className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors px-3 py-2">
+          <LanguageSwitcher className="hidden sm:flex" />
+          <button onClick={() => setLocation("/login")} className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors px-3 h-10 whitespace-nowrap">
             {{ ar: "تسجيل الدخول", fr: "Se connecter", en: "Log in" }[lang]}
           </button>
-          <Button size="sm" className="bg-black hover:bg-black/90 text-white font-bold rounded-full px-5" onClick={() => setLocation("/register")}>
+          <Button className="bg-primary hover:bg-primary/90 text-white font-bold rounded-full px-5" onClick={() => setLocation("/register")}>
             {{ ar: "إنشاء حساب", fr: "S'inscrire", en: "Sign up" }[lang]}
           </Button>
         </div>
       </header>
       <div className="max-w-6xl mx-auto px-4 pb-8">{children}</div>
+      <LanguageSwitcher className="sm:hidden w-40 mx-auto mb-8" />
     </div>
   );
 }

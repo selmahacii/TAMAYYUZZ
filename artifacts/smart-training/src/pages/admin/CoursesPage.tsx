@@ -12,7 +12,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  BookOpen, Eye, EyeOff, Users, Clock, Search, GraduationCap, DollarSign,
+  BookOpen, Eye, EyeOff, Users, Clock, Search, GraduationCap,
   CheckCircle2, AlertTriangle, XCircle, Award, Calendar, Phone, Mail,
   Layers, FileText, Video, HelpCircle, ChevronRight, Check, X, ArrowUpRight,
   UserCheck, UserX, BarChart3, AlertCircle, PlayCircle, Loader2, RefreshCw, Globe
@@ -128,7 +128,7 @@ export default function AdminCoursesPage() {
   const [studentSearch, setStudentSearch] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<number | null>(null);
 
-  const token = localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+  const token = localStorage.getItem("auth_token");
 
   // Fetch detailed attendance dossier
   const {
@@ -138,7 +138,7 @@ export default function AdminCoursesPage() {
   } = useQuery<CourseAttendanceData>({
     queryKey: ["admin", "course", selectedCourseId, "attendance"],
     queryFn: async () => {
-      if (!selectedCourseId) throw new Error("No course selected");
+      if (!selectedCourseId) throw new Error(({ ar: "لم يتم اختيار أي دورة", fr: "Aucune formation sélectionnée", en: "No course selected" }[lang]));
       const res = await fetch(`/api/admin/courses/${selectedCourseId}/attendance`, {
         headers: {
           "Content-Type": "application/json",
@@ -146,7 +146,7 @@ export default function AdminCoursesPage() {
         },
       });
       if (!res.ok) {
-        throw new Error("Erreur lors de la récupération des données d'assiduité");
+        throw new Error(({ ar: "خطأ أثناء جلب بيانات المواظبة", fr: "Erreur lors de la récupération des données d'assiduité", en: "Failed to load attendance data" }[lang]));
       }
       return res.json();
     },
@@ -160,7 +160,7 @@ export default function AdminCoursesPage() {
         if (selectedCourseId === id) refetchAttendance();
         toast({ title: `"${title}" ${{ ar: "تم نشره", fr: "publiée avec succès", en: "published successfully" }[lang]}` });
       },
-      onError: () => toast({ title: "Erreur lors de la publication", variant: "destructive" }),
+      onError: () => toast({ title: ({ ar: "خطأ أثناء النشر", fr: "Erreur lors de la publication", en: "Publishing failed" }[lang]), variant: "destructive" }),
     });
   };
 
@@ -171,7 +171,7 @@ export default function AdminCoursesPage() {
         if (selectedCourseId === id) refetchAttendance();
         toast({ title: `"${title}" ${{ ar: "تم إيقاف نشره", fr: "retirée de la publication", en: "unpublished successfully" }[lang]}` });
       },
-      onError: () => toast({ title: "Erreur lors de la dépublication", variant: "destructive" }),
+      onError: () => toast({ title: ({ ar: "خطأ أثناء إلغاء النشر", fr: "Erreur lors de la dépublication", en: "Unpublishing failed" }[lang]), variant: "destructive" }),
     });
   };
 
@@ -241,7 +241,7 @@ export default function AdminCoursesPage() {
     >
       {/* Controls & Summary */}
       <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { key: "all", label: { ar: "جميع الدورات", fr: "Toutes les formations", en: "All courses" }[lang], count: courses?.length ?? 0 },
             { key: "published", label: { ar: "المنشورة", fr: "Publiées", en: "Published" }[lang], count: publishedCount },
@@ -252,22 +252,22 @@ export default function AdminCoursesPage() {
               onClick={() => setFilter(tab.key as any)}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                 filter === tab.key
-                  ? "bg-neutral-900 text-white shadow-xs"
-                  : "bg-white text-neutral-600 hover:text-neutral-900 border border-border hover:bg-neutral-50"
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-white text-neutral-600 hover:text-foreground border border-border hover:bg-neutral-50"
               }`}
             >
-              {tab.label} <span className="text-[11px] opacity-75">({tab.count})</span>
+              {tab.label} <span className="text-xs opacity-75">({tab.count})</span>
             </button>
           ))}
         </div>
 
         <div className="relative flex-1 sm:max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={{ ar: "بحث بالعنوان، المدرب، أو التخصص...", fr: "Rechercher par titre, formateur ou domaine...", en: "Search by title, coach or category..." }[lang]}
-            className="pl-9.5 bg-white border-border text-xs rounded-xl shadow-2xs h-10"
+            className="ps-9.5 bg-white border-border text-xs rounded-xl shadow-2xs h-10"
           />
         </div>
       </div>
@@ -298,17 +298,17 @@ export default function AdminCoursesPage() {
             >
               <div className="flex items-start gap-4 min-w-0 flex-1">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
-                  course.isPublished ? "bg-neutral-900 border-neutral-900 text-white" : "bg-neutral-100 border-neutral-200 text-neutral-500"
+                  course.isPublished ? "bg-primary border-primary text-white" : "bg-neutral-100 border-neutral-200 text-neutral-500"
                 }`}>
                   <BookOpen className="w-5 h-5" />
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <h3 className="font-bold text-foreground text-sm group-hover:text-neutral-900 transition-colors">
+                    <h3 className="font-bold text-foreground text-sm group-hover:text-foreground transition-colors">
                       {course.title}
                     </h3>
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full font-semibold border ${
+                    <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-semibold border ${
                       course.isPublished
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                         : "bg-amber-50 text-amber-700 border-amber-200"
@@ -330,29 +330,26 @@ export default function AdminCoursesPage() {
                     {course.durationHours && (
                       <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3 text-neutral-500" />
-                        {course.durationHours}h de formation
+                        {course.durationHours}{{ ar: "ساعة تكوين", fr: "h de formation", en: "h of training" }[lang]}
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-neutral-50 border border-neutral-200 text-neutral-700">
+                    <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-neutral-50 border border-neutral-200 text-neutral-700">
                       {course.category}
                     </span>
                     {((course as any).country) && (
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 inline-flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800 inline-flex items-center gap-1">
                         {((course as any).country === "all" ? (
                           <>
                             <Globe className="w-3 h-3" />
-                            <span>Tous pays</span>
+                            <span>{{ ar: "كل البلدان", fr: "Tous pays", en: "All countries" }[lang]}</span>
                           </>
                         ) : (
                           ((course as any).country as string).toUpperCase()
                         ))}
                       </span>
                     )}
-                    <span className="font-bold text-neutral-900 flex items-center gap-1">
-                      <DollarSign className="w-3 h-3 text-neutral-600" />
-                      {course.isFree
-                        ? { ar: "مجاني بالكامل", fr: "Formation Gratuite", en: "Free Course" }[lang]
-                        : `${parseFloat(String(course.price)).toLocaleString()} ${course.currency}`}
+                    <span className="font-bold text-foreground flex items-center gap-1">
+                      {{ ar: "مجاني", fr: "Gratuite", en: "Free" }[lang]}
                     </span>
                   </div>
                 </div>
@@ -362,7 +359,7 @@ export default function AdminCoursesPage() {
               <div className="flex items-center gap-2 self-end sm:self-center shrink-0" onClick={(e) => e.stopPropagation()}>
                 <Button
                   size="sm"
-                  className="gap-1.5 text-xs font-bold bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl h-9 px-3.5 shadow-2xs"
+                  className="gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-white rounded-xl h-9 px-3.5 shadow-2xs"
                   onClick={() => {
                     setSelectedCourseId(course.id);
                     setModalTab("attendance");
@@ -370,7 +367,7 @@ export default function AdminCoursesPage() {
                 >
                   <Users className="w-3.5 h-3.5" />
                   {{ ar: "تفاصيل الدورة والحضور", fr: "Détails & Assiduité", en: "Details & Attendance" }[lang]}
-                  <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+                  <ChevronRight className="rtl:rotate-180 w-3.5 h-3.5 text-neutral-400" />
                 </Button>
 
                 {course.isPublished ? (
@@ -406,23 +403,23 @@ export default function AdminCoursesPage() {
       <Dialog open={!!selectedCourseId} onOpenChange={(open) => { if (!open) { setSelectedCourseId(null); setExpandedStudentId(null); } }}>
         <DialogContent className="max-w-5xl w-[95vw] max-h-[92vh] bg-white border border-border p-0 overflow-hidden shadow-2xl rounded-2xl flex flex-col">
           {/* Modal Header */}
-          <div className="bg-neutral-900 text-white p-6 border-b border-neutral-800 flex items-start justify-between gap-4 shrink-0">
+          <div className="bg-primary text-white p-6 border-b border-neutral-800 flex items-start justify-between gap-4 shrink-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
-                <span className="font-mono text-[10px] tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
+                <span className="font-mono text-xs tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
                   ID #{selectedCourseId}
                 </span>
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-neutral-800 text-neutral-200 border border-neutral-700">
-                  {attendanceData?.course?.category || "Formation"}
+                  {attendanceData?.course?.category || ({ ar: "الدورة", fr: "Formation", en: "Course" }[lang])}
                 </span>
                 {((attendanceData?.course as any)?.country) && (
                   <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-neutral-800 text-emerald-300 border border-neutral-700">
-                    Pays : {((attendanceData?.course as any)?.country === "all" ? "Tous les pays" : ((attendanceData?.course as any)?.country as string).toUpperCase())}
+                    {{ ar: "البلد:", fr: "Pays :", en: "Country:" }[lang]} {((attendanceData?.course as any)?.country === "all" ? ({ ar: "كل البلدان", fr: "Tous les pays", en: "All countries" }[lang]) : ((attendanceData?.course as any)?.country as string).toUpperCase())}
                   </span>
                 )}
                 {attendanceData?.course?.level && (
                   <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-neutral-800/80 text-neutral-300 border border-neutral-700">
-                    Niveau : {attendanceData.course.level}
+                    {{ ar: "المستوى:", fr: "Niveau :", en: "Level:" }[lang]} {attendanceData.course.level}
                   </span>
                 )}
                 {attendanceData?.course && (
@@ -432,32 +429,24 @@ export default function AdminCoursesPage() {
                       : "bg-amber-500/10 text-amber-400 border border-amber-500/30"
                   }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${attendanceData.course.isPublished ? "bg-emerald-400" : "bg-amber-400"}`} />
-                    {attendanceData.course.isPublished ? "Publiée au catalogue" : "Mode Brouillon"}
+                    {attendanceData.course.isPublished ? ({ ar: "منشورة في الدليل", fr: "Publiée au catalogue", en: "Published in catalogue" }[lang]) : ({ ar: "في وضع المسودة", fr: "Mode Brouillon", en: "Draft mode" }[lang])}
                   </span>
                 )}
               </div>
 
               <DialogTitle className="text-xl sm:text-2xl font-black tracking-tight text-white line-clamp-1">
-                {attendanceData?.course?.title || "Dossier Pédagogique"}
+                {attendanceData?.course?.title || ({ ar: "الملف البيداغوجي", fr: "Dossier Pédagogique", en: "Course file" }[lang])}
               </DialogTitle>
 
               <div className="flex items-center gap-4 text-xs text-neutral-300 mt-2 flex-wrap">
                 {attendanceData?.course?.coach && (
                   <div className="flex items-center gap-1.5">
                     <GraduationCap className="w-4 h-4 text-neutral-400" />
-                    <span className="text-neutral-400">Formateur référent :</span>
+                    <span className="text-neutral-400">{{ ar: "المدربة المسؤولة:", fr: "Formateur référent :", en: "Lead coach:" }[lang]}</span>
                     <span className="font-bold text-white">{attendanceData.course.coach.name}</span>
-                    <span className="text-neutral-400 text-[11px]">({attendanceData.course.coach.email})</span>
+                    <span className="text-neutral-400 text-xs">({attendanceData.course.coach.email})</span>
                   </div>
                 )}
-                <div className="flex items-center gap-1 text-neutral-300">
-                  <DollarSign className="w-3.5 h-3.5 text-neutral-400" />
-                  <span className="font-bold text-white">
-                    {attendanceData?.course?.isFree
-                      ? "Formation Gratuite"
-                      : `${parseFloat(String(attendanceData?.course?.price || 0)).toLocaleString()} ${attendanceData?.course?.currency || "DZD"}`}
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -466,11 +455,23 @@ export default function AdminCoursesPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => refetchAttendance()}
-                className="bg-neutral-800 border-neutral-700 text-neutral-200 hover:bg-neutral-700 hover:text-white h-8 w-8 p-0 rounded-lg"
-                title="Actualiser les données"
+                className="bg-neutral-800 border-neutral-700 text-neutral-200 hover:bg-primary/90 hover:text-white h-8 w-8 p-0 rounded-lg"
+                title={{ ar: "تحديث البيانات", fr: "Actualiser les données", en: "Refresh data" }[lang]}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </Button>
+
+              {attendanceData?.course && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="bg-neutral-800 border-neutral-700 text-neutral-200 hover:bg-primary/90 hover:text-white h-8 text-xs font-bold rounded-lg"
+                  onClick={() => window.open(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/student/learn/${attendanceData.course.id}`, "_blank")}
+                >
+                  <Video className="w-3.5 h-3.5 me-1" />
+                  {{ ar: "مشاهدة المحتوى", fr: "Voir le contenu", en: "View content" }[lang]}
+                </Button>
+              )}
 
               {attendanceData?.course && (
                 attendanceData.course.isPublished ? (
@@ -481,8 +482,8 @@ export default function AdminCoursesPage() {
                     onClick={() => handleUnpublish(attendanceData.course.id, attendanceData.course.title)}
                     disabled={unpublishMutation.isPending}
                   >
-                    <EyeOff className="w-3.5 h-3.5 mr-1" />
-                    Dépublier
+                    <EyeOff className="w-3.5 h-3.5 me-1" />
+                    {{ ar: "إلغاء النشر", fr: "Dépublier", en: "Unpublish" }[lang]}
                   </Button>
                 ) : (
                   <Button
@@ -491,8 +492,8 @@ export default function AdminCoursesPage() {
                     onClick={() => handlePublish(attendanceData.course.id, attendanceData.course.title)}
                     disabled={publishMutation.isPending}
                   >
-                    <Eye className="w-3.5 h-3.5 mr-1" />
-                    Publier
+                    <Eye className="w-3.5 h-3.5 me-1" />
+                    {{ ar: "نشر", fr: "Publier", en: "Publish" }[lang]}
                   </Button>
                 )
               )}
@@ -504,25 +505,25 @@ export default function AdminCoursesPage() {
             {[
               {
                 id: "attendance",
-                label: "Assiduité & Apprenantes",
+                label: ({ ar: "المواظبة والمتعلمات", fr: "Assiduité & Apprenantes", en: "Attendance & learners" }[lang]),
                 icon: Users,
                 badge: attendanceData?.analytics?.totalEnrolled ?? 0
               },
               {
                 id: "curriculum",
-                label: "Programme & Leçons",
+                label: ({ ar: "البرنامج والدروس", fr: "Programme & Leçons", en: "Curriculum & lessons" }[lang]),
                 icon: Layers,
                 badge: attendanceData?.curriculum?.totalLessonsCount ?? 0
               },
               {
                 id: "exam",
-                label: "Examen & Certification",
+                label: ({ ar: "الامتحان والشهادة", fr: "Examen & Certification", en: "Exam & certification" }[lang]),
                 icon: Award,
                 badge: attendanceData?.analytics?.certifiedCount ? `${attendanceData.analytics.certifiedCount} diplômée(s)` : null
               },
               {
                 id: "faq",
-                label: "Foire Aux Questions (FAQ)",
+                label: ({ ar: "الأسئلة الشائعة", fr: "Foire Aux Questions (FAQ)", en: "FAQ" }[lang]),
                 icon: HelpCircle,
                 badge: attendanceData?.course?.faq?.length ?? 0
               },
@@ -535,15 +536,15 @@ export default function AdminCoursesPage() {
                   onClick={() => setModalTab(t.id as any)}
                   className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                     isActive
-                      ? "bg-white text-neutral-900 border border-neutral-300 shadow-2xs"
-                      : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 border border-transparent"
+                      ? "bg-white text-foreground border border-neutral-300 shadow-2xs"
+                      : "text-neutral-600 hover:text-foreground hover:bg-neutral-100 border border-transparent"
                   }`}
                 >
-                  <IconComp className={`w-3.5 h-3.5 ${isActive ? "text-neutral-900" : "text-neutral-500"}`} />
+                  <IconComp className={`w-3.5 h-3.5 ${isActive ? "text-foreground" : "text-neutral-500"}`} />
                   <span>{t.label}</span>
                   {t.badge !== null && (
-                    <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                      isActive ? "bg-neutral-900 text-white" : "bg-neutral-200 text-neutral-700"
+                    <span className={`text-xs font-bold px-1.5 py-0.2 rounded-full ${
+                      isActive ? "bg-primary text-white" : "bg-neutral-200 text-neutral-700"
                     }`}>
                       {t.badge}
                     </span>
@@ -559,13 +560,13 @@ export default function AdminCoursesPage() {
               <div className="flex flex-col items-center justify-center py-24 space-y-3">
                 <Loader2 className="w-8 h-8 animate-spin text-neutral-700" />
                 <p className="text-xs text-muted-foreground font-semibold">
-                  Chargement des registres d'assiduité et métriques pédagogiques...
+                  {{ ar: "جارٍ تحميل سجلات المواظبة والمؤشرات...", fr: "Chargement des registres d'assiduité et métriques pédagogiques...", en: "Loading attendance records and metrics..." }[lang]}
                 </p>
               </div>
             ) : !attendanceData ? (
               <div className="text-center py-16">
                 <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-2" />
-                <p className="text-sm font-bold text-neutral-800">Impossible de charger les données de la formation.</p>
+                <p className="text-sm font-bold text-neutral-800">{{ ar: "تعذر تحميل بيانات الدورة.", fr: "Impossible de charger les données de la formation.", en: "Could not load course data." }[lang]}</p>
               </div>
             ) : (
               <>
@@ -575,68 +576,68 @@ export default function AdminCoursesPage() {
                     {/* KPI Cards */}
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                       <div className="bg-neutral-50 border border-border p-3.5 rounded-xl shadow-2xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-                          Total Inscrites
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                          {{ ar: "مجموع المسجلات", fr: "Total Inscrites", en: "Total enrolled" }[lang]}
                         </span>
                         <div className="flex items-baseline gap-1.5 mt-1">
                           <span className="text-2xl font-black text-foreground">
                             {attendanceData.analytics.totalEnrolled}
                           </span>
-                          <span className="text-xs text-muted-foreground font-medium">étudiantes</span>
+                          <span className="text-xs text-muted-foreground font-medium">{{ ar: "طالبة", fr: "étudiantes", en: "students" }[lang]}</span>
                         </div>
                       </div>
 
                       <div className="bg-emerald-50/70 border border-emerald-200/80 p-3.5 rounded-xl shadow-2xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
-                          Formations Achevées
+                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 block">
+                          {{ ar: "الدورات المكتملة", fr: "Formations Achevées", en: "Completed" }[lang]}
                         </span>
                         <div className="flex items-baseline gap-1.5 mt-1">
                           <span className="text-2xl font-black text-emerald-900">
                             {attendanceData.analytics.completedCount}
                           </span>
-                          <span className="text-xs text-emerald-700 font-medium">100% complétées</span>
+                          <span className="text-xs text-emerald-700 font-medium">{{ ar: "مكتملة 100٪", fr: "100% complétées", en: "100% completed" }[lang]}</span>
                         </div>
                       </div>
 
                       <div className="bg-blue-50/70 border border-blue-200/80 p-3.5 rounded-xl shadow-2xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800 block">
-                          Assiduité Active
+                        <span className="text-xs font-bold uppercase tracking-wider text-blue-800 block">
+                          {{ ar: "مواظبة نشطة", fr: "Assiduité Active", en: "Actively attending" }[lang]}
                         </span>
                         <div className="flex items-baseline gap-1.5 mt-1">
                           <span className="text-2xl font-black text-blue-900">
                             {attendanceData.analytics.activeCount}
                           </span>
-                          <span className="text-xs text-blue-700 font-medium">en cours</span>
+                          <span className="text-xs text-blue-700 font-medium">{{ ar: "قيد المتابعة", fr: "en cours", en: "in progress" }[lang]}</span>
                         </div>
                       </div>
 
                       <div className="bg-rose-50/70 border border-rose-200/80 p-3.5 rounded-xl shadow-2xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">
-                          N'ont Pas Assisté
+                        <span className="text-xs font-bold uppercase tracking-wider text-rose-800 block">
+                          {{ ar: "لم تحضر", fr: "N'ont Pas Assisté", en: "Not attended" }[lang]}
                         </span>
                         <div className="flex items-baseline gap-1.5 mt-1">
                           <span className="text-2xl font-black text-rose-900">
                             {attendanceData.analytics.neverStartedCount}
                           </span>
-                          <span className="text-xs text-rose-700 font-medium">0% d'avancement</span>
+                          <span className="text-xs text-rose-700 font-medium">{{ ar: "تقدم 0٪", fr: "0% d'avancement", en: "0% progress" }[lang]}</span>
                         </div>
                       </div>
 
                       <div className="bg-amber-50/70 border border-amber-200/80 p-3.5 rounded-xl shadow-2xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
-                          En Décrochage
+                        <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block">
+                          {{ ar: "منقطعات", fr: "En Décrochage", en: "Dropping off" }[lang]}
                         </span>
                         <div className="flex items-baseline gap-1.5 mt-1">
                           <span className="text-2xl font-black text-amber-900">
                             {attendanceData.analytics.atRiskCount}
                           </span>
-                          <span className="text-xs text-amber-700 font-medium">&gt; 14j inactives</span>
+                          <span className="text-xs text-amber-700 font-medium">{{ ar: "غير نشطات منذ أكثر من 14 يومًا", fr: "> 14j inactives", en: "inactive for 14+ days" }[lang]}</span>
                         </div>
                       </div>
 
-                      <div className="bg-neutral-900 text-white p-3.5 rounded-xl shadow-2xs">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
-                          Taux Moyen Global
+                      <div className="bg-primary text-white p-3.5 rounded-xl shadow-2xs">
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 block">
+                          {{ ar: "المعدل العام", fr: "Taux Moyen Global", en: "Overall average" }[lang]}
                         </span>
                         <div className="flex items-baseline gap-1 mt-1">
                           <span className="text-2xl font-black text-white">
@@ -651,19 +652,19 @@ export default function AdminCoursesPage() {
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-border p-3 rounded-xl shadow-2xs">
                       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                         {[
-                          { id: "all", label: "Toutes les étudiantes", count: attendanceData.analytics.totalEnrolled },
-                          { id: "completed", label: "Terminées (100%)", count: attendanceData.analytics.completedCount },
-                          { id: "active", label: "Assiduité active", count: attendanceData.analytics.activeCount },
-                          { id: "never_started", label: "N'ont pas assisté (0%)", count: attendanceData.analytics.neverStartedCount },
-                          { id: "at_risk", label: "Décrochage", count: attendanceData.analytics.atRiskCount },
+                          { id: "all", label: ({ ar: "كل الطالبات", fr: "Toutes les étudiantes", en: "All students" }[lang]), count: attendanceData.analytics.totalEnrolled },
+                          { id: "completed", label: ({ ar: "أتممن (100٪)", fr: "Terminées (100%)", en: "Completed (100%)" }[lang]), count: attendanceData.analytics.completedCount },
+                          { id: "active", label: ({ ar: "مواظبة نشطة", fr: "Assiduité active", en: "Actively attending" }[lang]), count: attendanceData.analytics.activeCount },
+                          { id: "never_started", label: ({ ar: "لم تحضر (0٪)", fr: "N'ont pas assisté (0%)", en: "Not attended (0%)" }[lang]), count: attendanceData.analytics.neverStartedCount },
+                          { id: "at_risk", label: ({ ar: "انقطاع", fr: "Décrochage", en: "Dropping off" }[lang]), count: attendanceData.analytics.atRiskCount },
                         ].map((btn) => (
                           <button
                             key={btn.id}
                             onClick={() => setAttendanceFilter(btn.id as any)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                               attendanceFilter === btn.id
-                                ? "bg-neutral-900 text-white shadow-2xs"
-                                : "bg-neutral-100 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/70"
+                                ? "bg-primary text-white shadow-2xs"
+                                : "bg-neutral-100 text-neutral-600 hover:text-foreground hover:bg-neutral-200/70"
                             }`}
                           >
                             {btn.label} <span className="opacity-75">({btn.count})</span>
@@ -672,12 +673,12 @@ export default function AdminCoursesPage() {
                       </div>
 
                       <div className="relative sm:w-64 shrink-0">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                        <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                         <Input
                           value={studentSearch}
                           onChange={(e) => setStudentSearch(e.target.value)}
-                          placeholder="Rechercher une apprenante..."
-                          className="pl-8 text-xs h-8 bg-neutral-50 border-border"
+                          placeholder={{ ar: "ابحثي عن متعلمة...", fr: "Rechercher une apprenante...", en: "Search a learner..." }[lang]}
+                          className="ps-8 text-xs h-8 bg-neutral-50 border-border"
                         />
                       </div>
                     </div>
@@ -687,22 +688,22 @@ export default function AdminCoursesPage() {
                       <div className="text-center py-12 bg-neutral-50 border border-border rounded-xl">
                         <UserX className="w-9 h-9 text-muted-foreground/30 mx-auto mb-2" />
                         <p className="text-xs text-muted-foreground font-semibold">
-                          Aucune apprenante ne correspond aux filtres d'assiduité sélectionnés.
+                          {{ ar: "لا توجد متعلمة تطابق عوامل التصفية المختارة.", fr: "Aucune apprenante ne correspond aux filtres d'assiduité sélectionnés.", en: "No learner matches the selected filters." }[lang]}
                         </p>
                       </div>
                     ) : (
                       <div className="bg-white border border-border rounded-xl overflow-hidden shadow-2xs">
                         <div className="overflow-x-auto">
-                          <table className="w-full text-left text-xs">
-                            <thead className="bg-neutral-50/80 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                          <table className="w-full text-start text-xs">
+                            <thead className="bg-neutral-50/80 border-b border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
                               <tr>
-                                <th className="p-3.5">Apprenante</th>
-                                <th className="p-3.5">Date Inscription</th>
-                                <th className="p-3.5">Statut Assiduité</th>
-                                <th className="p-3.5">Progression</th>
-                                <th className="p-3.5">Dernière Activité</th>
-                                <th className="p-3.5">Évaluation & Certificat</th>
-                                <th className="p-3.5 text-right">Détails Leçons</th>
+                                <th className="p-3.5">{{ ar: "المتعلمة", fr: "Apprenante", en: "Learner" }[lang]}</th>
+                                <th className="p-3.5">{{ ar: "تاريخ التسجيل", fr: "Date Inscription", en: "Enrolment date" }[lang]}</th>
+                                <th className="p-3.5">{{ ar: "حالة المواظبة", fr: "Statut Assiduité", en: "Attendance status" }[lang]}</th>
+                                <th className="p-3.5">{{ ar: "التقدم", fr: "Progression", en: "Progress" }[lang]}</th>
+                                <th className="p-3.5">{{ ar: "آخر نشاط", fr: "Dernière Activité", en: "Last activity" }[lang]}</th>
+                                <th className="p-3.5">{{ ar: "التقييم والشهادة", fr: "Évaluation & Certificat", en: "Assessment & certificate" }[lang]}</th>
+                                <th className="p-3.5 text-end">{{ ar: "تفاصيل الدروس", fr: "Détails Leçons", en: "Lesson details" }[lang]}</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
@@ -720,15 +721,15 @@ export default function AdminCoursesPage() {
                                               className="w-8 h-8 rounded-full object-cover border border-border shrink-0"
                                             />
                                           ) : (
-                                            <div className="w-8 h-8 rounded-full bg-neutral-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                                            <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shrink-0">
                                               {student.name.charAt(0)}
                                             </div>
                                           )}
                                           <div className="min-w-0">
                                             <div className="font-bold text-foreground truncate">{student.name}</div>
-                                            <div className="text-[11px] text-muted-foreground truncate">{student.email}</div>
+                                            <div className="text-xs text-muted-foreground truncate">{student.email}</div>
                                             {student.phone && (
-                                              <div className="text-[10px] text-neutral-500 font-mono flex items-center gap-1 mt-0.5">
+                                              <div className="text-xs text-neutral-500 font-mono flex items-center gap-1 mt-0.5">
                                                 <Phone className="w-2.5 h-2.5" />
                                                 {student.phone}
                                               </div>
@@ -740,7 +741,7 @@ export default function AdminCoursesPage() {
                                       <td className="p-3.5 text-muted-foreground whitespace-nowrap">
                                         <div className="flex items-center gap-1.5">
                                           <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                                          {student.enrolledAt ? new Date(student.enrolledAt).toLocaleDateString("fr-FR") : "Date inconnue"}
+                                          {student.enrolledAt ? new Date(student.enrolledAt).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang])) : ({ ar: "تاريخ غير معروف", fr: "Date inconnue", en: "Unknown date" }[lang])}
                                         </div>
                                       </td>
 
@@ -750,10 +751,10 @@ export default function AdminCoursesPage() {
 
                                       <td className="p-3.5 min-w-36">
                                         <div className="space-y-1">
-                                          <div className="flex justify-between items-center text-[11px]">
+                                          <div className="flex justify-between items-center text-xs">
                                             <span className="font-bold text-foreground">{student.progressPercent}%</span>
                                             <span className="text-muted-foreground font-mono">
-                                              {student.completedLessonsCount} / {student.totalLessonsCount} leçons
+                                              {student.completedLessonsCount} / {student.totalLessonsCount} {{ ar: "دروس", fr: "leçons", en: "lessons" }[lang]}
                                             </span>
                                           </div>
                                           <div className="h-1.5 bg-neutral-100 rounded-full overflow-hidden border border-neutral-200/50">
@@ -762,7 +763,7 @@ export default function AdminCoursesPage() {
                                                 student.progressPercent === 100
                                                   ? "bg-emerald-600"
                                                   : student.progressPercent > 0
-                                                  ? "bg-neutral-900"
+                                                  ? "bg-primary"
                                                   : "bg-transparent"
                                               }`}
                                               style={{ width: `${student.progressPercent}%` }}
@@ -775,49 +776,49 @@ export default function AdminCoursesPage() {
                                         {student.lastActivityAt ? (
                                           <div className="flex items-center gap-1.5 text-foreground font-medium">
                                             <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                                            <span>{new Date(student.lastActivityAt).toLocaleDateString("fr-FR")}</span>
-                                            <span className="text-[10px] text-muted-foreground">
-                                              {new Date(student.lastActivityAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                                            <span>{new Date(student.lastActivityAt).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]))}</span>
+                                            <span className="text-xs text-muted-foreground">
+                                              {new Date(student.lastActivityAt).toLocaleTimeString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]), { hour: "2-digit", minute: "2-digit" })}
                                             </span>
                                           </div>
                                         ) : (
-                                          <span className="text-neutral-400 italic">Aucune interaction</span>
+                                          <span className="text-neutral-400 italic">{{ ar: "لا يوجد تفاعل", fr: "Aucune interaction", en: "No activity" }[lang]}</span>
                                         )}
                                       </td>
 
                                       <td className="p-3.5 whitespace-nowrap">
                                         {student.certificate ? (
                                           <div className="space-y-1">
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                               <Award className="w-3 h-3 text-amber-600" />
-                                              Diplômée ({student.certificate.examScore ?? "100"}%)
+                                              {{ ar: "حاصلة على الشهادة (", fr: "Diplômée (", en: "Certified (" }[lang]}{student.certificate.examScore ?? "100"}%)
                                             </span>
-                                            <div className="font-mono text-[9px] text-neutral-500">
+                                            <div className="font-mono text-xs text-neutral-500">
                                               {student.certificate.certificateCode}
                                             </div>
                                           </div>
                                         ) : student.examAttempt ? (
-                                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold ${
                                             student.examAttempt.passed
                                               ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                                               : "bg-rose-50 text-rose-800 border border-rose-200"
                                           }`}>
-                                            Note : {student.examAttempt.score}% {student.examAttempt.passed ? "(Validé)" : "(Échoué)"}
+                                            {{ ar: "العلامة:", fr: "Note :", en: "Score:" }[lang]} {student.examAttempt.score}% {student.examAttempt.passed ? ({ ar: "(ناجحة)", fr: "(Validé)", en: "(Passed)" }[lang]) : ({ ar: "(راسبة)", fr: "(Échoué)", en: "(Failed)" }[lang])}
                                           </span>
                                         ) : (
-                                          <span className="text-neutral-400 text-[11px]">Examen non passé</span>
+                                          <span className="text-neutral-400 text-xs">{{ ar: "لم تجتز الامتحان", fr: "Examen non passé", en: "Exam not taken" }[lang]}</span>
                                         )}
                                       </td>
 
-                                      <td className="p-3.5 text-right whitespace-nowrap">
+                                      <td className="p-3.5 text-end whitespace-nowrap">
                                         <Button
                                           size="sm"
                                           variant="ghost"
                                           onClick={() => setExpandedStudentId(isExpanded ? null : student.userId)}
-                                          className="text-xs h-7 px-2 font-semibold text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
+                                          className="text-xs h-7 px-2 font-semibold text-neutral-700 hover:text-foreground hover:bg-neutral-100"
                                         >
-                                          {isExpanded ? "Masquer" : "Inspecter"}
-                                          <ChevronRight className={`w-3.5 h-3.5 ml-1 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                                          {isExpanded ? ({ ar: "إخفاء", fr: "Masquer", en: "Hide" }[lang]) : ({ ar: "معاينة", fr: "Inspecter", en: "Inspect" }[lang])}
+                                          <ChevronRight className={`w-3.5 h-3.5 ms-1 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                                         </Button>
                                       </td>
                                     </tr>
@@ -830,10 +831,10 @@ export default function AdminCoursesPage() {
                                             <div className="flex items-center justify-between">
                                               <span className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                                                 <Layers className="w-3.5 h-3.5 text-neutral-700" />
-                                                Relevé d'assiduité leçon par leçon pour {student.name}
+                                                {{ ar: "كشف المواظبة درسًا بدرس لـ", fr: "Relevé d'assiduité leçon par leçon pour", en: "Lesson-by-lesson attendance for" }[lang]} {student.name}
                                               </span>
                                               <span className="text-xs text-muted-foreground">
-                                                {student.completedLessonsCount} leçons validées sur {student.totalLessonsCount}
+                                                {student.completedLessonsCount} {{ ar: "درسًا مكتملًا من أصل", fr: "leçons validées sur", en: "lessons completed out of" }[lang]} {student.totalLessonsCount}
                                               </span>
                                             </div>
 
@@ -857,7 +858,7 @@ export default function AdminCoursesPage() {
                                                       </span>
                                                       <span className="truncate">{lesson.title}</span>
                                                     </div>
-                                                    <span className="text-[10px] font-mono shrink-0 uppercase opacity-75">
+                                                    <span className="text-xs font-mono shrink-0 uppercase opacity-75">
                                                       {lesson.type}
                                                     </span>
                                                   </div>
@@ -884,21 +885,21 @@ export default function AdminCoursesPage() {
                   <div className="space-y-6">
                     {/* Promo Video Preview if present */}
                     {attendanceData.course.promoVideoUrl && (
-                      <div className="bg-neutral-900 text-white p-5 rounded-2xl space-y-3">
+                      <div className="bg-primary text-white p-5 rounded-2xl space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 font-bold text-sm">
                             <Video className="w-4 h-4 text-emerald-400" />
-                            <span>Vidéo Promotionnelle & Teaser Officiel</span>
+                            <span>{{ ar: "الفيديو التعريفي الرسمي", fr: "Vidéo Promotionnelle & Teaser Officiel", en: "Official promo video" }[lang]}</span>
                           </div>
-                          <span className="text-[10px] font-mono text-neutral-400">
-                            URL externe configurée
+                          <span className="text-xs font-mono text-neutral-400">
+                            {{ ar: "رابط خارجي مضبوط", fr: "URL externe configurée", en: "External URL set" }[lang]}
                           </span>
                         </div>
                         <div className="aspect-video w-full max-w-2xl bg-black/60 rounded-xl overflow-hidden border border-neutral-800 flex items-center justify-center">
                           {attendanceData.course.promoVideoUrl.includes("youtube.com") || attendanceData.course.promoVideoUrl.includes("youtu.be") ? (
                             <iframe
                               src={attendanceData.course.promoVideoUrl.replace("watch?v=", "embed/")}
-                              title="Promo Video"
+                              title={{ ar: "الفيديو التعريفي", fr: "Vidéo promotionnelle", en: "Promo video" }[lang]}
                               className="w-full h-full"
                               allowFullScreen
                             />
@@ -914,7 +915,7 @@ export default function AdminCoursesPage() {
                       {attendanceData.course.learningObjectives && attendanceData.course.learningObjectives.length > 0 && (
                         <div className="bg-neutral-50 border border-border p-4 rounded-xl space-y-2">
                           <span className="text-xs font-bold text-foreground block uppercase tracking-wider">
-                            Objectifs Pédagogiques
+                            {{ ar: "الأهداف البيداغوجية", fr: "Objectifs Pédagogiques", en: "Learning objectives" }[lang]}
                           </span>
                           <ul className="space-y-1.5 text-xs text-muted-foreground">
                             {attendanceData.course.learningObjectives.map((obj, i) => (
@@ -930,7 +931,7 @@ export default function AdminCoursesPage() {
                       {attendanceData.course.requirements && attendanceData.course.requirements.length > 0 && (
                         <div className="bg-neutral-50 border border-border p-4 rounded-xl space-y-2">
                           <span className="text-xs font-bold text-foreground block uppercase tracking-wider">
-                            Prérequis & Matériel
+                            {{ ar: "المتطلبات والأدوات", fr: "Prérequis & Matériel", en: "Requirements & materials" }[lang]}
                           </span>
                           <ul className="space-y-1.5 text-xs text-muted-foreground">
                             {attendanceData.course.requirements.map((req, i) => (
@@ -946,7 +947,7 @@ export default function AdminCoursesPage() {
                       {attendanceData.course.targetAudience && attendanceData.course.targetAudience.length > 0 && (
                         <div className="bg-neutral-50 border border-border p-4 rounded-xl space-y-2">
                           <span className="text-xs font-bold text-foreground block uppercase tracking-wider">
-                            Public Cible Recommandé
+                            {{ ar: "الفئة المستهدفة", fr: "Public Cible Recommandé", en: "Target audience" }[lang]}
                           </span>
                           <ul className="space-y-1.5 text-xs text-muted-foreground">
                             {attendanceData.course.targetAudience.map((aud, i) => (
@@ -965,13 +966,13 @@ export default function AdminCoursesPage() {
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                           <BookOpen className="w-4 h-4 text-neutral-700" />
-                          Architecture du Programme ({attendanceData.curriculum.totalChaptersCount} chapitres · {attendanceData.curriculum.totalLessonsCount} leçons)
+                          {{ ar: "هيكل البرنامج (", fr: "Architecture du Programme (", en: "Curriculum structure (" }[lang]}{attendanceData.curriculum.totalChaptersCount} {{ ar: "فصول ·", fr: "chapitres ·", en: "chapters ·" }[lang]} {attendanceData.curriculum.totalLessonsCount} {{ ar: "دروس)", fr: "leçons)", en: "lessons)" }[lang]}
                         </h4>
                       </div>
 
                       {attendanceData.curriculum.chapters.length === 0 ? (
                         <div className="p-8 text-center bg-neutral-50 border border-border rounded-xl">
-                          <p className="text-xs text-muted-foreground">Aucun chapitre structuré pour cette formation.</p>
+                          <p className="text-xs text-muted-foreground">{{ ar: "لا توجد فصول لهذه الدورة.", fr: "Aucun chapitre structuré pour cette formation.", en: "This course has no chapters yet." }[lang]}</p>
                         </div>
                       ) : (
                         <div className="space-y-3">
@@ -982,13 +983,13 @@ export default function AdminCoursesPage() {
                                 <div className="flex items-center justify-between">
                                   <div>
                                     <div className="font-bold text-foreground text-sm flex items-center gap-2">
-                                      <span className="w-6 h-6 rounded-md bg-neutral-900 text-white font-mono text-xs flex items-center justify-center">
+                                      <span className="w-6 h-6 rounded-md bg-primary text-white font-mono text-xs flex items-center justify-center">
                                         {chapter.order}
                                       </span>
                                       {chapter.title}
                                     </div>
                                     {chapter.description && (
-                                      <p className="text-xs text-muted-foreground mt-1 ml-8">{chapter.description}</p>
+                                      <p className="text-xs text-muted-foreground mt-1 ms-8">{chapter.description}</p>
                                     )}
                                   </div>
                                   <span className="text-xs text-muted-foreground font-semibold">
@@ -997,7 +998,7 @@ export default function AdminCoursesPage() {
                                 </div>
 
                                 {chapterLessons.length > 0 && (
-                                  <div className="divide-y divide-border border border-border rounded-lg overflow-hidden ml-8">
+                                  <div className="divide-y divide-border border border-border rounded-lg overflow-hidden ms-8">
                                     {chapterLessons.map((lesson) => (
                                       <div key={lesson.id} className="p-3 bg-neutral-50/50 flex items-center justify-between text-xs">
                                         <div className="flex items-center gap-2.5">
@@ -1008,9 +1009,9 @@ export default function AdminCoursesPage() {
                                           <span className="font-medium text-foreground">{lesson.title}</span>
                                         </div>
 
-                                        <div className="flex items-center gap-3 text-muted-foreground font-mono text-[11px]">
-                                          {lesson.durationMinutes && <span>{lesson.durationMinutes} min</span>}
-                                          <span className="uppercase text-[10px] px-2 py-0.5 rounded bg-neutral-200 text-neutral-700">
+                                        <div className="flex items-center gap-3 text-muted-foreground font-mono text-xs">
+                                          {lesson.durationMinutes && <span>{lesson.durationMinutes} {{ ar: "دقيقة", fr: "min", en: "min" }[lang]}</span>}
+                                          <span className="uppercase text-xs px-2 py-0.5 rounded bg-neutral-200 text-neutral-700">
                                             {lesson.type}
                                           </span>
                                         </div>
@@ -1032,21 +1033,21 @@ export default function AdminCoursesPage() {
                   <div className="space-y-6">
                     <div className="bg-neutral-50 border border-border p-5 rounded-2xl flex items-start justify-between gap-4">
                       <div className="space-y-1">
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
-                          Configuration de la Certification
+                        <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground block">
+                          {{ ar: "إعدادات الشهادة", fr: "Configuration de la Certification", en: "Certification settings" }[lang]}
                         </span>
                         <h4 className="text-base font-bold text-foreground">
-                          Examen de Fin de Formation
+                          {{ ar: "امتحان نهاية الدورة", fr: "Examen de Fin de Formation", en: "Final exam" }[lang]}
                         </h4>
                         <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
-                          Pour obtenir l'attestation numérique officielle vérifiable avec QR code, l'apprenante doit avoir suivi l'ensemble des leçons obligatoires et obtenir la note de passage minimale requise.
+                          {{ ar: "للحصول على الشهادة الرقمية الرسمية، يجب على المتعلمة إتمام كل الدروس الإلزامية والحصول على العلامة الدنيا المطلوبة.", fr: "Pour obtenir l'attestation numérique officielle vérifiable avec QR code, l'apprenante doit avoir suivi l'ensemble des leçons obligatoires et obtenir la note de passage minimale requise.", en: "To obtain the official verifiable certificate, the learner must complete all required lessons and reach the minimum passing score." }[lang]}
                         </p>
                       </div>
 
-                      <div className="shrink-0 text-right">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-neutral-900 text-white">
+                      <div className="shrink-0 text-end">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary text-white">
                           <Award className="w-3.5 h-3.5 text-amber-400" />
-                          Seuil Requis : 70%
+                          {{ ar: "العتبة المطلوبة: 70٪", fr: "Seuil Requis : 70%", en: "Required score: 70%" }[lang]}
                         </span>
                       </div>
                     </div>
@@ -1054,14 +1055,14 @@ export default function AdminCoursesPage() {
                     {/* Certified students list */}
                     <div className="space-y-3">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Étudiantes Certifiées ({attendanceData.analytics.certifiedCount})
+                        {{ ar: "الطالبات الحاصلات على الشهادة (", fr: "Étudiantes Certifiées (", en: "Certified students (" }[lang]}{attendanceData.analytics.certifiedCount})
                       </h4>
 
                       {attendanceData.students.filter(s => !!s.certificate).length === 0 ? (
                         <div className="p-8 text-center bg-white border border-border rounded-xl">
                           <Award className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
                           <p className="text-xs text-muted-foreground font-medium">
-                            Aucune attestation n'a encore été délivrée pour ce cours.
+                            {{ ar: "لم تُمنح أي شهادة لهذه الدورة بعد.", fr: "Aucune attestation n'a encore été délivrée pour ce cours.", en: "No certificate has been issued for this course yet." }[lang]}
                           </p>
                         </div>
                       ) : (
@@ -1074,16 +1075,16 @@ export default function AdminCoursesPage() {
                                 </div>
                                 <div>
                                   <div className="font-bold text-foreground text-xs">{s.name}</div>
-                                  <div className="font-mono text-[10px] text-neutral-500">{s.certificate?.certificateCode}</div>
-                                  <div className="text-[10px] text-muted-foreground">
-                                    Délivré le {s.certificate?.issuedAt ? new Date(s.certificate.issuedAt).toLocaleDateString("fr-FR") : "Récemment"}
+                                  <div className="font-mono text-xs text-neutral-500">{s.certificate?.certificateCode}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {{ ar: "مُنحت في", fr: "Délivré le", en: "Issued on" }[lang]} {s.certificate?.issuedAt ? new Date(s.certificate.issuedAt).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang])) : ({ ar: "مؤخرًا", fr: "Récemment", en: "Recently" }[lang])}
                                   </div>
                                 </div>
                               </div>
 
-                              <div className="text-right">
+                              <div className="text-end">
                                 <span className="font-bold text-emerald-700 text-xs">
-                                  Score : {s.certificate?.examScore ?? "100"}%
+                                  {{ ar: "النتيجة:", fr: "Score :", en: "Score:" }[lang]} {s.certificate?.examScore ?? "100"}%
                                 </span>
                               </div>
                             </div>
@@ -1100,7 +1101,7 @@ export default function AdminCoursesPage() {
                     <div className="flex items-center justify-between">
                       <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                         <HelpCircle className="w-4 h-4 text-neutral-700" />
-                        Foire Aux Questions Pédagogiques ({attendanceData.course.faq?.length || 0})
+                        {{ ar: "الأسئلة الشائعة حول الدورة (", fr: "Foire Aux Questions Pédagogiques (", en: "Course FAQ (" }[lang]}{attendanceData.course.faq?.length || 0})
                       </h4>
                     </div>
 
@@ -1108,7 +1109,7 @@ export default function AdminCoursesPage() {
                       <div className="p-12 text-center bg-neutral-50 border border-border rounded-xl">
                         <HelpCircle className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
                         <p className="text-xs text-muted-foreground font-medium">
-                          Aucune question fréquente n'a été rédigée pour cette formation.
+                          {{ ar: "لم تُكتب أسئلة شائعة لهذه الدورة.", fr: "Aucune question fréquente n'a été rédigée pour cette formation.", en: "No FAQ has been written for this course." }[lang]}
                         </p>
                       </div>
                     ) : (
@@ -1116,12 +1117,12 @@ export default function AdminCoursesPage() {
                         {attendanceData.course.faq.map((item, idx) => (
                           <div key={idx} className="bg-white border border-border rounded-xl p-4 shadow-2xs space-y-2">
                             <div className="font-bold text-foreground text-xs flex items-start gap-2">
-                              <span className="w-5 h-5 rounded-md bg-neutral-100 text-neutral-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                              <span className="w-5 h-5 rounded-md bg-neutral-100 text-neutral-700 font-bold text-xs flex items-center justify-center shrink-0">
                                 Q{idx + 1}
                               </span>
                               <span>{item.question}</span>
                             </div>
-                            <p className="text-xs text-muted-foreground leading-relaxed pl-7">
+                            <p className="text-xs text-muted-foreground leading-relaxed ps-7">
                               {item.answer}
                             </p>
                           </div>
@@ -1142,7 +1143,7 @@ export default function AdminCoursesPage() {
               onClick={() => { setSelectedCourseId(null); setExpandedStudentId(null); }}
               className="text-xs font-semibold bg-white border-border"
             >
-              Fermer le dossier
+              {{ ar: "إغلاق الملف", fr: "Fermer le dossier", en: "Close file" }[lang]}
             </Button>
           </div>
         </DialogContent>

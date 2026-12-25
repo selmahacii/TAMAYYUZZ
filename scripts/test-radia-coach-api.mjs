@@ -1,4 +1,9 @@
 import worker from "../worker.js";
+if (!process.env.ACCOUNT_PASSWORD) {
+  console.error("Définissez ACCOUNT_PASSWORD (mot de passe du compte) avant de lancer ce script.");
+  process.exit(1);
+}
+
 
 async function simulateRequest(path, method = "GET", headers = {}, body = null) {
   const req = new Request(`https://tamayyuzz.selmahacijob.workers.dev${path}`, {
@@ -28,7 +33,7 @@ async function runTests() {
   console.log("1. Tentative de connexion de Coach Radia Renane (renaneradia@gmail.com)...");
   const loginRes = await simulateRequest("/api/auth/login", "POST", {}, {
     email: "renaneradia@gmail.com",
-    password: "Radia2026!",
+    password: process.env.ACCOUNT_PASSWORD,
   });
 
   if (loginRes.status !== 200 || !loginRes.data.token) {
@@ -89,7 +94,7 @@ async function runTests() {
   console.log("\n6. Vérification de la visibilité de Radia dans le panel Superadmin...");
   const adminLoginRes = await simulateRequest("/api/auth/login", "POST", {}, {
     email: "superadmin@tamayuz.dz",
-    password: "SuperAdmin2026!",
+    password: process.env.ACCOUNT_PASSWORD,
   });
   const adminHeaders = { Authorization: `Bearer ${adminLoginRes.data.token}` };
   const coachesRes = await simulateRequest("/api/admin/coaches", "GET", adminHeaders);

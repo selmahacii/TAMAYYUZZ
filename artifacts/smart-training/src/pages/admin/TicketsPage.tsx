@@ -53,7 +53,7 @@ export default function AdminTicketsPage() {
 
   const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
   const getHeaders = () => {
-    const token = localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+    const token = localStorage.getItem("auth_token");
     return { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
   };
 
@@ -90,7 +90,7 @@ export default function AdminTicketsPage() {
         await fetchTickets();
         setExpandedId(null);
       } else {
-        toast({ title: "Erreur lors de la mise à jour", variant: "destructive" });
+        toast({ title: ({ ar: "خطأ أثناء التحديث", fr: "Erreur lors de la mise à jour", en: "Update failed" }[lang]), variant: "destructive" });
       }
     } finally {
       setSaving(null);
@@ -132,7 +132,7 @@ export default function AdminTicketsPage() {
   };
 
   const formatDateTime = (iso: string) =>
-    new Date(iso).toLocaleString(lang === "ar" ? "ar-DZ" : "fr-DZ", {
+    new Date(iso).toLocaleString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]), {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -148,12 +148,12 @@ export default function AdminTicketsPage() {
       {/* Search and Navigation Tabs */}
       <div className="flex flex-col sm:flex-row gap-3 mb-6 justify-between items-start sm:items-center">
         <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={{ ar: "بحث في التذاكر والنزاعات...", fr: "Rechercher par objet, usager...", en: "Search tickets and claims..." }[lang]}
-            className="pl-9 bg-white border-border text-sm"
+            className="ps-9 bg-white border-border text-sm"
           />
         </div>
 
@@ -170,14 +170,14 @@ export default function AdminTicketsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 border ${
                 activeTab === tab.id
-                  ? "bg-neutral-900 text-white border-neutral-900 shadow-xs"
+                  ? "bg-primary text-white border-primary shadow-xs"
                   : tab.isDisputeTab && tab.count > 0
                   ? "bg-red-50 text-red-800 border-red-200/80 hover:bg-red-100/50"
                   : "bg-white text-muted-foreground border-border hover:bg-neutral-50"
               }`}
             >
               <span>{tab.label}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${activeTab === tab.id ? "bg-neutral-800 text-neutral-300" : "bg-neutral-100 text-neutral-600"}`}>
+              <span className={`text-xs px-1.5 py-0.2 rounded-full font-mono ${activeTab === tab.id ? "bg-neutral-800 text-neutral-300" : "bg-neutral-100 text-neutral-600"}`}>
                 {tab.count}
               </span>
             </button>
@@ -226,16 +226,16 @@ export default function AdminTicketsPage() {
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-foreground text-sm tracking-tight">{tk.subject}</span>
-                      <span className={`inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full font-semibold border ${sc.color}`}>
+                      <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full font-semibold border ${sc.color}`}>
                         {sc.icon}
                         {sc.label[lang]}
                       </span>
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium border ${pc.color}`}>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium border ${pc.color}`}>
                         {pc.label[lang]}
                       </span>
                       {isClaim && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-100/70 text-amber-900 border border-amber-300 px-2 py-0.2 rounded">
-                          Litige Actif
+                        <span className="text-xs font-bold uppercase tracking-wider bg-amber-100/70 text-amber-900 border border-amber-300 px-2 py-0.2 rounded">
+                          {{ ar: "نزاع نشط", fr: "Litige Actif", en: "Active dispute" }[lang]}
                         </span>
                       )}
                     </div>
@@ -245,14 +245,14 @@ export default function AdminTicketsPage() {
                         <User className="w-3.5 h-3.5 text-neutral-400" />
                         {tk.userName}
                       </span>
-                      <span className="font-mono text-[11px] bg-neutral-100 px-1.5 py-0.2 rounded border border-neutral-200/60 text-neutral-600">
-                        Catégorie : {tk.category}
+                      <span className="font-mono text-xs bg-neutral-100 px-1.5 py-0.2 rounded border border-neutral-200/60 text-neutral-600">
+                        {{ ar: "الفئة:", fr: "Catégorie :", en: "Category:" }[lang]} {tk.category}
                       </span>
-                      <span className="font-mono text-[11px]">Dossier #{tk.id} · {formatDateTime(tk.createdAt)}</span>
+                      <span className="font-mono text-xs">{{ ar: "ملف رقم #", fr: "Dossier #", en: "File #" }[lang]}{tk.id} · {formatDateTime(tk.createdAt)}</span>
                       {tk.resolvedAt && (
                         <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Résolu le {formatDateTime(tk.resolvedAt)}
+                          {{ ar: "حُل في", fr: "Résolu le", en: "Resolved on" }[lang]} {formatDateTime(tk.resolvedAt)}
                         </span>
                       )}
                     </div>
@@ -266,8 +266,8 @@ export default function AdminTicketsPage() {
                 {isExpanded && (
                   <div className="px-5 pb-5 border-t border-border pt-4 space-y-4 bg-neutral-50/50">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
-                        Exposé de la demande / litige :
+                      <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">
+                        {{ ar: "عرض الطلب / النزاع:", fr: "Exposé de la demande / litige :", en: "Request / dispute details:" }[lang]}
                       </span>
                       <div className="rounded-xl p-3.5 text-xs text-neutral-800 whitespace-pre-wrap bg-white border border-border leading-relaxed">
                         {tk.description}
@@ -278,7 +278,7 @@ export default function AdminTicketsPage() {
                       <div className="rounded-xl p-3.5 bg-emerald-50 border border-emerald-200/80 text-xs">
                         <div className="font-bold text-emerald-900 flex items-center gap-1.5 mb-1">
                           <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                          Décision & Résolution formelle enregistrée :
+                          {{ ar: "القرار والحل الرسمي المسجل:", fr: "Décision & Résolution formelle enregistrée :", en: "Recorded decision and resolution:" }[lang]}
                         </div>
                         <p className="text-emerald-800 leading-relaxed">{tk.resolution}</p>
                       </div>
@@ -286,7 +286,7 @@ export default function AdminTicketsPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                       <div>
-                        <label className="text-xs font-bold text-neutral-800 mb-1 block">Statut du dossier</label>
+                        <label className="text-xs font-bold text-neutral-800 mb-1 block">{{ ar: "حالة الملف", fr: "Statut du dossier", en: "File status" }[lang]}</label>
                         <select
                           value={tk.status}
                           onChange={(e) => updateTicket(tk.id, { status: e.target.value })}
@@ -300,7 +300,7 @@ export default function AdminTicketsPage() {
                       </div>
 
                       <div>
-                        <label className="text-xs font-bold text-neutral-800 mb-1 block">Niveau de priorité</label>
+                        <label className="text-xs font-bold text-neutral-800 mb-1 block">{{ ar: "مستوى الأولوية", fr: "Niveau de priorité", en: "Priority level" }[lang]}</label>
                         <select
                           value={tk.priority}
                           onChange={(e) => updateTicket(tk.id, { priority: e.target.value })}
@@ -316,14 +316,14 @@ export default function AdminTicketsPage() {
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-neutral-800 block">
-                        Résolution officielle ou réponse transmise à l'usager :
+                        {{ ar: "الحل الرسمي أو الرد المرسل إلى المستخدمة:", fr: "Résolution officielle ou réponse transmise à l'usager :", en: "Official resolution or reply sent to the user:" }[lang]}
                       </label>
                       <textarea
                         value={draft}
                         onChange={(e) => setResolutionDrafts((d) => ({ ...d, [tk.id]: e.target.value }))}
                         rows={3}
-                        className="w-full px-3 py-2 rounded-xl text-xs text-foreground bg-white border border-border resize-none outline-none focus:ring-1 focus:ring-neutral-900"
-                        placeholder="Rédigez la décision administrative (ex: remboursement accordé, réactivation de cours, rejet motivé)..."
+                        className="w-full px-3 py-2 rounded-xl text-xs text-foreground bg-white border border-border resize-none outline-none focus:ring-1 focus:ring-primary"
+                        placeholder={{ ar: "اكتبي القرار الإداري (مثل: إعادة تفعيل الدورة، رفض مع التعليل)...", fr: "Rédigez la décision administrative (ex : réactivation de cours, rejet motivé)...", en: "Write the administrative decision (e.g. course reactivated, rejection with reason)..." }[lang]}
                       />
                     </div>
 
@@ -332,10 +332,10 @@ export default function AdminTicketsPage() {
                         onClick={() => updateTicket(tk.id, { resolution: draft, status: "resolved" })}
                         disabled={saving === tk.id || !draft.trim()}
                         size="sm"
-                        className="bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs"
+                        className="bg-primary hover:bg-primary/90 text-white font-bold text-xs"
                       >
-                        {saving === tk.id && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
-                        <Check className="w-3.5 h-3.5 mr-1" />
+                        {saving === tk.id && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
+                        <Check className="w-3.5 h-3.5 me-1" />
                         {{ ar: "حل وإغلاق النزاع", fr: "Résoudre et clôturer le litige", en: "Resolve & Close" }[lang]}
                       </Button>
                       <Button

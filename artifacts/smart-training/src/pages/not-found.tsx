@@ -21,13 +21,13 @@ export default function NotFound() {
     <div className="min-h-screen w-full flex items-center justify-center bg-[#fafafa] px-6" dir={isRTL ? "rtl" : "ltr"}>
       <div className="text-center max-w-sm">
         <SearchX className="w-14 h-14 text-muted-foreground/40 mx-auto mb-5" />
-        <h1 className="text-2xl font-black text-foreground mb-2" style={{ fontFamily: "Cairo, sans-serif" }}>
+        <h1 className="text-2xl font-black text-foreground mb-2">
           {{ ar: "الصفحة غير موجودة", fr: "Page introuvable", en: "Page not found" }[lang]}
         </h1>
         <p className="text-muted-foreground text-sm mb-6">
           {{ ar: "الصفحة التي تبحثين عنها غير موجودة أو تم نقلها.", fr: "La page que vous recherchez n'existe pas ou a été déplacée.", en: "The page you're looking for doesn't exist or has been moved." }[lang]}
         </p>
-        <Button onClick={() => setLocation(homeHref)} className="bg-black hover:bg-black/90 text-white font-bold shadow-sm border border-black">
+        <Button onClick={() => setLocation(homeHref)} className="bg-primary hover:bg-primary/90 text-white font-bold shadow-sm border border-primary">
           {{ ar: "العودة إلى الرئيسية", fr: "Retour à l'accueil", en: "Back to home" }[lang]}
         </Button>
       </div>

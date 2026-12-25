@@ -50,7 +50,7 @@ export default function CertificatePublicPage() {
         <XCircle className="w-16 h-16 text-rose-400 mx-auto mb-4" />
         <h2 className="text-xl font-bold text-foreground mb-2">{{ ar: "الشهادة غير موجودة", fr: "Certificat non trouvé", en: "Certificate not found" }[lang]}</h2>
         <p className="text-muted-foreground text-sm mb-6">{{ ar: "هذه الشهادة غير موجودة أو غير صالحة", fr: "Ce certificat n'existe pas ou est invalide", en: "This certificate doesn't exist or is invalid" }[lang]}</p>
-        <Button onClick={() => setLocation("/marketplace")} className="bg-black hover:bg-black/90 text-white font-bold shadow-sm border border-black">
+        <Button onClick={() => setLocation("/marketplace")} className="bg-primary hover:bg-primary/90 text-white font-bold shadow-sm border border-primary">
           {{ ar: "العودة", fr: "Retour", en: "Back" }[lang]}
         </Button>
       </div>
@@ -59,9 +59,9 @@ export default function CertificatePublicPage() {
 
   return (
     <RoleAwareShell title={{ ar: "الشهادة", fr: "Certificat", en: "Certificate" }[lang]}>
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-4xl mx-auto">
         <button onClick={() => window.history.back()} className="flex items-center gap-2 text-muted-foreground hover:text-foreground text-sm mb-8 transition-colors print:hidden">
-          <ArrowLeft className="w-4 h-4" /> {{ ar: "رجوع", fr: "Retour", en: "Back" }[lang]}
+          <ArrowLeft className="rtl:rotate-180 w-4 h-4" /> {{ ar: "رجوع", fr: "Retour", en: "Back" }[lang]}
         </button>
 
         <div className="flex items-center gap-2 justify-center mb-6 print:hidden">

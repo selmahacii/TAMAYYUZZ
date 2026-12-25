@@ -2,6 +2,11 @@ import worker from "../worker.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+if (!process.env.ACCOUNT_PASSWORD) {
+  console.error("Définissez ACCOUNT_PASSWORD (mot de passe du compte) avant de lancer ce script.");
+  process.exit(1);
+}
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,7 +103,7 @@ async function runE2ETests() {
   
   const coachLogin = await simulateRequest("/api/auth/login", "POST", {}, {
     email: "renaneradia@gmail.com",
-    password: "Radia2026!",
+    password: process.env.ACCOUNT_PASSWORD,
   });
   assert(coachLogin.status === 200 && !!coachLogin.data.token, "Authentification reussie du compte Formateur (Coach Radia Renane)");
   const coachToken = coachLogin.data.token;

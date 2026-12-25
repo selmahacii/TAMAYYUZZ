@@ -9,37 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import {
-  User,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
-  GraduationCap,
-  Mail,
-  Calendar,
-  Loader2,
-  Plus,
-  BookOpen,
-  Users,
-  DollarSign,
-  TrendingUp,
-  ShieldCheck,
-  ExternalLink,
-  Eye,
-  FileText,
-  Clock,
-  ArrowUpRight,
-  Activity,
-  Check,
-  X,
-  ChevronRight,
-  RefreshCw,
-  CreditCard,
-  Layers,
-  Phone,
-  CheckCircle2,
-  Award,
-  Search,
-  Lock,
+  User, CheckCircle, XCircle, AlertCircle, GraduationCap, Mail, Calendar, Loader2, Plus, BookOpen, Users, ShieldCheck, ExternalLink, Eye, FileText, Clock, ArrowUpRight, Activity, RefreshCw, Layers, Phone, CheckCircle2,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
@@ -65,10 +35,10 @@ export default function AdminCoachesPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [previewDoc, setPreviewDoc] = useState<{ url: string; title: string } | null>(null);
   const [inspectCoach, setInspectCoach] = useState<any | null>(null);
-  const [dossierTab, setDossierTab] = useState<"courses" | "activities" | "experience" | "cohorts" | "finances">("courses");
+  const [dossierTab, setDossierTab] = useState<"courses" | "activities" | "experience" | "cohorts">("courses");
   const [activityFilter, setActivityFilter] = useState<string>("all");
 
-  const authToken = token || localStorage.getItem("auth_token") || localStorage.getItem("tamayuz_token") || localStorage.getItem("token");
+  const authToken = token || localStorage.getItem("auth_token");
 
   // Fetch deep coach dossier
   const {
@@ -85,7 +55,7 @@ export default function AdminCoachesPage() {
           Authorization: `Bearer ${authToken}`,
         },
       });
-      if (!res.ok) throw new Error("Erreur de chargement du dossier formateur");
+      if (!res.ok) throw new Error(({ ar: "خطأ في تحميل ملف المدربة", fr: "Erreur de chargement du dossier formateur", en: "Could not load the coach file" }[lang]));
       return res.json();
     },
     enabled: !!inspectCoach?.id,
@@ -116,7 +86,7 @@ export default function AdminCoachesPage() {
               : { ar: "تم إلغاء التحقق", fr: "Vérification retirée", en: "Verification removed" }[lang],
           });
         },
-        onError: () => toast({ title: "Erreur", variant: "destructive" }),
+        onError: () => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" }),
       }
     );
   };
@@ -134,7 +104,7 @@ export default function AdminCoachesPage() {
       });
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.error || "Failed to create coach");
+        throw new Error(errData.error || ({ ar: "تعذر إنشاء حساب المدربة", fr: "Échec de la création de la formatrice", en: "Failed to create coach" }[lang]));
       }
       return res.json();
     },
@@ -177,7 +147,7 @@ export default function AdminCoachesPage() {
             title: { ar: "تمت المعالجة مسبقاً", fr: "Déjà confirmé par un autre administrateur", en: "Already confirmed by another admin" }[lang],
           });
         } else {
-          toast({ title: "Erreur", variant: "destructive" });
+          toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
         }
       },
     });
@@ -191,7 +161,7 @@ export default function AdminCoachesPage() {
         setPendingReject(null);
       },
       onError: () => {
-        toast({ title: "Erreur", variant: "destructive" });
+        toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), variant: "destructive" });
         setPendingReject(null);
       },
     });
@@ -214,7 +184,7 @@ export default function AdminCoachesPage() {
     <div className="flex flex-col gap-4 p-5 bg-white border border-border shadow-2xs rounded-xl hover:shadow-xs transition-all">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 bg-black">
+          <div className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 bg-primary">
             {coach.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
@@ -287,20 +257,20 @@ export default function AdminCoachesPage() {
           <div className="grid grid-cols-2 gap-3">
             {coach.phone && (
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">{{ ar: "الهاتف", fr: "Téléphone", en: "Phone" }[lang]}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">{{ ar: "الهاتف", fr: "Téléphone", en: "Phone" }[lang]}</span>
                 <p className="text-xs text-foreground">{coach.phone}</p>
               </div>
             )}
             {coach.domain && (
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">{{ ar: "مجال التخصص", fr: "Spécialité", en: "Specialty" }[lang]}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">{{ ar: "مجال التخصص", fr: "Spécialité", en: "Specialty" }[lang]}</span>
                 <p className="text-xs text-foreground">{coach.domain}</p>
               </div>
             )}
           </div>
           {coach.diplomas?.length > 0 && (
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">{{ ar: "الشهادات (تحقق KYC)", fr: "Diplômes (vérification KYC)", en: "Diplomas (KYC verification)" }[lang]}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1.5">{{ ar: "الشهادات (تحقق KYC)", fr: "Diplômes (vérification KYC)", en: "Diplomas (KYC verification)" }[lang]}</span>
               <ul className="space-y-1.5">
                 {coach.diplomas.map((d: { name: string; documentUrl: string | null; verified: boolean }, i: number) => (
                   <li key={i} className="flex items-center gap-2 text-xs text-foreground/80 bg-white border border-border rounded-lg px-2.5 py-1.5">
@@ -309,7 +279,7 @@ export default function AdminCoachesPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewDoc({ url: d.documentUrl!, title: d.name })}
-                        className="flex items-center gap-1 text-violet-600 hover:text-violet-700 font-semibold shrink-0"
+                        className="flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-semibold shrink-0"
                       >
                         <Eye className="w-3 h-3" />{{ ar: "معاينة", fr: "Aperçu", en: "Preview" }[lang]}
                       </button>
@@ -318,7 +288,7 @@ export default function AdminCoachesPage() {
                       type="button"
                       onClick={() => toggleDiplomaVerified(coach.id, i, !d.verified)}
                       disabled={verifyDiplomaMutation.isPending}
-                      className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full shrink-0 transition-all disabled:opacity-50 ${
+                      className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full shrink-0 transition-all disabled:opacity-50 ${
                         d.verified ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
                       }`}
                     >
@@ -332,7 +302,7 @@ export default function AdminCoachesPage() {
           )}
           {coach.priorTrainings?.length > 0 && (
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "التكوينات السابقة", fr: "Formations antérieures", en: "Prior trainings" }[lang]}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "التكوينات السابقة", fr: "Formations antérieures", en: "Prior trainings" }[lang]}</span>
               <ul className="space-y-0.5">
                 {coach.priorTrainings.map((t: string, i: number) => <li key={i} className="text-xs text-foreground/80">• {t}</li>)}
               </ul>
@@ -340,7 +310,7 @@ export default function AdminCoachesPage() {
           )}
           {coach.teachingPlan && (
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "خطة النشر", fr: "Plan de publication", en: "Publishing plan" }[lang]}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "خطة النشر", fr: "Plan de publication", en: "Publishing plan" }[lang]}</span>
               <p className="text-xs text-foreground/80 leading-relaxed">{coach.teachingPlan}</p>
             </div>
           )}
@@ -349,38 +319,20 @@ export default function AdminCoachesPage() {
 
       {/* STATISTICS FOR EACH COACH */}
       {!showActions && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 border-t border-border pt-4 bg-[#fafafa] p-3 rounded-lg">
+        <div className="grid grid-cols-2 gap-4 mt-2 border-t border-border pt-4 bg-[#fafafa] p-3 rounded-lg">
           <div className="space-y-1">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
+            <span className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
               <BookOpen className="w-3.5 h-3.5 text-muted-foreground" />
               {{ ar: "الدورات", fr: "Cours", en: "Courses" }[lang]}
             </span>
             <p className="text-sm font-bold text-foreground">{coach.totalCourses ?? 0}</p>
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
+            <span className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
               <Users className="w-3.5 h-3.5 text-muted-foreground" />
               {{ ar: "الطالبات", fr: "Étudiantes", en: "Students" }[lang]}
             </span>
             <p className="text-sm font-bold text-foreground">{coach.totalStudents ?? 0}</p>
-          </div>
-          <div className="space-y-1">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
-              <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
-              {{ ar: "إجمالي الأرباح", fr: "Gains Totaux", en: "Total Earnings" }[lang]}
-            </span>
-            <p className="text-sm font-bold text-foreground">
-              {parseFloat(String(coach.totalCommissions ?? 0)).toLocaleString("fr-FR")} DZD
-            </p>
-          </div>
-          <div className="space-y-1">
-            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-muted-foreground" />
-              {{ ar: "مستحقات غير مدفوعة", fr: "En attente versement", en: "Pending payout" }[lang]}
-            </span>
-            <p className={`text-sm font-bold ${parseFloat(String(coach.pendingCommissions ?? 0)) > 0 ? "text-amber-600" : "text-foreground"}`}>
-              {parseFloat(String(coach.pendingCommissions ?? 0)).toLocaleString("fr-FR")} DZD
-            </p>
           </div>
         </div>
       )}
@@ -399,7 +351,7 @@ export default function AdminCoachesPage() {
         </h2>
         <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { setIsOpen(false); resetForm(); } }}>
           <DialogTrigger asChild>
-            <Button onClick={() => setIsOpen(true)} className="flex items-center gap-2 bg-black hover:bg-black/90 text-white font-bold">
+            <Button onClick={() => setIsOpen(true)} className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold">
               <Plus className="w-4 h-4" />
               {{ ar: "إضافة مدربة", fr: "Créer une coach", en: "Create Coach" }[lang]}
             </Button>
@@ -452,7 +404,7 @@ export default function AdminCoachesPage() {
                   id="bio"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Description..."
+                  placeholder={{ ar: "الوصف...", fr: "Description...", en: "Description..." }[lang]}
                   className="bg-white border-border text-foreground"
                 />
               </div>
@@ -461,7 +413,7 @@ export default function AdminCoachesPage() {
                   {{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
                 </Button>
                 <Button type="submit" disabled={createCoachMutation.isPending}>
-                  {createCoachMutation.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                  {createCoachMutation.isPending && <Loader2 className="w-4 h-4 animate-spin me-2" />}
                   {{ ar: "إنشاء الحساب", fr: "Créer le compte", en: "Create Account" }[lang]}
                 </Button>
               </div>
@@ -478,7 +430,7 @@ export default function AdminCoachesPage() {
           </div>
           <h2 className="font-bold text-foreground text-base">
             {{ ar: "في انتظار الموافقة", fr: "En attente d'approbation", en: "Pending Approval" }[lang]}
-            <span className="ml-2 text-amber-600">({pending.length})</span>
+            <span className="ms-2 text-amber-600">({pending.length})</span>
           </h2>
         </div>
 
@@ -506,7 +458,7 @@ export default function AdminCoachesPage() {
           </div>
           <h2 className="font-bold text-foreground text-base">
             {{ ar: "المدربات الموافق عليهن", fr: "Coaches approuvées", en: "Approved Coaches" }[lang]}
-            <span className="ml-2 text-muted-foreground">({approved.length})</span>
+            <span className="ms-2 text-muted-foreground">({approved.length})</span>
           </h2>
         </div>
 
@@ -563,7 +515,7 @@ export default function AdminCoachesPage() {
               disabled={rejectMutation.isPending}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              {rejectMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+              {rejectMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin me-1.5" />}
               {{ ar: "تأكيد الرفض وإرسال التوضيح", fr: "Confirmer le rejet", en: "Confirm Rejection" }[lang]}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -574,12 +526,12 @@ export default function AdminCoachesPage() {
       <Dialog open={!!previewDoc} onOpenChange={(open) => !open && setPreviewDoc(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-5">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-sm font-bold truncate" style={{ fontFamily: "Cairo, sans-serif" }}>
-              <FileText className="w-4 h-4 text-violet-600" />
+            <DialogTitle className="flex items-center gap-2 text-sm font-bold truncate">
+              <FileText className="w-4 h-4 text-emerald-600" />
               {previewDoc?.title}
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 w-full min-h-[400px] border border-border rounded-xl overflow-hidden bg-neutral-900 flex items-center justify-center p-2">
+          <div className="flex-1 w-full min-h-[400px] border border-border rounded-xl overflow-hidden bg-primary flex items-center justify-center p-2">
             {previewDoc?.url.endsWith(".pdf") ? (
               <iframe src={previewDoc.url} className="w-full h-full min-h-[450px] rounded-lg" style={{ border: "none" }} />
             ) : (
@@ -590,7 +542,7 @@ export default function AdminCoachesPage() {
             <a href={previewDoc?.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground">
               <ExternalLink className="w-3.5 h-3.5" /> {{ ar: "فتح في نافذة جديدة", fr: "Ouvrir dans un nouvel onglet", en: "Open in new tab" }[lang]}
             </a>
-            <Button onClick={() => setPreviewDoc(null)} size="sm" className="bg-black hover:bg-black/90 text-white text-xs">
+            <Button onClick={() => setPreviewDoc(null)} size="sm" className="bg-primary hover:bg-primary/90 text-white text-xs">
               {{ ar: "إغلاق", fr: "Fermer", en: "Close" }[lang]}
             </Button>
           </div>
@@ -603,7 +555,7 @@ export default function AdminCoachesPage() {
           {inspectCoach && (
             <div className="flex flex-col h-full overflow-hidden">
               {/* Header */}
-              <div className="bg-neutral-900 text-white p-6 border-b border-neutral-800 shrink-0">
+              <div className="bg-primary text-white p-4 pe-14 sm:p-6 sm:pe-14 border-b border-neutral-800 shrink-0">
                 <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800 text-neutral-200 border border-neutral-700">
@@ -613,13 +565,13 @@ export default function AdminCoachesPage() {
                     <span className="font-mono text-xs text-neutral-400">ID #{inspectCoach.id}</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => refetchDossier()}
-                      className="bg-neutral-800 border-neutral-700 text-neutral-200 hover:bg-neutral-700 hover:text-white h-7.5 w-7.5 p-0 rounded-lg"
-                      title="Actualiser les données"
+                      className="bg-neutral-800 border-neutral-700 text-neutral-200 hover:bg-primary/90 hover:text-white h-9 w-9 p-0 rounded-lg"
+                      title={{ ar: "تحديث البيانات", fr: "Actualiser les données", en: "Refresh data" }[lang]}
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                     </Button>
@@ -637,9 +589,9 @@ export default function AdminCoachesPage() {
                         onClick={() => {
                           setPendingReject({ id: inspectCoach.id, name: inspectCoach.name });
                         }}
-                        className="h-7.5 text-xs font-bold border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 rounded-lg"
+                        className="h-9 text-xs font-bold border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 rounded-lg"
                       >
-                        <XCircle className="w-3.5 h-3.5 mr-1" />
+                        <XCircle className="w-3.5 h-3.5 me-1" />
                         {{ ar: "تعليق الاعتماد", fr: "Suspendre l'agrément", en: "Suspend" }[lang]}
                       </Button>
                     ) : (
@@ -650,9 +602,9 @@ export default function AdminCoachesPage() {
                           setInspectCoach({ ...inspectCoach, isApproved: true });
                         }}
                         disabled={approveMutation.isPending}
-                        className="h-7.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow-2xs"
+                        className="h-9 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow-2xs"
                       >
-                        {approveMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <CheckCircle className="w-3.5 h-3.5 mr-1" />}
+                        {approveMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin me-1" /> : <CheckCircle className="w-3.5 h-3.5 me-1" />}
                         {{ ar: "اعتماد المدرب رسميًا", fr: "Valider l'agrément", en: "Approve Coach" }[lang]}
                       </Button>
                     )}
@@ -681,8 +633,8 @@ export default function AdminCoachesPage() {
                           {inspectCoach.domain}
                         </span>
                       )}
-                      <span className="text-neutral-400 text-[11px]">
-                        Inscrit(e) le {inspectCoach.createdAt ? new Date(inspectCoach.createdAt).toLocaleDateString("fr-FR") : "Date inconnue"}
+                      <span className="text-neutral-400 text-xs">
+                        {{ ar: "سجلت في", fr: "Inscrit(e) le", en: "Joined on" }[lang]} {inspectCoach.createdAt ? new Date(inspectCoach.createdAt).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang])) : ({ ar: "تاريخ غير معروف", fr: "Date inconnue", en: "Unknown date" }[lang])}
                       </span>
                     </div>
                   </div>
@@ -694,33 +646,27 @@ export default function AdminCoachesPage() {
                 {[
                   {
                     id: "courses",
-                    label: "Formations & Sujets Déposés",
+                    label: ({ ar: "الدورات والمواضيع المودعة", fr: "Formations & Sujets Déposés", en: "Submitted courses & topics" }[lang]),
                     icon: BookOpen,
                     count: coachDossier?.courses?.length ?? inspectCoach.totalCourses ?? 0
                   },
                   {
                     id: "activities",
-                    label: "Traçabilité & Activités",
+                    label: ({ ar: "السجل والأنشطة", fr: "Traçabilité & Activités", en: "Activity trail" }[lang]),
                     icon: Activity,
                     count: coachDossier?.activities?.length ?? 0
                   },
                   {
                     id: "experience",
-                    label: "Expérience, Titres & KYC",
+                    label: ({ ar: "الخبرة والشهادات والتحقق", fr: "Expérience, Titres & KYC", en: "Experience, degrees & verification" }[lang]),
                     icon: ShieldCheck,
                     count: coachDossier?.coach?.diplomas?.length ?? inspectCoach.diplomas?.length ?? 0
                   },
                   {
                     id: "cohorts",
-                    label: "Cohortes d'Étudiantes",
+                    label: ({ ar: "دفعات الطالبات", fr: "Cohortes d'Étudiantes", en: "Student cohorts" }[lang]),
                     icon: Users,
                     count: coachDossier?.cohorts?.length ?? inspectCoach.totalStudents ?? 0
-                  },
-                  {
-                    id: "finances",
-                    label: "Rémunération & Versements",
-                    icon: DollarSign,
-                    count: coachDossier?.payouts?.length ?? 0
                   },
                 ].map((t) => {
                   const IconComp = t.icon;
@@ -729,16 +675,16 @@ export default function AdminCoachesPage() {
                     <button
                       key={t.id}
                       onClick={() => setDossierTab(t.id as any)}
-                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+                      className={`flex items-center gap-2 px-3.5 py-1.5 shrink-0 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                         isActive
-                          ? "bg-white text-neutral-900 border border-neutral-300 shadow-2xs"
-                          : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 border border-transparent"
+                          ? "bg-white text-foreground border border-neutral-300 shadow-2xs"
+                          : "text-neutral-600 hover:text-foreground hover:bg-neutral-100 border border-transparent"
                       }`}
                     >
-                      <IconComp className={`w-3.5 h-3.5 ${isActive ? "text-neutral-900" : "text-neutral-500"}`} />
+                      <IconComp className={`w-3.5 h-3.5 ${isActive ? "text-foreground" : "text-neutral-500"}`} />
                       <span>{t.label}</span>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                        isActive ? "bg-neutral-900 text-white" : "bg-neutral-200 text-neutral-700"
+                      <span className={`text-xs font-bold px-1.5 py-0.2 rounded-full ${
+                        isActive ? "bg-primary text-white" : "bg-neutral-200 text-neutral-700"
                       }`}>
                         {t.count}
                       </span>
@@ -753,7 +699,7 @@ export default function AdminCoachesPage() {
                   <div className="flex flex-col items-center justify-center py-24 space-y-3">
                     <Loader2 className="w-8 h-8 animate-spin text-neutral-700" />
                     <p className="text-xs text-muted-foreground font-semibold">
-                      Chargement de l'historique complet et des sujets déposés...
+                      {{ ar: "جارٍ تحميل السجل الكامل والمواضيع المودعة...", fr: "Chargement de l'historique complet et des sujets déposés...", en: "Loading full history and submitted topics..." }[lang]}
                     </p>
                   </div>
                 ) : (
@@ -762,10 +708,10 @@ export default function AdminCoachesPage() {
                     {dossierTab === "courses" && (
                       <div className="space-y-6">
                         {/* KPI Bar */}
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div className="bg-neutral-50 border border-border p-3.5 rounded-xl shadow-2xs">
-                            <span className="text-muted-foreground font-bold text-[10px] uppercase block">
-                              Formations Déposées
+                            <span className="text-muted-foreground font-bold text-xs uppercase block">
+                              {{ ar: "الدورات المودعة", fr: "Formations Déposées", en: "Submitted courses" }[lang]}
                             </span>
                             <div className="text-xl font-black text-foreground mt-1">
                               {coachDossier?.stats?.totalCourses ?? inspectCoach.totalCourses ?? 0}
@@ -773,8 +719,8 @@ export default function AdminCoachesPage() {
                           </div>
 
                           <div className="bg-emerald-50/70 border border-emerald-200/80 p-3.5 rounded-xl shadow-2xs">
-                            <span className="text-emerald-800 font-bold text-[10px] uppercase block">
-                              Formations Publiées
+                            <span className="text-emerald-800 font-bold text-xs uppercase block">
+                              {{ ar: "الدورات المنشورة", fr: "Formations Publiées", en: "Published courses" }[lang]}
                             </span>
                             <div className="text-xl font-black text-emerald-950 mt-1">
                               {coachDossier?.stats?.publishedCourses ?? 0}
@@ -782,30 +728,22 @@ export default function AdminCoachesPage() {
                           </div>
 
                           <div className="bg-blue-50/70 border border-blue-200/80 p-3.5 rounded-xl shadow-2xs">
-                            <span className="text-blue-800 font-bold text-[10px] uppercase block">
-                              Modules & Leçons Déposées
+                            <span className="text-blue-800 font-bold text-xs uppercase block">
+                              {{ ar: "الفصول والدروس المودعة", fr: "Modules & Leçons Déposées", en: "Uploaded modules & lessons" }[lang]}
                             </span>
                             <div className="text-xl font-black text-blue-950 mt-1">
-                              {coachDossier?.stats?.totalLessons ?? 0} leçons
+                              {coachDossier?.stats?.totalLessons ?? 0} {{ ar: "دروس", fr: "leçons", en: "lessons" }[lang]}
                             </div>
                           </div>
 
-                          <div className="bg-neutral-900 text-white p-3.5 rounded-xl shadow-2xs">
-                            <span className="text-neutral-400 font-bold text-[10px] uppercase block">
-                              Chiffre d'Affaires Généré
-                            </span>
-                            <div className="text-xl font-black text-white mt-1">
-                              {parseFloat(String(coachDossier?.courses?.reduce((acc: number, c: any) => acc + (c.revenueGenerated || 0), 0) || 0)).toLocaleString("fr-DZ")} DZD
-                            </div>
-                          </div>
                         </div>
 
                         {/* Courses list */}
                         <div className="space-y-3">
                           <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center justify-between">
-                            <span>Catalogue des sujets et cours enseignés par {inspectCoach.name}</span>
+                            <span>{{ ar: "دليل المواضيع والدورات التي تقدمها", fr: "Catalogue des sujets et cours enseignés par", en: "Topics and courses taught by" }[lang]} {inspectCoach.name}</span>
                             <span className="text-muted-foreground font-normal">
-                              {coachDossier?.courses?.length ?? 0} formation(s) enregistrée(s)
+                              {coachDossier?.courses?.length ?? 0} {{ ar: "دورة مسجلة", fr: "formation(s) enregistrée(s)", en: "course(s) on record" }[lang]}
                             </span>
                           </h4>
 
@@ -813,10 +751,10 @@ export default function AdminCoachesPage() {
                             <div className="p-10 text-center bg-neutral-50 border border-border rounded-xl space-y-2">
                               <BookOpen className="w-9 h-9 text-muted-foreground/30 mx-auto" />
                               <p className="text-xs font-bold text-foreground">
-                                Aucun sujet ou cours déposé pour le moment.
+                                {{ ar: "لم يتم إيداع أي موضوع أو دورة بعد.", fr: "Aucun sujet ou cours déposé pour le moment.", en: "No topic or course submitted yet." }[lang]}
                               </p>
-                              <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
-                                Ce formateur n'a pas encore soumis de formation. Dès qu'un cours est créé ou soumis pour validation, ses détails apparaîtront automatiquement ici.
+                              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                                {{ ar: "لم تقدم هذه المدربة أي دورة بعد. ستظهر تفاصيلها هنا تلقائيًا بمجرد إنشائها أو إرسالها للمراجعة.", fr: "Ce formateur n'a pas encore soumis de formation. Dès qu'un cours est créé ou soumis pour validation, ses détails apparaîtront automatiquement ici.", en: "This coach has not submitted a course yet. Its details will appear here as soon as one is created or sent for review." }[lang]}
                               </p>
                             </div>
                           ) : (
@@ -835,28 +773,28 @@ export default function AdminCoachesPage() {
                                         <h5 className="font-bold text-foreground text-sm truncate">
                                           {course.title}
                                         </h5>
-                                        <span className={`inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                                        <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-bold border ${
                                           course.isPublished
                                             ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                             : "bg-amber-50 text-amber-700 border-amber-200"
                                         }`}>
                                           <span className={`w-1.5 h-1.5 rounded-full ${course.isPublished ? "bg-emerald-500" : "bg-amber-500"}`} />
-                                          {course.isPublished ? "Publiée au catalogue" : "Brouillon"}
+                                          {course.isPublished ? ({ ar: "منشورة في الدليل", fr: "Publiée au catalogue", en: "Published in catalogue" }[lang]) : ({ ar: "مسودة", fr: "Brouillon", en: "Draft" }[lang])}
                                         </span>
                                       </div>
 
-                                      <div className="flex items-center gap-3 text-muted-foreground text-[11px] flex-wrap">
+                                      <div className="flex flex-wrap items-center gap-3 text-muted-foreground text-xs flex-wrap">
                                         <span className="font-semibold text-neutral-800 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200/60">
                                           {course.category}
                                         </span>
-                                        {course.level && <span>Niveau : {course.level}</span>}
+                                        {course.level && <span>{{ ar: "المستوى:", fr: "Niveau :", en: "Level:" }[lang]} {course.level}</span>}
                                         <span className="flex items-center gap-1 font-semibold text-neutral-700">
                                           <Users className="w-3 h-3" />
-                                          {course.enrollmentCount} inscrite(s)
+                                          {course.enrollmentCount} {{ ar: "مسجلة", fr: "inscrite(s)", en: "enrolled" }[lang]}
                                         </span>
                                         <span className="flex items-center gap-1">
                                           <Layers className="w-3 h-3" />
-                                          {course.lessonsCount} leçon(s) · {course.chaptersCount} chapitre(s)
+                                          {course.lessonsCount} leçon(s) · {course.chaptersCount} {{ ar: "فصل", fr: "chapitre(s)", en: "chapter(s)" }[lang]}
                                         </span>
                                         {course.durationHours && (
                                           <span className="flex items-center gap-1">
@@ -869,19 +807,11 @@ export default function AdminCoachesPage() {
                                   </div>
 
                                   <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                                    <div className="text-right">
-                                      <div className="font-bold text-foreground text-xs">
-                                        {course.isFree ? "Gratuit" : `${parseFloat(String(course.price)).toLocaleString("fr-DZ")} ${course.currency}`}
-                                      </div>
-                                      <div className="text-[10px] text-muted-foreground font-mono">
-                                        Total : {parseFloat(String(course.revenueGenerated || 0)).toLocaleString("fr-DZ")} DZD
-                                      </div>
-                                    </div>
                                     <a
                                       href="/admin/courses"
-                                      className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800"
+                                      className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary/90"
                                     >
-                                      Inspecter <ArrowUpRight className="w-3 h-3" />
+                                      {{ ar: "معاينة", fr: "Inspecter", en: "Inspect" }[lang]} <ArrowUpRight className="w-3 h-3" />
                                     </a>
                                   </div>
                                 </div>
@@ -890,74 +820,6 @@ export default function AdminCoachesPage() {
                           )}
                         </div>
 
-                        {/* Price requests if any */}
-                        {coachDossier?.priceRequests && coachDossier.priceRequests.length > 0 && (
-                          <div className="space-y-3 pt-4 border-t border-border">
-                            <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center justify-between">
-                              <span className="flex items-center gap-1.5">
-                                <DollarSign className="w-3.5 h-3.5 text-neutral-600" />
-                                Demandes de révision tarifaire ({coachDossier.priceRequests.length})
-                              </span>
-                              <span className="text-[11px] text-muted-foreground font-normal">Arbitrage Superadmin</span>
-                            </h4>
-                            <div className="space-y-2">
-                              {coachDossier.priceRequests.map((pr: any) => (
-                                <div key={pr.id} className="p-3.5 bg-neutral-50 border border-border rounded-xl flex items-start justify-between gap-3 text-xs">
-                                  <div>
-                                    <div className="font-bold text-foreground">{pr.courseTitle}</div>
-                                    <div className="flex items-center gap-2 mt-1 text-muted-foreground text-[11px]">
-                                      <span>Tarif actuel : <strong className="text-foreground">{pr.currentPrice} {pr.currency}</strong></span>
-                                      <span>→</span>
-                                      <span>Tarif sollicité : <strong className="text-foreground">{pr.requestedPrice} {pr.currency}</strong></span>
-                                    </div>
-                                    {pr.justification && (
-                                      <p className="mt-1.5 text-[11px] text-neutral-700 italic bg-white p-2 rounded border border-border/80">
-                                        "{pr.justification}"
-                                      </p>
-                                    )}
-                                  </div>
-                                  <div className="text-right shrink-0">
-                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                      pr.status === "approved"
-                                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                        : pr.status === "rejected"
-                                        ? "bg-rose-50 text-rose-800 border border-rose-200"
-                                        : "bg-amber-50 text-amber-800 border border-amber-200"
-                                    }`}>
-                                      {pr.status === "approved" ? "Approuvé" : pr.status === "rejected" ? "Refusé" : "En cours d'examen"}
-                                    </span>
-                                    <div className="text-[10px] text-muted-foreground mt-1">
-                                      {pr.createdAt ? new Date(pr.createdAt).toLocaleDateString("fr-FR") : ""}
-                                    </div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Announcements if any */}
-                        {coachDossier?.announcements && coachDossier.announcements.length > 0 && (
-                          <div className="space-y-3 pt-4 border-t border-border">
-                            <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-                              <BookOpen className="w-3.5 h-3.5 text-neutral-600" />
-                              Annonces pédagogiques publiées par le formateur ({coachDossier.announcements.length})
-                            </h4>
-                            <div className="space-y-2">
-                              {coachDossier.announcements.map((an: any) => (
-                                <div key={an.id} className="p-3.5 bg-neutral-50 border border-border rounded-xl text-xs space-y-1">
-                                  <div className="flex items-center justify-between">
-                                    <div className="font-bold text-foreground">{an.title}</div>
-                                    <div className="text-[10px] text-muted-foreground">
-                                      {an.createdAt ? new Date(an.createdAt).toLocaleDateString("fr-FR") : ""}
-                                    </div>
-                                  </div>
-                                  <p className="text-muted-foreground text-xs leading-relaxed">{an.content}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     )}
 
@@ -967,17 +829,17 @@ export default function AdminCoachesPage() {
                         <div className="flex items-center justify-between">
                           <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-2">
                             <Activity className="w-4 h-4 text-neutral-700" />
-                            Historique chronologique des actions et opérations
+                            {{ ar: "السجل الزمني للعمليات", fr: "Historique chronologique des actions et opérations", en: "Chronological activity history" }[lang]}
                           </h4>
                           <span className="text-muted-foreground text-xs">
-                            {coachDossier?.activities?.length || 0} événement(s) tracés
+                            {coachDossier?.activities?.length || 0} {{ ar: "حدث مسجل", fr: "événement(s) tracés", en: "tracked event(s)" }[lang]}
                           </span>
                         </div>
 
                         {!coachDossier?.activities || coachDossier.activities.length === 0 ? (
                           <div className="p-8 text-center bg-neutral-50 border border-border rounded-xl">
                             <Clock className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                            <p className="text-xs text-muted-foreground">Aucune activité enregistrée pour ce compte.</p>
+                            <p className="text-xs text-muted-foreground">{{ ar: "لا يوجد أي نشاط مسجل لهذا الحساب.", fr: "Aucune activité enregistrée pour ce compte.", en: "No activity recorded for this account." }[lang]}</p>
                           </div>
                         ) : (
                           <div className="space-y-2.5">
@@ -992,17 +854,17 @@ export default function AdminCoachesPage() {
                                   </div>
                                   <div>
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800 border border-neutral-200/70">
+                                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-neutral-100 text-neutral-800 border border-neutral-200/70">
                                         {act.action}
                                       </span>
                                       <span className="font-bold text-foreground text-xs">
-                                        {act.action === "PUBLISH_COURSE" && "Publication officielle d'une formation"}
-                                        {act.action === "CREATE_COURSE" && "Création d'un nouveau cours"}
-                                        {act.action === "LOGIN" && "Connexion sécurisée à la plateforme"}
-                                        {act.action === "REGISTER" && "Inscription initiale sur Tamayuz"}
-                                        {act.action === "APPROVE_COACH" && "Validation officielle de l'agrément coach"}
-                                        {act.action === "REJECT_COACH" && "Suspension ou demande de compléments de dossier"}
-                                        {act.action === "COACH_PORTFOLIO_INITIALIZED" && "Initialisation du portfolio pédagogique"}
+                                        {act.action === "PUBLISH_COURSE" && ({ ar: "النشر الرسمي لدورة", fr: "Publication officielle d'une formation", en: "Course published" }[lang])}
+                                        {act.action === "CREATE_COURSE" && ({ ar: "إنشاء دورة جديدة", fr: "Création d'un nouveau cours", en: "New course created" }[lang])}
+                                        {act.action === "LOGIN" && ({ ar: "دخول آمن إلى المنصة", fr: "Connexion sécurisée à la plateforme", en: "Signed in to the platform" }[lang])}
+                                        {act.action === "REGISTER" && ({ ar: "التسجيل الأول في Tamayyuz", fr: "Inscription initiale sur Tamayyuz", en: "Initial registration on Tamayyuz" }[lang])}
+                                        {act.action === "APPROVE_COACH" && ({ ar: "اعتماد المدربة رسميًا", fr: "Validation officielle de l'agrément coach", en: "Coach officially approved" }[lang])}
+                                        {act.action === "REJECT_COACH" && ({ ar: "تعليق أو طلب استكمال الملف", fr: "Suspension ou demande de compléments de dossier", en: "Suspended or more documents requested" }[lang])}
+                                        {act.action === "COACH_PORTFOLIO_INITIALIZED" && ({ ar: "إنشاء الملف المهني", fr: "Initialisation du portfolio pédagogique", en: "Teaching portfolio created" }[lang])}
                                         {!["PUBLISH_COURSE", "CREATE_COURSE", "LOGIN", "REGISTER", "APPROVE_COACH", "REJECT_COACH", "COACH_PORTFOLIO_INITIALIZED"].includes(act.action) && act.action}
                                       </span>
                                     </div>
@@ -1012,9 +874,8 @@ export default function AdminCoachesPage() {
                                         {typeof act.details === "object" ? (
                                           <div className="flex items-center gap-2 flex-wrap">
                                             {act.details.title && <span className="font-medium text-foreground">"{act.details.title}"</span>}
-                                            {act.details.category && <span>· Catégorie : {act.details.category}</span>}
-                                            {act.details.price && <span>· Tarif : {act.details.price}</span>}
-                                            {act.details.reason && <span className="italic text-rose-700">· Motif : {act.details.reason}</span>}
+                                            {act.details.category && <span>{{ ar: "· الفئة:", fr: "· Catégorie :", en: "· Category:" }[lang]} {act.details.category}</span>}
+                                            {act.details.reason && <span className="italic text-rose-700">{{ ar: "· السبب:", fr: "· Motif :", en: "· Reason:" }[lang]} {act.details.reason}</span>}
                                           </div>
                                         ) : (
                                           <span>{String(act.details)}</span>
@@ -1024,10 +885,10 @@ export default function AdminCoachesPage() {
                                   </div>
                                 </div>
 
-                                <div className="text-right shrink-0 text-muted-foreground font-mono text-[11px]">
-                                  <div>{new Date(act.timestamp).toLocaleDateString("fr-FR")}</div>
-                                  <div className="text-[10px] text-neutral-400">
-                                    {new Date(act.timestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                                <div className="text-end shrink-0 text-muted-foreground font-mono text-xs">
+                                  <div>{new Date(act.timestamp).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]))}</div>
+                                  <div className="text-xs text-neutral-400">
+                                    {new Date(act.timestamp).toLocaleTimeString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang]), { hour: "2-digit", minute: "2-digit" })}
                                   </div>
                                 </div>
                               </div>
@@ -1044,10 +905,10 @@ export default function AdminCoachesPage() {
                         <div className="space-y-1.5">
                           <h4 className="font-bold text-foreground text-xs flex items-center gap-1.5 uppercase tracking-wider">
                             <BookOpen className="w-3.5 h-3.5 text-neutral-600" />
-                            Biographie et parcours professionnel :
+                            {{ ar: "السيرة الذاتية والمسار المهني:", fr: "Biographie et parcours professionnel :", en: "Biography and career:" }[lang]}
                           </h4>
                           <div className="p-4 bg-neutral-50 border border-border rounded-xl text-neutral-700 leading-relaxed italic text-xs">
-                            "{coachDossier?.coach?.bio || inspectCoach.bio || "Aucune biographie rédigée pour le moment."}"
+                            "{coachDossier?.coach?.bio || inspectCoach.bio || ({ ar: "لم تُكتب سيرة ذاتية بعد.", fr: "Aucune biographie rédigée pour le moment.", en: "No biography yet." }[lang])}"
                           </div>
                         </div>
 
@@ -1055,7 +916,7 @@ export default function AdminCoachesPage() {
                         <div className="space-y-3">
                           <h4 className="font-bold text-foreground text-xs flex items-center gap-1.5 uppercase tracking-wider">
                             <ShieldCheck className="w-3.5 h-3.5 text-neutral-600" />
-                            Titres universitaires et accréditations professionnelles (Vérification KYC) :
+                            {{ ar: "الشهادات الجامعية والاعتمادات المهنية (التحقق):", fr: "Titres universitaires et accréditations professionnelles (Vérification KYC) :", en: "Degrees and professional accreditations (verification):" }[lang]}
                           </h4>
 
                           {((coachDossier?.coach?.diplomas || inspectCoach.diplomas) && (coachDossier?.coach?.diplomas || inspectCoach.diplomas).length > 0) ? (
@@ -1068,8 +929,8 @@ export default function AdminCoachesPage() {
                                     </div>
                                     <div className="min-w-0">
                                       <div className="font-bold text-foreground truncate">{d.name}</div>
-                                      <div className="text-[11px] text-muted-foreground">
-                                        {d.school || d.institution || "Établissement académique certifié"} {d.year ? `· Promotion ${d.year}` : ""}
+                                      <div className="text-xs text-muted-foreground">
+                                        {d.school || d.institution || ({ ar: "مؤسسة أكاديمية معتمدة", fr: "Établissement académique certifié", en: "Certified academic institution" }[lang])} {d.year ? `· Promotion ${d.year}` : ""}
                                       </div>
                                     </div>
                                   </div>
@@ -1081,7 +942,7 @@ export default function AdminCoachesPage() {
                                         onClick={() => setPreviewDoc({ url: d.documentUrl, title: d.name })}
                                         className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border border-border hover:bg-neutral-50 text-neutral-700"
                                       >
-                                        <Eye className="w-3 h-3" /> Visualiser
+                                        <Eye className="w-3 h-3" /> {{ ar: "عرض", fr: "Visualiser", en: "View" }[lang]}
                                       </button>
                                     )}
 
@@ -1095,7 +956,7 @@ export default function AdminCoachesPage() {
                                       }`}
                                     >
                                       {d.verified ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Clock className="w-3.5 h-3.5 text-amber-600" />}
-                                      {d.verified ? "Authentifié" : "En cours d'audit (Valider)"}
+                                      {d.verified ? ({ ar: "موثقة", fr: "Authentifié", en: "Verified" }[lang]) : ({ ar: "قيد المراجعة (اعتماد)", fr: "En cours d'audit (Valider)", en: "Under review (approve)" }[lang])}
                                     </button>
                                   </div>
                                 </li>
@@ -1103,7 +964,7 @@ export default function AdminCoachesPage() {
                             </ul>
                           ) : (
                             <p className="text-muted-foreground p-4 bg-neutral-50 rounded-xl border border-border">
-                              Aucun diplôme ou justificatif joint au dossier d'inscription.
+                              {{ ar: "لا توجد أي شهادة أو وثيقة مرفقة بملف التسجيل.", fr: "Aucun diplôme ou justificatif joint au dossier d'inscription.", en: "No diploma or supporting document attached to the application." }[lang]}
                             </p>
                           )}
                         </div>
@@ -1112,7 +973,7 @@ export default function AdminCoachesPage() {
                         {(coachDossier?.coach?.teachingPlan || inspectCoach.teachingPlan) && (
                           <div className="space-y-1.5">
                             <h4 className="font-bold text-foreground text-xs uppercase tracking-wider">
-                              Plan de déploiement et méthodologie pédagogique :
+                              {{ ar: "خطة النشر والمنهجية البيداغوجية:", fr: "Plan de déploiement et méthodologie pédagogique :", en: "Publishing plan and teaching method:" }[lang]}
                             </h4>
                             <p className="p-4 bg-neutral-50 border border-border rounded-xl text-neutral-700 leading-relaxed text-xs">
                               {coachDossier?.coach?.teachingPlan || inspectCoach.teachingPlan}
@@ -1128,10 +989,10 @@ export default function AdminCoachesPage() {
                         <div className="flex items-center justify-between">
                           <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-2">
                             <Users className="w-4 h-4 text-neutral-700" />
-                            Étudiantes inscrites aux formations de {inspectCoach.name}
+                            {{ ar: "الطالبات المسجلات في دورات", fr: "Étudiantes inscrites aux formations de", en: "Students enrolled in courses by" }[lang]} {inspectCoach.name}
                           </h4>
                           <span className="text-muted-foreground text-xs">
-                            {coachDossier?.cohorts?.length || 0} inscription(s) globale(s)
+                            {coachDossier?.cohorts?.length || 0} {{ ar: "تسجيل إجمالي", fr: "inscription(s) globale(s)", en: "total enrolment(s)" }[lang]}
                           </span>
                         </div>
 
@@ -1139,23 +1000,23 @@ export default function AdminCoachesPage() {
                           <div className="p-10 text-center bg-neutral-50 border border-border rounded-xl space-y-2">
                             <Users className="w-9 h-9 text-muted-foreground/30 mx-auto" />
                             <p className="text-xs font-bold text-foreground">
-                              Aucune étudiante inscrite pour le moment.
+                              {{ ar: "لا توجد طالبة مسجلة بعد.", fr: "Aucune étudiante inscrite pour le moment.", en: "No student enrolled yet." }[lang]}
                             </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Les inscriptions et assiduités apparaîtront dès que les cours du formateur recevront des étudiantes.
+                            <p className="text-xs text-muted-foreground">
+                              {{ ar: "ستظهر التسجيلات والمواظبة بمجرد انضمام طالبات إلى دورات المدربة.", fr: "Les inscriptions et assiduités apparaîtront dès que les cours du formateur recevront des étudiantes.", en: "Enrolments and attendance will appear once students join the coach's courses." }[lang]}
                             </p>
                           </div>
                         ) : (
                           <div className="bg-white border border-border rounded-xl overflow-hidden shadow-2xs">
                             <div className="overflow-x-auto">
-                              <table className="w-full text-left text-xs">
-                                <thead className="bg-neutral-50 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                              <table className="w-full text-start text-xs">
+                                <thead className="bg-neutral-50 border-b border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                   <tr>
-                                    <th className="p-3">Apprenante</th>
-                                    <th className="p-3">Formation Suivie</th>
-                                    <th className="p-3">Date Inscription</th>
-                                    <th className="p-3">Progression</th>
-                                    <th className="p-3">Statut</th>
+                                    <th className="p-3">{{ ar: "المتعلمة", fr: "Apprenante", en: "Learner" }[lang]}</th>
+                                    <th className="p-3">{{ ar: "الدورة المتابعة", fr: "Formation Suivie", en: "Course followed" }[lang]}</th>
+                                    <th className="p-3">{{ ar: "تاريخ التسجيل", fr: "Date Inscription", en: "Enrolment date" }[lang]}</th>
+                                    <th className="p-3">{{ ar: "التقدم", fr: "Progression", en: "Progress" }[lang]}</th>
+                                    <th className="p-3">{{ ar: "الحالة", fr: "Statut", en: "Status" }[lang]}</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border">
@@ -1166,23 +1027,23 @@ export default function AdminCoachesPage() {
                                           {s.avatarUrl ? (
                                             <img src={s.avatarUrl} alt={s.name} className="w-7 h-7 rounded-full object-cover border" />
                                           ) : (
-                                            <div className="w-7 h-7 rounded-full bg-neutral-900 text-white flex items-center justify-center font-bold text-xs">
+                                            <div className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs">
                                               {s.name?.charAt(0)}
                                             </div>
                                           )}
                                           <div>
                                             <div className="font-bold text-foreground">{s.name}</div>
-                                            <div className="text-[10px] text-muted-foreground">{s.email}</div>
+                                            <div className="text-xs text-muted-foreground">{s.email}</div>
                                           </div>
                                         </div>
                                       </td>
                                       <td className="p-3 font-medium text-foreground">{s.courseTitle}</td>
                                       <td className="p-3 text-muted-foreground whitespace-nowrap">
-                                        {s.enrolledAt ? new Date(s.enrolledAt).toLocaleDateString("fr-FR") : "N/A"}
+                                        {s.enrolledAt ? new Date(s.enrolledAt).toLocaleDateString(({ ar: "ar-DZ", fr: "fr-FR", en: "en-GB" }[lang])) : "N/A"}
                                       </td>
                                       <td className="p-3 min-w-32">
                                         <div className="space-y-1">
-                                          <div className="flex justify-between text-[10px] font-bold">
+                                          <div className="flex justify-between text-xs font-bold">
                                             <span>{s.progressPercent}%</span>
                                             <span className="text-muted-foreground">{s.completedLessons}/{s.totalLessons}</span>
                                           </div>
@@ -1190,14 +1051,14 @@ export default function AdminCoachesPage() {
                                         </div>
                                       </td>
                                       <td className="p-3 whitespace-nowrap">
-                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${
                                           s.isCompleted
                                             ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                                             : s.progressPercent > 0
                                             ? "bg-blue-50 text-blue-800 border border-blue-200"
                                             : "bg-neutral-100 text-neutral-600 border border-neutral-200"
                                         }`}>
-                                          {s.isCompleted ? "Terminé" : s.progressPercent > 0 ? "En cours" : "Non débuté"}
+                                          {s.isCompleted ? ({ ar: "مكتمل", fr: "Terminé", en: "Completed" }[lang]) : s.progressPercent > 0 ? ({ ar: "قيد المتابعة", fr: "En cours", en: "In progress" }[lang]) : ({ ar: "لم يبدأ", fr: "Non débuté", en: "Not started" }[lang])}
                                         </span>
                                       </td>
                                     </tr>
@@ -1210,149 +1071,6 @@ export default function AdminCoachesPage() {
                       </div>
                     )}
 
-                    {/* TAB 5: FINANCIALS & PAYOUTS */}
-                    {dossierTab === "finances" && (
-                      <div className="space-y-6">
-                        {/* Financial KPIs */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          <div className="bg-neutral-50 border border-border p-4 rounded-xl shadow-2xs">
-                            <span className="text-muted-foreground font-bold text-[10px] uppercase block">
-                              Commissions Totales Cumulées
-                            </span>
-                            <div className="text-xl font-black text-foreground mt-1 font-mono">
-                              {parseFloat(String(coachDossier?.stats?.totalCommissions ?? inspectCoach.totalCommissions ?? 0)).toLocaleString("fr-DZ")} DZD
-                            </div>
-                          </div>
-
-                          <div className="bg-emerald-50/70 border border-emerald-200/80 p-4 rounded-xl shadow-2xs">
-                            <span className="text-emerald-800 font-bold text-[10px] uppercase block">
-                              Versements Effectués (Payés)
-                            </span>
-                            <div className="text-xl font-black text-emerald-950 mt-1 font-mono">
-                              {parseFloat(String(coachDossier?.stats?.paidCommissions ?? inspectCoach.paidCommissions ?? 0)).toLocaleString("fr-DZ")} DZD
-                            </div>
-                          </div>
-
-                          <div className="bg-amber-50/70 border border-amber-200/80 p-4 rounded-xl shadow-2xs">
-                            <span className="text-amber-800 font-bold text-[10px] uppercase block">
-                              Solde Disponible en Attente
-                            </span>
-                            <div className="text-xl font-black text-amber-950 mt-1 font-mono">
-                              {parseFloat(String(coachDossier?.stats?.pendingCommissions ?? inspectCoach.pendingCommissions ?? 0)).toLocaleString("fr-DZ")} DZD
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Payout records */}
-                        <div className="space-y-3">
-                          <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center justify-between">
-                            <span>Historique des demandes de versements</span>
-                            <a href="/admin/payouts" className="text-xs font-bold text-neutral-800 hover:underline inline-flex items-center gap-1">
-                              Accéder au module versements <ArrowUpRight className="w-3 h-3" />
-                            </a>
-                          </h4>
-
-                          {!coachDossier?.payouts || coachDossier.payouts.length === 0 ? (
-                            <div className="p-8 text-center bg-neutral-50 border border-border rounded-xl">
-                              <DollarSign className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                              <p className="text-xs text-muted-foreground">Aucun versement ou demande de retrait pour ce formateur.</p>
-                            </div>
-                          ) : (
-                            <div className="space-y-2.5">
-                              {coachDossier.payouts.map((p: any) => (
-                                <div key={p.id} className="p-3.5 bg-white border border-border rounded-xl shadow-2xs flex items-center justify-between">
-                                  <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center font-bold text-xs">
-                                      <CreditCard className="w-4 h-4 text-neutral-700" />
-                                    </div>
-                                    <div>
-                                      <div className="font-bold text-foreground text-sm font-mono">
-                                        {parseFloat(String(p.amount)).toLocaleString("fr-DZ")} {p.currency}
-                                      </div>
-                                      <div className="text-[11px] text-muted-foreground">
-                                        Méthode : <span className="uppercase font-semibold">{p.paymentMethod || "BaridiMob / CCP"}</span> · Réf : {p.referenceNumber || "En attente"}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="text-right">
-                                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                      p.status === "processed" || p.status === "completed"
-                                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                        : "bg-amber-50 text-amber-800 border border-amber-200"
-                                    }`}>
-                                      {p.status === "processed" || p.status === "completed" ? "Traité avec succès" : "En attente de traitement"}
-                                    </span>
-                                    <div className="text-[10px] text-muted-foreground mt-0.5">
-                                      {p.createdAt ? new Date(p.createdAt).toLocaleDateString("fr-FR") : ""}
-                                    </div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Granular Commissions Ledger */}
-                        {coachDossier?.commissionsList && coachDossier.commissionsList.length > 0 && (
-                          <div className="space-y-3 pt-4 border-t border-border">
-                            <div className="flex items-center justify-between">
-                              <h4 className="font-bold text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-                                <DollarSign className="w-3.5 h-3.5 text-neutral-600" />
-                                Relevé granulaire des commissions par inscription ({coachDossier.commissionsList.length})
-                              </h4>
-                              <span className="text-[11px] text-muted-foreground font-mono">
-                                Total généré : {parseFloat(String(coachDossier.stats?.totalCommissions || 0)).toLocaleString("fr-DZ")} DZD
-                              </span>
-                            </div>
-
-                            <div className="bg-white border border-border rounded-xl overflow-hidden shadow-2xs">
-                              <div className="overflow-x-auto">
-                                <table className="w-full text-left text-xs">
-                                  <thead className="bg-neutral-50 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                    <tr>
-                                      <th className="p-3">Formation</th>
-                                      <th className="p-3">Apprenante</th>
-                                      <th className="p-3">Date</th>
-                                      <th className="p-3">Taux appliqué</th>
-                                      <th className="p-3">Montant perçu</th>
-                                      <th className="p-3">Statut versement</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-border">
-                                    {coachDossier.commissionsList.map((cm: any) => (
-                                      <tr key={cm.id} className="hover:bg-neutral-50/60 transition-colors">
-                                        <td className="p-3 font-semibold text-foreground">{cm.courseTitle}</td>
-                                        <td className="p-3 text-muted-foreground">
-                                          <div className="font-medium text-foreground">{cm.studentName || "Étudiante"}</div>
-                                          <div className="text-[10px] text-neutral-400">{cm.studentEmail}</div>
-                                        </td>
-                                        <td className="p-3 text-muted-foreground whitespace-nowrap">
-                                          {cm.createdAt ? new Date(cm.createdAt).toLocaleDateString("fr-FR") : "N/A"}
-                                        </td>
-                                        <td className="p-3 font-mono font-bold text-neutral-700">{cm.ratePercent}%</td>
-                                        <td className="p-3 font-mono font-bold text-emerald-800">
-                                          +{parseFloat(String(cm.amount)).toLocaleString("fr-DZ")} {cm.currency}
-                                        </td>
-                                        <td className="p-3 whitespace-nowrap">
-                                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                            cm.isPaid
-                                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                              : "bg-amber-50 text-amber-800 border border-amber-200"
-                                          }`}>
-                                            {cm.isPaid ? "Payé (Versé)" : "En attente de versement"}
-                                          </span>
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </>
                 )}
               </div>
@@ -1360,7 +1078,7 @@ export default function AdminCoachesPage() {
               {/* Footer */}
               <div className="p-4 border-t border-border bg-neutral-50 flex flex-wrap justify-between items-center gap-3 shrink-0">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Dossier formateur certifié Tamayuz</span>
+                  <span>{{ ar: "ملف المدربة - Tamayyuz", fr: "Dossier formateur Tamayyuz", en: "Tamayyuz coach file" }[lang]}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {!inspectCoach.isApproved && (
