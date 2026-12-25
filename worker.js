@@ -215,7 +215,36 @@ const TOO_MANY = "Trop de tentatives. Réessayez dans quelques minutes.";
 const normalizeEmail = (value) => String(value ?? "").toLowerCase().trim();
 const isEmail = (value) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-// bcrypt ignore tout ce qui dépasse 72 octets.
+// Mots de passe : PBKDF2-SHA256 natif (environ 5 ms), pour tenir dans les 10 ms de CPU
+// de l'offre gratuite Cloudflare. bcrypt (≈ 100 ms) ne sert plus qu'à relire les anciens comptes.
+const PBKDF2_ITERATIONS = 20000;
+const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function pbkdf2(password, salt, iterations) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256));
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toB64(salt)}$${toB64(await pbkdf2(password, salt, PBKDF2_ITERATIONS))}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (stored.startsWith("pbkdf2$")) {
+    const [, iterations, salt, expected] = stored.split("$");
+    const a = await pbkdf2(password, fromB64(salt), Number(iterations));
+    const b = fromB64(expected);
+    let diff = a.length ^ b.length;
+    for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+    return diff === 0;
+  }
+  if (stored.startsWith("sha256$")) return stored === `sha256$${await sha256(password)}`;
+  if (/^\$2[aby]\$/.test(stored)) return bcrypt.compare(password, stored).catch(() => false);
+  return false;
+}
+
 function checkPassword(value) {
   if (typeof value !== "string" || value.length < 8) throw new HttpError(400, "Le mot de passe doit contenir au moins 8 caractères.");
   if (new TextEncoder().encode(value).length > 72) throw new HttpError(400, "Le mot de passe est trop long (72 caractères maximum).");
@@ -505,7 +534,7 @@ export default {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
              RETURNING *;`,
             [
-              name, email, await bcrypt.hash(body.password, 10), role, role === "student",
+              name, email, await hashPassword(body.password), role, role === "student",
               text(body.phone, 40), text(body.domain, 120), JSON.stringify(diplomas),
               JSON.stringify(list(body.priorTrainings)), text(body.teachingPlan, 5000), JSON.stringify(list(body.interests)),
             ]
@@ -533,18 +562,16 @@ export default {
 
           const [user] = await queryNeon("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1;", [email]);
           const storedHash = user?.password_hash || "";
-          const isLegacy = storedHash.startsWith("sha256$");
-          let isValid = false;
-          if (isLegacy) isValid = storedHash === `sha256$${await sha256(password)}`;
-          else if (/^\$2[aby]\$/.test(storedHash)) isValid = await bcrypt.compare(password, storedHash).catch(() => false);
+          const isValid = await verifyPassword(password, storedHash);
 
           if (!isValid) {
             await audit(request, user?.id ?? null, "LOGIN_FAILED", "user", user?.id ?? null, { email });
             return jsonResponse({ error: "Email ou mot de passe incorrect." }, 401);
           }
 
-          if (isLegacy) {
-            await queryNeon("UPDATE users SET password_hash = $1 WHERE id = $2;", [await bcrypt.hash(password, 10), user.id]);
+          // Les anciens formats sont convertis à la première connexion réussie.
+          if (!storedHash.startsWith("pbkdf2$")) {
+            await queryNeon("UPDATE users SET password_hash = $1 WHERE id = $2;", [await hashPassword(password), user.id]);
           }
           await audit(request, user.id, "LOGIN", "user", user.id, { email, role: user.role });
           return jsonResponse({ user: formatUser(user), token: await createJWT(user) });
@@ -589,16 +616,14 @@ export default {
           const { currentPassword, newPassword } = await readJson(request);
           checkPassword(newPassword);
           if ((await countRecent(request, "PASSWORD_CHANGE_FAILED", 15, user.email)).byEmail >= 6) return jsonResponse({ error: TOO_MANY }, 429);
-          const ok = user.password_hash?.startsWith("sha256$")
-            ? user.password_hash === `sha256$${await sha256(String(currentPassword ?? ""))}`
-            : await bcrypt.compare(String(currentPassword ?? ""), user.password_hash || "").catch(() => false);
+          const ok = await verifyPassword(String(currentPassword ?? ""), user.password_hash || "");
           if (!ok) {
             await audit(request, user.id, "PASSWORD_CHANGE_FAILED", "user", user.id, { email: user.email });
             return jsonResponse({ error: "Mot de passe actuel incorrect." }, 400);
           }
           const [updated] = await queryNeon(
             "UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2 RETURNING *;",
-            [await bcrypt.hash(newPassword, 10), user.id]
+            [await hashPassword(newPassword), user.id]
           );
           await audit(request, user.id, "PASSWORD_CHANGED", "user", user.id);
           return jsonResponse({ message: "Mot de passe modifié.", token: await createJWT(updated) });
@@ -1638,7 +1663,7 @@ export default {
             INSERT INTO users (name, email, password_hash, role, is_approved, bio, domain, phone, created_at)
             VALUES ($1, $2, $3, 'coach', true, $4, $5, $6, NOW())
             RETURNING *;
-          `, [name, email, await bcrypt.hash(body.password, 10), text(body.bio, 5000), text(body.domain, 120), text(body.phone, 40)]);
+          `, [name, email, await hashPassword(body.password), text(body.bio, 5000), text(body.domain, 120), text(body.phone, 40)]);
           await audit(request, user.id, "CREATE_COACH", "user", coach.id, { email });
           return jsonResponse(formatUser(coach), 201);
         }
@@ -1652,7 +1677,7 @@ export default {
           const temporaryPassword = Array.from(crypto.getRandomValues(new Uint8Array(14)), (b) => alphabet[b % alphabet.length]).join("");
           const [updated] = await queryNeon(
             "UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2 RETURNING id, email;",
-            [await bcrypt.hash(temporaryPassword, 10), targetId]
+            [await hashPassword(temporaryPassword), targetId]
           );
           if (!updated) return jsonResponse({ error: "Utilisateur introuvable" }, 404);
           await audit(request, admin.id, "RESET_PASSWORD", "user", targetId, { email: updated.email });

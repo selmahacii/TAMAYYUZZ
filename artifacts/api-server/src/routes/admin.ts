@@ -14,7 +14,7 @@ import {
 import { requireRole, type AuthenticatedRequest } from "../middlewares/auth";
 import { formatCourse } from "./courses";
 import { createNotification } from "./notifications";
-import bcrypt from "bcrypt";
+import { hashPassword } from "../lib/password";
 import { randomBytes } from "node:crypto";
 
 const router: IRouter = Router();
@@ -161,7 +161,7 @@ router.post("/admin/coaches", requireRole("admin"), async (req: AuthenticatedReq
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password.trim(), 10);
+    const passwordHash = await hashPassword(password.trim());
     const [coach] = await db.insert(usersTable).values({
       name: name.trim(),
       email: email.trim(),
@@ -343,7 +343,7 @@ router.post("/admin/users/:id/reset-password", requireRole("admin"), async (req:
   if (target.role === "admin") { res.status(403).json({ error: "Impossible de réinitialiser un compte administrateur" }); return; }
   const temporaryPassword = randomBytes(9).toString("base64url");
   await db.update(usersTable)
-    .set({ passwordHash: await bcrypt.hash(temporaryPassword, 10), tokenVersion: sql`${usersTable.tokenVersion} + 1` })
+    .set({ passwordHash: await hashPassword(temporaryPassword), tokenVersion: sql`${usersTable.tokenVersion} + 1` })
     .where(eq(usersTable.id, id));
   await db.insert(auditLogsTable).values({ userId: req.user!.id, action: "ADMIN_RESET_PASSWORD", entity: "user", entityId: id });
   res.json({ email: target.email, temporaryPassword });

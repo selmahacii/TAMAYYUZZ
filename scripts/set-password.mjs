@@ -1,7 +1,7 @@
 // Définit un nouveau mot de passe pour un compte.
 // Utilisation : DATABASE_URL, ACCOUNT_EMAIL et ACCOUNT_PASSWORD dans l'environnement, puis
 //   node scripts/set-password.mjs
-import bcrypt from "bcryptjs";
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 
 const { DATABASE_URL, ACCOUNT_EMAIL, ACCOUNT_PASSWORD } = process.env;
 if (!DATABASE_URL || !ACCOUNT_EMAIL || !ACCOUNT_PASSWORD) {
@@ -13,13 +13,18 @@ if (ACCOUNT_PASSWORD.length < 8) {
   process.exit(1);
 }
 
+// Même format que worker.js
+const salt = randomBytes(16);
+const empreinte = pbkdf2Sync(ACCOUNT_PASSWORD, salt, 20000, 32, "sha256").toString("base64");
+const hash = ["pbkdf2", 20000, salt.toString("base64"), empreinte].join("$");
+
 const host = new URL(DATABASE_URL).hostname.replace("-pooler", "");
 const res = await fetch(`https://${host}/sql`, {
   method: "POST",
   headers: { "Neon-Connection-String": DATABASE_URL, "Content-Type": "application/json" },
   body: JSON.stringify({
     query: "UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE LOWER(email) = LOWER($2) RETURNING name, role;",
-    params: [await bcrypt.hash(ACCOUNT_PASSWORD, 10), ACCOUNT_EMAIL.trim()],
+    params: [hash, ACCOUNT_EMAIL.trim()],
   }),
 });
 if (!res.ok) {

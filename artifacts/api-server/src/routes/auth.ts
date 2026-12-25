@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, sql, and, gt } from "drizzle-orm";
 import { db, usersTable, auditLogsTable } from "@workspace/db";
-import bcrypt from "bcrypt";
+import { hashPassword, verifyPassword } from "../lib/password";
 import { randomBytes, createHash } from "node:crypto";
 import {
   RegisterBody,
@@ -64,7 +64,7 @@ router.post("/auth/register", rateLimit(10, QUARTER_HOUR), async (req, res): Pro
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await hashPassword(password);
 
   const isApproved = role === "student";
 
@@ -120,7 +120,7 @@ router.post("/auth/login", rateLimit(10, QUARTER_HOUR), async (req, res): Promis
     return;
   }
 
-  const valid = await bcrypt.compare(password, user.passwordHash);
+  const valid = await verifyPassword(password, user.passwordHash);
   if (!valid) {
     res.status(401).json({ error: "Invalid email or password" });
     return;
@@ -247,7 +247,7 @@ router.post("/auth/reset-password", rateLimit(10, QUARTER_HOUR), async (req, res
     return;
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await hashPassword(newPassword);
   await db.update(usersTable)
     .set({
       passwordHash,
@@ -290,13 +290,13 @@ router.post(["/auth/change-password", "/users/password"], requireAuth, async (re
     return;
   }
 
-  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  const valid = await verifyPassword(currentPassword, user.passwordHash);
   if (!valid) {
     res.status(400).json({ error: "Le mot de passe actuel est incorrect" });
     return;
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await hashPassword(newPassword);
   const [updated] = await db
     .update(usersTable)
     .set({
