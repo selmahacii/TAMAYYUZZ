@@ -202,7 +202,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
           setMediaUrl(res.url);
           setUploadInfo({ name: file.name, size: file.size });
         },
-        onError: () => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], variant: "destructive" }),
+        onError: (err: any) => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], description: err?.data?.error, variant: "destructive" }),
       }
     );
   };

@@ -133,8 +133,8 @@ export default function CoachProfilePage() {
           setEditing(false);
           toast({ title: { ar: "تم تحديث الملف الشخصي", fr: "Profil mis à jour", en: "Profile updated" }[lang] });
         },
-        onError: () => {
-          toast({ title: { ar: "فشل التحديث", fr: "Échec de la mise à jour", en: "Update failed" }[lang], variant: "destructive" });
+        onError: (err: any) => {
+          toast({ title: { ar: "فشل التحديث", fr: "Échec de la mise à jour", en: "Update failed" }[lang], description: err?.data?.error, variant: "destructive" });
         },
       }
     );
@@ -155,7 +155,7 @@ export default function CoachProfilePage() {
       { data: { file } },
       {
         onSuccess: (res) => setForm((f) => ({ ...f, avatarUrl: res.url })),
-        onError: () => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], variant: "destructive" }),
+        onError: (err: any) => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], description: err?.data?.error, variant: "destructive" }),
       }
     );
   };

@@ -243,7 +243,7 @@ export default function RegisterPage() {
         },
         onError: (err: any) => {
           const msg =
-            err?.response?.data?.error ??
+            err?.data?.error ??
             { ar: "فشل إنشاء الحساب", fr: "Inscription échouée", en: "Registration failed" }[lang];
           toast({ title: { ar: "خطأ", fr: "Erreur", en: "Error" }[lang], description: msg, variant: "destructive" });
         },

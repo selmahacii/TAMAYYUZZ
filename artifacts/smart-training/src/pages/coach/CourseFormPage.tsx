@@ -175,7 +175,7 @@ export default function CourseFormPage() {
       { data: { file } },
       {
         onSuccess: (res) => setImageUrl(res.url),
-        onError: () => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], variant: "destructive" }),
+        onError: (err: any) => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], description: err?.data?.error, variant: "destructive" }),
       }
     );
   };
@@ -190,7 +190,7 @@ export default function CourseFormPage() {
           setPromoVideoUrl(res.url);
           toast({ title: { ar: "تم رفع الفيديو بنجاح", fr: "Vidéo promotionnelle téléversée avec succès", en: "Promo video uploaded successfully" }[lang] });
         },
-        onError: () => toast({ title: { ar: "فشل رفع الفيديو", fr: "Échec du téléversement de la vidéo", en: "Video upload failed" }[lang], variant: "destructive" }),
+        onError: (err: any) => toast({ title: { ar: "فشل رفع الفيديو", fr: "Échec du téléversement de la vidéo", en: "Video upload failed" }[lang], description: err?.data?.error, variant: "destructive" }),
       }
     );
   };
@@ -247,7 +247,7 @@ export default function CourseFormPage() {
             queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
             toast({ title: { ar: "تم تحديث الدورة", fr: "Formation mise à jour", en: "Course updated" }[lang] });
           },
-          onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.response?.data?.error, variant: "destructive" }),
+          onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.data?.error, variant: "destructive" }),
         }
       );
     } else if (createdId) {
@@ -270,7 +270,7 @@ export default function CourseFormPage() {
             toast({ title: { ar: "تم إنشاء الدورة! يمكنك الآن إضافة المحتوى", fr: "Formation créée ! Vous pouvez maintenant ajouter le contenu", en: "Course created! You can now add content" }[lang] });
             setTab("content");
           },
-          onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.response?.data?.error, variant: "destructive" }),
+          onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.data?.error, variant: "destructive" }),
         }
       );
     }
@@ -327,7 +327,7 @@ export default function CourseFormPage() {
           queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(activeCourseId) });
           toast({ title: { ar: "تم حفظ إعدادات الشهادة", fr: "Certification enregistrée", en: "Certification saved" }[lang] });
         },
-        onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.response?.data?.error, variant: "destructive" }),
+        onError: (err: any) => toast({ title: ({ ar: "خطأ", fr: "Erreur", en: "Error" }[lang]), description: err?.data?.error, variant: "destructive" }),
       }
     );
   };
