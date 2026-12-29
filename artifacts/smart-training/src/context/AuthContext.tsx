@@ -40,13 +40,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTokenState(newToken);
   };
 
-  const { data: user, isLoading } = useGetMe({
+  const { data: user, isLoading, isError } = useGetMe({
     query: {
       enabled: !!token,
       retry: false,
       queryKey: getGetMeQueryKey(),
     },
   });
+
+  useEffect(() => {
+    if (isError && token) {
+      setToken(null);
+      queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
+    }
+  }, [isError, token]);
 
   const logoutMutation = useLogout();
 
