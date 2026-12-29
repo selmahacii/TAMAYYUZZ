@@ -9,7 +9,10 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Users, Trash2, Shield, GraduationCap, User, Search, Copy, Check, Clock, Award, BookOpen, FileText, ChevronRight, X, Activity, Phone, Building2, CheckCircle2, Scale, RefreshCw, Loader2, Calendar, KeyRound,
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Users, Trash2, Shield, GraduationCap, User, Search, Copy, Check, Clock, Award, BookOpen, FileText, ChevronRight, X, Activity, Phone, Building2, CheckCircle2, Scale, RefreshCw, Loader2, Calendar, KeyRound, Eye, ExternalLink, ShieldCheck,
 } from "lucide-react";
 
 interface AppUser {
@@ -49,8 +52,10 @@ export default function AdminUsersPage() {
   const [resetTarget, setResetTarget] = useState<{ id: number; name: string } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [temporaryPassword, setTemporaryPassword] = useState<{ email: string; temporaryPassword: string } | null>(null);
-  const [activityTab, setActivityTab] = useState<"timeline" | "courses" | "certificates" | "audit" | "coach">("timeline");
+  const [activityTab, setActivityTab] = useState<"timeline" | "documents" | "courses" | "certificates" | "audit" | "coach">("timeline");
   const [timelineFilter, setTimelineFilter] = useState<string>("all");
+  const [previewDoc, setPreviewDoc] = useState<{ url: string; title: string } | null>(null);
+  const [verifyingDiplomaIdx, setVerifyingDiplomaIdx] = useState<number | null>(null);
 
   const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
   const token = localStorage.getItem("auth_token");
@@ -182,6 +187,35 @@ export default function AdminUsersPage() {
       }
     } finally {
       setApprovingCoachId(null);
+    }
+  };
+
+  const handleVerifyDiploma = async (coachId: number, index: number, verified: boolean) => {
+    setVerifyingDiplomaIdx(index);
+    try {
+      const res = await fetch(`${BASE}/api/admin/coaches/${coachId}/diplomas/${index}/verify`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ verified }),
+      });
+      if (res.ok) {
+        const updatedUser = await res.json();
+        setUserActivities((prev: any) =>
+          prev && prev.user?.id === coachId
+            ? { ...prev, user: { ...prev.user, diplomas: updatedUser.diplomas || [] } }
+            : prev
+        );
+        toast({
+          title: verified
+            ? { ar: "تم التحقق من الوثيقة", fr: "Document vérifié", en: "Document verified" }[lang]
+            : { ar: "تم إلغاء التحقق", fr: "Vérification retirée", en: "Verification removed" }[lang],
+        });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast({ title: "Erreur", description: err.error || "Échec", variant: "destructive" });
+      }
+    } finally {
+      setVerifyingDiplomaIdx(null);
     }
   };
 
@@ -461,7 +495,25 @@ export default function AdminUsersPage() {
                               <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
                                 <Clock className="w-3 h-3" />{{ ar: "قيد المراجعة", fr: "En attente d'approbation", en: "Pending review" }[lang]}
                               </span>
-                              {userActivities.user.role === "coach" && (
+                              {(userActivities.user.role === "coach" ||
+                    (userActivities.user.diplomas?.length ?? 0) > 0 ||
+                    userActivities.user.bio ||
+                    userActivities.user.domain ||
+                    userActivities.user.teachingPlan) && (
+                    <button
+                      type="button"
+                      onClick={() => setActivityTab("documents")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "documents" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      {{ ar: "السيرة الذاتية والوثائق", fr: "CV & Documents", en: "CV & Documents" }[lang]}
+                      <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "documents" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                        {userActivities.user.diplomas?.length ?? 0}
+                      </span>
+                    </button>
+                  )}
+
+                  {userActivities.user.role === "coach" && (
                                 <Button
                                   size="sm"
                                   onClick={() => handleApproveCoach(userActivities.user)}
@@ -623,6 +675,24 @@ export default function AdminUsersPage() {
                       {userActivities.auditLogs.length}
                     </span>
                   </button>
+
+                  {(userActivities.user.role === "coach" ||
+                    (userActivities.user.diplomas?.length ?? 0) > 0 ||
+                    userActivities.user.bio ||
+                    userActivities.user.domain ||
+                    userActivities.user.teachingPlan) && (
+                    <button
+                      type="button"
+                      onClick={() => setActivityTab("documents")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${activityTab === "documents" ? "bg-primary text-white" : "text-foreground/70 hover:bg-neutral-100"}`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      {{ ar: "السيرة الذاتية والوثائق", fr: "CV & Documents", en: "CV & Documents" }[lang]}
+                      <span className={`px-1.5 py-0.2 rounded-full text-xs ${activityTab === "documents" ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}>
+                        {userActivities.user.diplomas?.length ?? 0}
+                      </span>
+                    </button>
+                  )}
 
                   {userActivities.user.role === "coach" && (
                     <button
@@ -895,6 +965,131 @@ export default function AdminUsersPage() {
                     </div>
                   )}
 
+                  {/* TAB: CV, DIPLOMAS & UPLOADED DOCUMENTS */}
+                  {activityTab === "documents" && (
+                    <div className="space-y-4">
+                      {/* Profile summary */}
+                      {(userActivities.user.domain || userActivities.user.bio || userActivities.user.teachingPlan) && (
+                        <div className="bg-white border border-border rounded-xl p-4 space-y-3">
+                          {userActivities.user.domain && (
+                            <div>
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                                {{ ar: "مجال التخصص", fr: "Domaine / Spécialité", en: "Specialty" }[lang]}
+                              </span>
+                              <p className="text-xs font-semibold text-foreground mt-0.5">{userActivities.user.domain}</p>
+                            </div>
+                          )}
+                          {userActivities.user.bio && (
+                            <div>
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                                {{ ar: "النبذة التعريفية", fr: "Biographie", en: "Biography" }[lang]}
+                              </span>
+                              <p className="text-xs text-foreground/80 mt-0.5 whitespace-pre-line leading-relaxed">{userActivities.user.bio}</p>
+                            </div>
+                          )}
+                          {userActivities.user.teachingPlan && (
+                            <div>
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                                {{ ar: "خطة النشر والتدريس", fr: "Plan de publication", en: "Publishing plan" }[lang]}
+                              </span>
+                              <p className="text-xs text-foreground/80 mt-0.5 whitespace-pre-line leading-relaxed">{userActivities.user.teachingPlan}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Uploaded Documents / CV / Diplomas */}
+                      <div className="bg-white border border-border rounded-xl p-4 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-primary" />
+                          {{ ar: "الملفات المرفوعة (السيرة الذاتية والشهادات)", fr: "Fichiers uploadés (CV, Diplômes & Justificatifs)", en: "Uploaded Files (CV, Diplomas & Certificates)" }[lang]}
+                        </h4>
+
+                        {(!userActivities.user.diplomas || userActivities.user.diplomas.length === 0) ? (
+                          <p className="text-xs text-muted-foreground py-4 text-center">
+                            {{ ar: "لم يتم رفع أي ملف أو شهادة بعد.", fr: "Aucun CV ou document uploadé pour cet utilisateur.", en: "No CV or document uploaded for this user." }[lang]}
+                          </p>
+                        ) : (
+                          <ul className="space-y-2">
+                            {userActivities.user.diplomas.map((d: { name: string; documentUrl: string | null; verified: boolean }, idx: number) => (
+                              <li key={idx} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-border bg-neutral-50/70">
+                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                    <FileText className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-foreground truncate">{d.name}</p>
+                                    <p className="text-[11px] text-muted-foreground font-mono truncate">
+                                      {d.documentUrl ? d.documentUrl : ({ ar: "بدون ملف مرفق", fr: "Aucun fichier joint", en: "No file attached" }[lang])}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  {d.documentUrl && (
+                                    <>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setPreviewDoc({ url: d.documentUrl!, title: d.name })}
+                                        className="h-7 gap-1 text-[11px] font-bold border-emerald-200 text-emerald-800 hover:bg-emerald-50"
+                                      >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        {{ ar: "معاينة", fr: "Visualiser", en: "Preview" }[lang]}
+                                      </Button>
+                                      <a
+                                        href={d.documentUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-border bg-white hover:bg-neutral-100 text-[11px] font-semibold text-foreground"
+                                      >
+                                        <ExternalLink className="w-3 h-3" />
+                                        {{ ar: "فتح", fr: "Ouvrir", en: "Open" }[lang]}
+                                      </a>
+                                    </>
+                                  )}
+
+                                  {userActivities.user.role === "coach" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleVerifyDiploma(userActivities.user.id, idx, !d.verified)}
+                                      disabled={verifyingDiplomaIdx === idx}
+                                      className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-bold transition-all disabled:opacity-50 ${
+                                        d.verified
+                                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                          : "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                                      }`}
+                                    >
+                                      <ShieldCheck className="w-3.5 h-3.5" />
+                                      {d.verified
+                                        ? { ar: "تم التحقق", fr: "Vérifié", en: "Verified" }[lang]
+                                        : { ar: "تأكيد الوثيقة", fr: "Vérifier", en: "Verify" }[lang]}
+                                    </button>
+                                  )}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      {/* Prior Trainings */}
+                      {userActivities.user.priorTrainings?.length > 0 && (
+                        <div className="bg-white border border-border rounded-xl p-4 space-y-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                            {{ ar: "التكوينات والخبرات السابقة", fr: "Formations antérieures", en: "Prior trainings" }[lang]}
+                          </span>
+                          <ul className="space-y-1">
+                            {userActivities.user.priorTrainings.map((t: string, i: number) => (
+                              <li key={i} className="text-xs text-foreground/80">• {t}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* TAB 6: COACH SPECIFIC DATA */}
                   {activityTab === "coach" && userActivities.user.role === "coach" && (
                     <div className="space-y-5">
@@ -1019,6 +1214,44 @@ export default function AdminUsersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Document / CV Preview Modal */}
+      <Dialog open={!!previewDoc} onOpenChange={(open) => !open && setPreviewDoc(null)}>
+        <DialogContent className="max-w-4xl w-[95vw] max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white">
+          <DialogHeader className="px-5 py-3.5 border-b border-border flex flex-row items-center justify-between gap-3">
+            <DialogTitle className="text-sm font-bold truncate pr-6">{previewDoc?.title}</DialogTitle>
+          </DialogHeader>
+          {previewDoc && (
+            <div className="flex-1 overflow-auto bg-neutral-100 p-4 flex flex-col items-center justify-center min-h-[60vh]">
+              {/\.(png|jpe?g|webp|gif)(\?|$)/i.test(previewDoc.url) ? (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.title}
+                  className="max-w-full max-h-[72vh] object-contain rounded-lg shadow-sm bg-white"
+                />
+              ) : (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.title}
+                  className="w-full h-[72vh] rounded-lg border border-border bg-white"
+                />
+              )}
+            </div>
+          )}
+          {previewDoc && (
+            <div className="px-5 py-3 border-t border-border bg-white flex items-center justify-end gap-2">
+              <a
+                href={previewDoc.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c3b2e] text-white text-xs font-bold hover:bg-[#082920]"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                {{ ar: "فتح في نافذة جديدة", fr: "Ouvrir dans un nouvel onglet", en: "Open in new tab" }[lang]}
+              </a>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 }
