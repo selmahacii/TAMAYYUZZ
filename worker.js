@@ -964,7 +964,12 @@ export default {
         // GET /api/coach/announcements
         if (url.pathname === "/api/coach/announcements" && request.method === "GET") {
           const user = await requireUser(request);
-          return jsonResponse(await queryNeon("SELECT * FROM announcements WHERE author_id = $1 ORDER BY created_at DESC;", [user.id]));
+          const own = await queryNeon("SELECT * FROM announcements WHERE author_id = $1 ORDER BY created_at DESC;", [user.id]);
+          return jsonResponse(own.map((a) => ({
+            id: a.id, title: a.title, content: a.content, type: a.type, imageUrl: a.image_url ?? null,
+            isPublished: !!a.is_published, isApproved: !!a.is_approved, isPinned: !!a.is_pinned,
+            createdAt: iso(a.created_at), expiresAt: a.expires_at ? iso(a.expires_at) : null,
+          })));
         }
 
         // GET /api/courses/:id or GET /api/marketplace/:id

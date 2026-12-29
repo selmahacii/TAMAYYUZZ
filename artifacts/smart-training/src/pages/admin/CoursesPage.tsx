@@ -403,7 +403,7 @@ export default function AdminCoursesPage() {
       <Dialog open={!!selectedCourseId} onOpenChange={(open) => { if (!open) { setSelectedCourseId(null); setExpandedStudentId(null); } }}>
         <DialogContent className="max-w-5xl w-[95vw] max-h-[92vh] bg-white border border-border p-0 overflow-hidden shadow-2xl rounded-2xl flex flex-col">
           {/* Modal Header */}
-          <div className="bg-primary text-white p-6 border-b border-neutral-800 flex items-start justify-between gap-4 shrink-0">
+          <div className="bg-primary text-white p-4 sm:p-6 border-b border-neutral-800 flex flex-col sm:flex-row items-start justify-between gap-3 sm:gap-4 shrink-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className="font-mono text-xs tracking-wider uppercase px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
@@ -501,7 +501,7 @@ export default function AdminCoursesPage() {
           </div>
 
           {/* Modal Tab Selector */}
-          <div className="bg-neutral-50 border-b border-border px-6 py-2.5 flex items-center gap-2 shrink-0 overflow-x-auto">
+          <div className="bg-neutral-50 border-b border-border px-4 sm:px-6 py-2.5 flex items-center gap-2 shrink-0 overflow-x-auto [&>button]:shrink-0">
             {[
               {
                 id: "attendance",
