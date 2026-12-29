@@ -22,8 +22,31 @@ const UPLOAD_TYPES = {
   "image/gif": { ext: ".gif", max: 5 * MB, magic: (b) => ascii(b, 0, 4) === "GIF8" },
   "application/pdf": { ext: ".pdf", max: 15 * MB, magic: (b) => ascii(b, 0, 5) === "%PDF-" },
   "video/mp4": { ext: ".mp4", max: 15 * MB, magic: (b) => ascii(b, 4, 8) === "ftyp" },
+  "video/quicktime": { ext: ".mov", max: 15 * MB, magic: (b) => ascii(b, 4, 8) === "ftyp" },
   "video/webm": { ext: ".webm", max: 15 * MB, magic: (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 },
 };
+
+function resolveUploadMime(rawType, filename = "") {
+  const t = String(rawType || "").toLowerCase().trim();
+  if (t === "image/jpg") return "image/jpeg";
+  if (t === "application/x-pdf") return "application/pdf";
+  if (t === "video/x-m4v") return "video/mp4";
+  if (UPLOAD_TYPES[t]) return t;
+  const ext = String(filename || "").toLowerCase().split(".").pop();
+  const extMap = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+    gif: "image/gif",
+    pdf: "application/pdf",
+    mp4: "video/mp4",
+    m4v: "video/mp4",
+    mov: "video/quicktime",
+    webm: "video/webm",
+  };
+  return extMap[ext] || t;
+}
 
 const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
 
@@ -644,20 +667,27 @@ export default {
           const [updated] = await queryNeon(
             `UPDATE users
              SET name = COALESCE($1, name),
-                 bio = COALESCE($2, bio),
-                 phone = COALESCE($3, phone),
-                 avatar_url = COALESCE($4, avatar_url),
-                 domain = COALESCE($5, domain),
-                 interests = COALESCE($6, interests),
-                 diplomas = COALESCE($7, diplomas),
-                 prior_trainings = COALESCE($8, prior_trainings),
-                 teaching_plan = COALESCE($9, teaching_plan)
-             WHERE id = $10
+                 bio = CASE WHEN $2::boolean THEN $3 ELSE bio END,
+                 phone = CASE WHEN $4::boolean THEN $5 ELSE phone END,
+                 avatar_url = CASE WHEN $6::boolean THEN $7 ELSE avatar_url END,
+                 domain = CASE WHEN $8::boolean THEN $9 ELSE domain END,
+                 interests = COALESCE($10, interests),
+                 diplomas = COALESCE($11, diplomas),
+                 prior_trainings = COALESCE($12, prior_trainings),
+                 teaching_plan = CASE WHEN $13::boolean THEN $14 ELSE teaching_plan END
+             WHERE id = $15
              RETURNING *;`,
             [
-              text(body.name, 120), text(body.bio, 5000), text(body.phone, 40), safeUrl(body.avatarUrl), text(body.domain, 120),
-              body.interests ? JSON.stringify(list(body.interests)) : null, diplomas,
-              body.priorTrainings ? JSON.stringify(list(body.priorTrainings)) : null, text(body.teachingPlan, 5000), user.id,
+              text(body.name, 120),
+              body.bio !== undefined, text(body.bio, 5000),
+              body.phone !== undefined, text(body.phone, 40),
+              body.avatarUrl !== undefined, safeUrl(body.avatarUrl),
+              body.domain !== undefined, text(body.domain, 120),
+              body.interests ? JSON.stringify(list(body.interests)) : null,
+              diplomas,
+              body.priorTrainings ? JSON.stringify(list(body.priorTrainings)) : null,
+              body.teachingPlan !== undefined, text(body.teachingPlan, 5000),
+              user.id,
             ]
           );
           return jsonResponse(formatUser(updated));
@@ -1545,9 +1575,9 @@ export default {
           try { file = (await request.formData()).get("file"); } catch { throw new HttpError(400, "Envoi du fichier invalide."); }
           if (!file || typeof file === "string") return jsonResponse({ error: "Aucun fichier fourni" }, 400);
 
-          const mimeType = file.type === "image/jpg" ? "image/jpeg" : file.type;
+          const mimeType = resolveUploadMime(file.type, file.name);
           const rule = UPLOAD_TYPES[mimeType];
-          if (!rule || (!user && mimeType.startsWith("video/"))) return jsonResponse({ error: "Format non accepté. Utilisez PNG, JPG, WebP, GIF, PDF, MP4 ou WebM." }, 415);
+          if (!rule || (!user && mimeType.startsWith("video/"))) return jsonResponse({ error: "Format non accepté. Utilisez PNG, JPG, WebP, GIF, PDF, MP4, MOV ou WebM." }, 415);
           if (file.size > rule.max) return jsonResponse({ error: `Fichier trop volumineux (${rule.max / MB} Mo maximum).` }, 413);
 
           const bytes = new Uint8Array(await file.arrayBuffer());

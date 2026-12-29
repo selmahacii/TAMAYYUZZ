@@ -1,10 +1,9 @@
-// Client-side mirrors of the server's per-kind upload limits (see
-// artifacts/api-server/src/routes/uploads.ts) — used only for instant
-// feedback before the request is sent; the server enforces the real limit.
+// Client-side mirrors of the Worker's per-kind upload limits (worker.js)
+// — used for instant feedback before the request is sent.
 export const MAX_UPLOAD_BYTES = {
-  image: 4 * 1024 * 1024,
-  video: 50 * 1024 * 1024,
-  pdf: 8 * 1024 * 1024,
+  image: 5 * 1024 * 1024,
+  video: 15 * 1024 * 1024,
+  pdf: 15 * 1024 * 1024,
 };
 
 export function formatBytes(bytes: number): string {

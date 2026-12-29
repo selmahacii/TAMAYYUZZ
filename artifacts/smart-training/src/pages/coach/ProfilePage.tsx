@@ -134,7 +134,11 @@ export default function CoachProfilePage() {
           toast({ title: { ar: "تم تحديث الملف الشخصي", fr: "Profil mis à jour", en: "Profile updated" }[lang] });
         },
         onError: (err: any) => {
-          toast({ title: { ar: "فشل التحديث", fr: "Échec de la mise à jour", en: "Update failed" }[lang], description: err?.data?.error, variant: "destructive" });
+          toast({
+            title: { ar: "فشل التحديث", fr: "Échec de la mise à jour", en: "Update failed" }[lang],
+            description: err?.data?.error || err?.message || "Erreur lors de la sauvegarde",
+            variant: "destructive",
+          });
         },
       }
     );
@@ -239,7 +243,7 @@ export default function CoachProfilePage() {
             </div>
             {editing ? (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-foreground font-semibold text-xs flex items-center gap-1.5 mb-1.5"><Phone className="w-3.5 h-3.5" />{{ ar: "رقم الهاتف", fr: "Téléphone", en: "Phone" }[lang]}</label>
                     <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+213 5XX XX XX XX" className="bg-white h-10" />
@@ -267,10 +271,19 @@ export default function CoachProfilePage() {
                   <label className="text-foreground font-semibold text-xs block mb-1.5">{{ ar: "ماذا تنوين نشره؟", fr: "Que comptez-vous publier ?", en: "What do you plan to publish?" }[lang]}</label>
                   <Textarea value={teachingPlan} onChange={(e) => setTeachingPlan(e.target.value)} rows={3} placeholder={{ ar: "صفي الدورات التي تخططين لتقديمها...", fr: "Décrivez les formations que vous prévoyez de proposer...", en: "Describe the courses you plan to offer..." }[lang]} />
                 </div>
+                <div className="flex gap-2 pt-2 border-t border-border">
+                  <Button size="sm" onClick={save} disabled={updateMutation.isPending} className="bg-primary hover:bg-primary/90 text-white font-bold">
+                    {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin me-1" /> : <Check className="w-4 h-4 me-1" />}
+                    {{ ar: "حفظ التغييرات", fr: "Enregistrer les modifications", en: "Save changes" }[lang]}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
+                    <X className="w-4 h-4 me-1" />{{ ar: "إلغاء", fr: "Annuler", en: "Cancel" }[lang]}
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">{{ ar: "الهاتف", fr: "Téléphone", en: "Phone" }[lang]}</span>
                     <p className="text-sm text-foreground">{profile?.phone || { ar: "غير محدد", fr: "Non précisé", en: "Not set" }[lang]}</p>
