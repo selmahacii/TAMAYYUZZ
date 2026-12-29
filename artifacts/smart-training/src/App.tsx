@@ -10,52 +10,73 @@ import NotFound from "@/pages/not-found";
 
 import SplashPage from "@/pages/SplashPage";
 
+// Recharge automatiquement une fois la page si un chunk Vite a changé après un déploiement.
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    const storageKey = "tamayuz_chunk_reloaded";
+    try {
+      const mod = await factory();
+      sessionStorage.removeItem(storageKey);
+      return mod;
+    } catch (err) {
+      if (!sessionStorage.getItem(storageKey)) {
+        sessionStorage.setItem(storageKey, "1");
+        window.location.reload();
+        return new Promise<{ default: T }>(() => {});
+      }
+      throw err;
+    }
+  });
+}
+
 // Chaque page est téléchargée au moment où on l'ouvre.
-const LoginPage = lazy(() => import("@/pages/LoginPage"));
-const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
-const AboutPage = lazy(() => import("@/pages/AboutPage"));
-const HelpCenterPage = lazy(() => import("@/pages/HelpCenterPage"));
-const CoursePublicDetailPage = lazy(() => import("@/pages/CoursePublicDetailPage"));
+const LoginPage = lazyWithRetry(() => import("@/pages/LoginPage"));
+const RegisterPage = lazyWithRetry(() => import("@/pages/RegisterPage"));
+const AboutPage = lazyWithRetry(() => import("@/pages/AboutPage"));
+const HelpCenterPage = lazyWithRetry(() => import("@/pages/HelpCenterPage"));
+const CoursePublicDetailPage = lazyWithRetry(() => import("@/pages/CoursePublicDetailPage"));
 
-const StudentHomePage = lazy(() => import("@/pages/student/HomePage"));
-const StudentExplorePage = lazy(() => import("@/pages/student/ExploreCoursesPage"));
-const StudentSupportPage = lazy(() => import("@/pages/student/SupportPage"));
-const CoachesPage = lazy(() => import("@/pages/student/CoachesPage"));
-const BooksPage = lazy(() => import("@/pages/student/BooksPage"));
-const LibraryPage = lazy(() => import("@/pages/student/LibraryPage"));
-const MyCoursesPage = lazy(() => import("@/pages/student/MyCoursesPage"));
-const StudentProfilePage = lazy(() => import("@/pages/student/ProfilePage"));
-const StudentCertificatesPage = lazy(() => import("@/pages/student/CertificatesPage"));
+const StudentHomePage = lazyWithRetry(() => import("@/pages/student/HomePage"));
+const StudentExplorePage = lazyWithRetry(() => import("@/pages/student/ExploreCoursesPage"));
+const StudentSupportPage = lazyWithRetry(() => import("@/pages/student/SupportPage"));
+const CoachesPage = lazyWithRetry(() => import("@/pages/student/CoachesPage"));
+const BooksPage = lazyWithRetry(() => import("@/pages/student/BooksPage"));
+const LibraryPage = lazyWithRetry(() => import("@/pages/student/LibraryPage"));
+const MyCoursesPage = lazyWithRetry(() => import("@/pages/student/MyCoursesPage"));
+const StudentProfilePage = lazyWithRetry(() => import("@/pages/student/ProfilePage"));
+const StudentCertificatesPage = lazyWithRetry(() => import("@/pages/student/CertificatesPage"));
 
-const OnboardingPage = lazy(() => import("@/pages/OnboardingPage"));
-const MarketplacePage = lazy(() => import("@/pages/MarketplacePage"));
-const CertificatePublicPage = lazy(() => import("@/pages/CertificatePublicPage"));
-const StudentLearningPage = lazy(() => import("@/pages/student/LearningPage"));
-const StudentExamPage = lazy(() => import("@/pages/student/ExamPage"));
+const OnboardingPage = lazyWithRetry(() => import("@/pages/OnboardingPage"));
+const MarketplacePage = lazyWithRetry(() => import("@/pages/MarketplacePage"));
+const CertificatePublicPage = lazyWithRetry(() => import("@/pages/CertificatePublicPage"));
+const StudentLearningPage = lazyWithRetry(() => import("@/pages/student/LearningPage"));
+const StudentExamPage = lazyWithRetry(() => import("@/pages/student/ExamPage"));
 
-const CoachDashboardPage = lazy(() => import("@/pages/coach/DashboardPage"));
-const CourseFormPage = lazy(() => import("@/pages/coach/CourseFormPage"));
-const CoachProfilePage = lazy(() => import("@/pages/coach/ProfilePage"));
-const LessonsPage = lazy(() => import("@/pages/coach/LessonsPage"));
-const CoachStudentsPage = lazy(() => import("@/pages/coach/StudentsPage"));
-const CoachAnnouncementsPage = lazy(() => import("@/pages/coach/AnnouncementsPage"));
-const CoachCoursesPage = lazy(() => import("@/pages/coach/CoursesPage"));
+const CoachDashboardPage = lazyWithRetry(() => import("@/pages/coach/DashboardPage"));
+const CourseFormPage = lazyWithRetry(() => import("@/pages/coach/CourseFormPage"));
+const CoachProfilePage = lazyWithRetry(() => import("@/pages/coach/ProfilePage"));
+const LessonsPage = lazyWithRetry(() => import("@/pages/coach/LessonsPage"));
+const CoachStudentsPage = lazyWithRetry(() => import("@/pages/coach/StudentsPage"));
+const CoachAnnouncementsPage = lazyWithRetry(() => import("@/pages/coach/AnnouncementsPage"));
+const CoachCoursesPage = lazyWithRetry(() => import("@/pages/coach/CoursesPage"));
 
-const AdminDashboardPage = lazy(() => import("@/pages/admin/DashboardPage"));
-const AdminAnalyticsPage = lazy(() => import("@/pages/admin/AnalyticsPage"));
-const AdminCoachesPage = lazy(() => import("@/pages/admin/CoachesPage"));
-const AdminCoursesPage = lazy(() => import("@/pages/admin/CoursesPage"));
-const AdminUsersPage = lazy(() => import("@/pages/admin/UsersPage"));
-const AdminReportsPage = lazy(() => import("@/pages/admin/ReportsPage"));
-const AdminTicketsPage = lazy(() => import("@/pages/admin/TicketsPage"));
-const AdminCategoriesPage = lazy(() => import("@/pages/admin/CategoriesPage"));
-const AdminCentersPage = lazy(() => import("@/pages/admin/CentersPage"));
-const AdminKnowledgeBasePage = lazy(() => import("@/pages/admin/KnowledgeBasePage"));
-const AdminAnnouncementsPage = lazy(() => import("@/pages/admin/AnnouncementsPage"));
-const AdminCertTemplatesPage = lazy(() => import("@/pages/admin/CertTemplatesPage"));
-const AdminPermissionsPage = lazy(() => import("@/pages/admin/PermissionsPage"));
-const AdminAuditLogPage = lazy(() => import("@/pages/admin/AuditLogPage"));
-const AdminSettingsPage = lazy(() => import("@/pages/admin/SettingsPage"));
+const AdminDashboardPage = lazyWithRetry(() => import("@/pages/admin/DashboardPage"));
+const AdminAnalyticsPage = lazyWithRetry(() => import("@/pages/admin/AnalyticsPage"));
+const AdminCoachesPage = lazyWithRetry(() => import("@/pages/admin/CoachesPage"));
+const AdminCoursesPage = lazyWithRetry(() => import("@/pages/admin/CoursesPage"));
+const AdminUsersPage = lazyWithRetry(() => import("@/pages/admin/UsersPage"));
+const AdminReportsPage = lazyWithRetry(() => import("@/pages/admin/ReportsPage"));
+const AdminTicketsPage = lazyWithRetry(() => import("@/pages/admin/TicketsPage"));
+const AdminCategoriesPage = lazyWithRetry(() => import("@/pages/admin/CategoriesPage"));
+const AdminCentersPage = lazyWithRetry(() => import("@/pages/admin/CentersPage"));
+const AdminKnowledgeBasePage = lazyWithRetry(() => import("@/pages/admin/KnowledgeBasePage"));
+const AdminAnnouncementsPage = lazyWithRetry(() => import("@/pages/admin/AnnouncementsPage"));
+const AdminCertTemplatesPage = lazyWithRetry(() => import("@/pages/admin/CertTemplatesPage"));
+const AdminPermissionsPage = lazyWithRetry(() => import("@/pages/admin/PermissionsPage"));
+const AdminAuditLogPage = lazyWithRetry(() => import("@/pages/admin/AuditLogPage"));
+const AdminSettingsPage = lazyWithRetry(() => import("@/pages/admin/SettingsPage"));
 
 function PageLoader() {
   const { lang } = useI18n();
