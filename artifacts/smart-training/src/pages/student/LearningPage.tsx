@@ -113,6 +113,34 @@ function VideoPlayer({ url, lessonId, lang }: { url: string; lessonId: number; l
     );
   }
 
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeoMatch) {
+    return (
+      <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+        <iframe
+          src={`https://player.vimeo.com/video/${vimeoMatch[1]}`}
+          className="absolute inset-0 w-full h-full rounded-xl"
+          allowFullScreen
+          allow="autoplay; fullscreen; picture-in-picture"
+        />
+      </div>
+    );
+  }
+
+  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+  if (driveMatch) {
+    return (
+      <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+        <iframe
+          src={`https://drive.google.com/file/d/${driveMatch[1]}/preview`}
+          className="absolute inset-0 w-full h-full rounded-xl"
+          allowFullScreen
+          allow="autoplay"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
       <video

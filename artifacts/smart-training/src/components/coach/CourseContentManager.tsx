@@ -145,7 +145,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const [formChapterId, setFormChapterId] = useState<string>(UNASSIGNED);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
+  const [durationMinutes, setDurationMinutes] = useState<number | null>(30);
   const [type, setType] = useState<LessonKind>("text");
   const [mediaUrl, setMediaUrl] = useState("");
   const [urlMode, setUrlMode] = useState<"upload" | "link">("link");
@@ -156,7 +156,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const openCreate = (chapterId: number | 0) => {
     setEditingLesson(null);
     setFormChapterId(chapterId === 0 ? UNASSIGNED : String(chapterId));
-    setTitle(""); setDescription(""); setDurationMinutes(null); setType("text");
+    setTitle(""); setDescription(""); setDurationMinutes(30); setType("text");
     setMediaUrl(""); setUrlMode("link"); setUploadInfo(null);
     setQuizQuestions([emptyQuizQuestion()]);
     setShowForm(true);
@@ -474,12 +474,23 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                   </div>
 
                   {urlMode === "link" ? (
-                    <Input
-                      value={mediaUrl.startsWith("/api/uploads/") ? "" : mediaUrl}
-                      onChange={(e) => setMediaUrl(e.target.value)}
-                      placeholder={type === "video" ? "https://youtube.com/watch?v=..." : "https://example.com/document.pdf"}
-                      className="bg-white"
-                    />
+                    <div className="space-y-1.5">
+                      <Input
+                        value={mediaUrl.startsWith("/api/uploads/") ? "" : mediaUrl}
+                        onChange={(e) => setMediaUrl(e.target.value)}
+                        placeholder={type === "video" ? "https://youtube.com/watch?v=... ou https://vimeo.com/... ou Google Drive" : "https://example.com/document.pdf"}
+                        className="bg-white"
+                      />
+                      {type === "video" && (
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          {{
+                            ar: "موصى به لفيديوهات 30 إلى 45 دقيقة: الصقي رابط YouTube (غير مدرج) أو Vimeo أو Google Drive بدون حد للحجم.",
+                            fr: "Recommandé pour les vidéos de 30 à 45 min : collez un lien YouTube (non répertorié), Vimeo ou Google Drive (aucune limite de taille).",
+                            en: "Recommended for 30-45 min videos: paste a YouTube (unlisted), Vimeo, or Google Drive link (no size limit).",
+                          }[lang]}
+                        </p>
+                      )}
+                    </div>
                   ) : (
                     <div>
                       <input ref={fileInputRef} type="file" accept={type === "video" ? "video/*" : "application/pdf"} className="hidden" onChange={handleFileChange} />
@@ -544,8 +555,24 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
               )}
 
               <div>
-                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1">{{ ar: "المدة (دقائق، اختياري)", fr: "Durée (minutes, optionnel)", en: "Duration (minutes, optional)" }[lang]}</label>
-                <Input type="number" min="1" value={durationMinutes ?? ""} onChange={(e) => setDurationMinutes(e.target.value ? parseInt(e.target.value) : null)} className="bg-white" />
+                <label className="font-bold text-foreground text-xs uppercase tracking-wider block mb-1.5">{{ ar: "المدة (دقائق)", fr: "Durée (minutes)", en: "Duration (minutes)" }[lang]}</label>
+                <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                  {[15, 30, 45, 60].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setDurationMinutes(m)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-all ${
+                        durationMinutes === m
+                          ? "bg-primary text-white border-primary"
+                          : "bg-white text-muted-foreground border-border hover:bg-muted"
+                      }`}
+                    >
+                      {m} min
+                    </button>
+                  ))}
+                </div>
+                <Input type="number" min="1" max="300" value={durationMinutes ?? ""} onChange={(e) => setDurationMinutes(e.target.value ? parseInt(e.target.value) : null)} className="bg-white" />
               </div>
 
               {realChapters.length > 0 && (
