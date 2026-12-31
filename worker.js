@@ -1023,13 +1023,29 @@ export default {
             queryNeon('SELECT * FROM chapters WHERE course_id = $1 ORDER BY "order", id;', [courseId]),
             queryNeon('SELECT * FROM lessons WHERE course_id = $1 ORDER BY "order", id;', [courseId]),
           ]);
+          // Aperçu gratuit : la première leçon (hors quiz) d'un cours publié est lisible sans inscription.
+          const chapterRank = new Map(chapters.map((ch, i) => [ch.id, i]));
+          const rank = (l) => chapterRank.get(l.chapter_id) ?? chapters.length;
+          const preview = course.is_published
+            ? [...lessons].sort((a, b) => rank(a) - rank(b) || a.order - b.order || a.id - b.id)
+                .find((l) => l.type !== "quiz" && (l.video_url || l.pdf_url || (l.type === "text" && l.description)))
+            : null;
+          const [coach] = await queryNeon(
+            `SELECT name, bio, avatar_url, domain,
+                    (SELECT COUNT(*)::int FROM courses c WHERE c.coach_id = u.id AND c.is_published = true) AS courses_count
+             FROM users u WHERE u.id = $1;`,
+            [course.coach_id]
+          );
           return jsonResponse({
             ...formatCourse(course),
             certificateTemplateId: course.certificate_template_id ?? null,
             finalExam: manage ? course.final_exam ?? null : null,
             lessonCount: lessons.length,
             chapters: chapters.map(formatChapter),
-            lessons: lessons.map((l) => formatLesson(l, access)),
+            lessons: lessons.map((l) => ({ ...formatLesson(l, access || l.id === preview?.id), isPreview: l.id === preview?.id })),
+            coach: coach
+              ? { name: coach.name, bio: coach.bio ?? null, avatarUrl: coach.avatar_url ?? null, domain: coach.domain ?? null, coursesCount: coach.courses_count }
+              : null,
           });
         }
 

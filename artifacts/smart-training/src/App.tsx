@@ -39,7 +39,7 @@ const HelpCenterPage = lazyWithRetry(() => import("@/pages/HelpCenterPage"));
 const CoursePublicDetailPage = lazyWithRetry(() => import("@/pages/CoursePublicDetailPage"));
 
 const StudentHomePage = lazyWithRetry(() => import("@/pages/student/HomePage"));
-const StudentExplorePage = lazyWithRetry(() => import("@/pages/student/ExploreCoursesPage"));
+const StudentExplorePage = lazyWithRetry(() => import("@/pages/MarketplacePage"));
 const StudentSupportPage = lazyWithRetry(() => import("@/pages/student/SupportPage"));
 const CoachesPage = lazyWithRetry(() => import("@/pages/student/CoachesPage"));
 const BooksPage = lazyWithRetry(() => import("@/pages/student/BooksPage"));

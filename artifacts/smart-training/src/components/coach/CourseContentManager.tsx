@@ -1,3 +1,4 @@
+import { HeavyVideoNotice } from "@/components/coach/HeavyVideoNotice";
 import { useSmartUpload } from "@/lib/smartUpload";
 import { useMemo, useRef, useState } from "react";
 import { useGetCourseChapters, useCreateChapter, useUpdateChapter, useDeleteChapter, useCreateLesson, useUpdateLesson, useDeleteLesson, getGetCourseChaptersQueryKey } from "@workspace/api-client-react";
@@ -146,6 +147,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const [type, setType] = useState<LessonKind>("text");
   const [mediaUrl, setMediaUrl] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [heavyVideo, setHeavyVideo] = useState(0);
   const [urlMode, setUrlMode] = useState<"upload" | "link">("link");
   const [uploadInfo, setUploadInfo] = useState<{ name: string; size: number } | null>(null);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([emptyQuizQuestion()]);
@@ -154,7 +156,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const openCreate = (chapterId: number | 0) => {
     setEditingLesson(null);
     setFormChapterId(chapterId === 0 ? UNASSIGNED : String(chapterId));
-    setTitle(""); setDescription(""); setDurationMinutes(30); setType("text"); setAttachmentUrl("");
+    setTitle(""); setDescription(""); setDurationMinutes(30); setType("text"); setAttachmentUrl(""); setHeavyVideo(0);
     setMediaUrl(""); setUrlMode("link"); setUploadInfo(null);
     setQuizQuestions([emptyQuizQuestion()]);
     setShowForm(true);
@@ -170,6 +172,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
     const url = lesson.type === "video" ? lesson.videoUrl : lesson.type === "pdf" ? lesson.pdfUrl : "";
     setMediaUrl(url ?? "");
     setAttachmentUrl(lesson.type !== "pdf" ? lesson.pdfUrl ?? "" : "");
+    setHeavyVideo(0);
     setUrlMode("link");
     setUploadInfo(null);
     const existingQuestions = (lesson.quizData as { questions?: QuizQuestion[] } | null)?.questions;
@@ -185,6 +188,13 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
     const file = e.target.files?.[0];
     if (!file) return;
     const limit = type === "video" ? MAX_UPLOAD_BYTES.video : MAX_UPLOAD_BYTES.pdf;
+    setHeavyVideo(0);
+    if (type === "video" && file.size > limit) {
+      setHeavyVideo(file.size);
+      setUrlMode("link");
+      e.target.value = "";
+      return;
+    }
     if (file.size > limit) {
       toast({
         title: { ar: "الملف كبير جدًا", fr: "Fichier trop volumineux", en: "File too large" }[lang],
@@ -488,6 +498,8 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                       <Upload className="w-3 h-3" />{{ ar: "رفع ملف", fr: "Téléverser", en: "Upload" }[lang]}
                     </button>
                   </div>
+
+                  {type === "video" && heavyVideo > 0 && <HeavyVideoNotice size={heavyVideo} lang={lang} />}
 
                   {urlMode === "link" ? (
                     <div className="space-y-1.5">

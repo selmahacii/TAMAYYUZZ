@@ -1,3 +1,5 @@
+import { VideoPlayer, ResourceLink, framable } from "@/components/shared/VideoPlayer";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useState, useEffect } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import { RoleAwareShell } from "@/components/shared/RoleAwareShell";
@@ -104,6 +106,7 @@ export default function CoursePublicDetailPage() {
   };
 
   const [expandedLessons, setExpandedLessons] = useState<Set<number>>(new Set());
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const toggleLesson = (id: number) => setExpandedLessons((prev) => {
     const next = new Set(prev);
@@ -145,7 +148,14 @@ export default function CoursePublicDetailPage() {
     ? { ar: "جاري التسجيل...", fr: "Inscription...", en: "Enrolling..." }[lang]
     : isEnrolled
     ? { ar: "متابعة الدورة", fr: "Continuer la formation", en: "Continue learning" }[lang]
-    : { ar: "التسجيل مجانًا", fr: "S'inscrire gratuitement", en: "Enroll for free" }[lang];
+    : { ar: "ابدئي مجانًا", fr: "Commencer gratuitement", en: "Start for free" }[lang];
+
+  const preview = (course?.lessons as any[] | undefined)?.find((l) => l.isPreview);
+  const coach = (course as any)?.coach as { name: string; bio: string | null; avatarUrl: string | null; domain: string | null; coursesCount: number } | null | undefined;
+
+  const totalMin = course?.lessons?.reduce((acc, l) => acc + (l.durationMinutes || 0), 0) || 0;
+  const durationLabel = totalMin >= 60 ? `${Math.floor(totalMin / 60)}h${totalMin % 60 ? ` ${totalMin % 60}min` : ""}`
+    : totalMin > 0 ? `${totalMin}min` : course?.durationHours ? `${course.durationHours}h` : "—";
 
   if (isLoading) return (
     <RoleAwareShell>
@@ -210,15 +220,7 @@ export default function CoursePublicDetailPage() {
                   <span className="flex items-center gap-1.5"><BookOpen className="w-4 h-4" />{course.lessonCount} {{ ar: "دروس", fr: "leçons", en: "lessons" }[lang]}</span>
                   <span className="flex items-center gap-1.5">
                     <Clock className="w-4 h-4" />
-                    {(() => {
-                      const totalMin = course.lessons?.reduce((acc, l) => acc + (l.durationMinutes || 0), 0) || 0;
-                      if (totalMin > 0) {
-                        const h = Math.floor(totalMin / 60);
-                        const m = totalMin % 60;
-                        return h > 0 ? `${h}h ${m > 0 ? `${m}min` : ""}` : `${m}min`;
-                      }
-                      return course.durationHours ? `${course.durationHours}h` : "—";
-                    })()}
+                    {durationLabel}
                   </span>
                   <span className="flex items-center gap-1.5"><Globe className="w-4 h-4" />{languageLabel[course.language]?.[lang] ?? course.language}</span>
                   {realReviewCount > 0 ? (
@@ -284,24 +286,10 @@ export default function CoursePublicDetailPage() {
                     {{ ar: "معاينة مجانية", fr: "Extrait libre", en: "Free preview" }[lang]}
                   </span>
                 </div>
-                <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-inner flex items-center justify-center">
-                  {(course as any).promoVideoUrl.includes("youtube.com") || (course as any).promoVideoUrl.includes("youtu.be") ? (
-                    <iframe
-                      src={(course as any).promoVideoUrl.replace("watch?v=", "embed/").replace("youtu.be/", "www.youtube.com/embed/")}
-                      className="w-full h-full"
-                      title={course.title}
-                      allowFullScreen
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    />
-                  ) : (course as any).promoVideoUrl.includes("vimeo.com") ? (
-                    <iframe
-                      src={(course as any).promoVideoUrl.replace("vimeo.com/", "player.vimeo.com/video/")}
-                      className="w-full h-full"
-                      title={course.title}
-                      allowFullScreen
-                    />
-                  ) : (
-                    <video src={(course as any).promoVideoUrl} controls className="w-full h-full object-contain" />
+                <div className="space-y-3">
+                  <VideoPlayer url={(course as any).promoVideoUrl} lessonId={0} lang={lang} />
+                  {!(course as any).promoVideoUrl.startsWith("/api/uploads/") && (
+                    <ResourceLink url={(course as any).promoVideoUrl} label={{ ar: "فتح الرابط", fr: "Ouvrir le lien", en: "Open the link" }[lang]} />
                   )}
                 </div>
               </div>
@@ -372,6 +360,16 @@ export default function CoursePublicDetailPage() {
                   {(course as any).chapters?.length ? `${(course as any).chapters.length} chapitres · ` : ""}{course.lessons.length} {{ ar: "درس", fr: "leçons", en: "lessons" }[lang]}
                 </span>
               </div>
+
+              {preview && !isEnrolled && (
+                <button type="button" onClick={() => setPreviewOpen(true)} data-testid="button-preview" className="w-full mb-4 flex items-center gap-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-start hover:bg-emerald-100 transition-colors">
+                  <span className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center shrink-0"><Play className="w-4 h-4" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-emerald-900">{{ ar: "شاهدي درسًا مجانًا", fr: "Voir une leçon en aperçu gratuit", en: "Watch a free preview lesson" }[lang]}</span>
+                    <span className="block text-xs text-emerald-800 truncate">{preview.title}</span>
+                  </span>
+                </button>
+              )}
 
               {course.lessons.length === 0 ? (
                 <p className="text-muted-foreground text-sm">{{ ar: "لا توجد دروس بعد", fr: "Aucune leçon pour le moment", en: "No lessons yet" }[lang]}</p>
@@ -631,6 +629,26 @@ export default function CoursePublicDetailPage() {
                 )}
               </div>
             </div>
+
+            {coach && (
+              <div className="bg-white border border-border shadow-sm rounded-2xl p-4 sm:p-6">
+                <h2 className="text-lg font-bold text-foreground mb-4">{{ ar: "مدربتك", fr: "Votre coach", en: "Your coach" }[lang]}</h2>
+                <div className="flex items-start gap-4">
+                  {coach.avatarUrl ? (
+                    <img src={coach.avatarUrl} alt="" loading="lazy" className="w-16 h-16 rounded-full object-cover shrink-0" />
+                  ) : (
+                    <span className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold shrink-0">{coach.name.slice(0, 1)}</span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-bold text-foreground">{coach.name}</p>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      {[coach.domain, `${coach.coursesCount} ${{ ar: "دورة", fr: coach.coursesCount > 1 ? "formations" : "formation", en: coach.coursesCount > 1 ? "courses" : "course" }[lang]}`].filter(Boolean).join(" · ")}
+                    </p>
+                    {coach.bio && <p className="text-sm text-foreground/70 leading-relaxed whitespace-pre-line">{coach.bio}</p>}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Carte d'inscription */}
@@ -663,9 +681,9 @@ export default function CoursePublicDetailPage() {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <BookOpen className="w-3.5 h-3.5 text-emerald-500" />{course.lessonCount} {{ ar: "درسًا متضمنًا", fr: "leçons incluses", en: "lessons included" }[lang]}
                   </div>
-                  {course.durationHours && (
+                  {durationLabel !== "—" && (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Clock className="w-3.5 h-3.5 text-blue-500" />{course.durationHours}h {{ ar: "من المحتوى", fr: "de contenu", en: "of content" }[lang]}
+                      <Clock className="w-3.5 h-3.5 text-blue-500" />{durationLabel} {{ ar: "من المحتوى", fr: "de contenu", en: "of content" }[lang]}
                     </div>
                   )}
                 </div>
@@ -680,6 +698,19 @@ export default function CoursePublicDetailPage() {
             {primaryLabel}
           </Button>
         </div>
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+          <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto bg-white">
+            <DialogHeader><DialogTitle className="pe-6 text-start leading-snug">{preview?.title}</DialogTitle></DialogHeader>
+            {preview?.videoUrl && <VideoPlayer url={preview.videoUrl} lessonId={preview.id} lang={lang} />}
+            {preview?.videoUrl && !preview.videoUrl.startsWith("/api/uploads/") && (
+              <ResourceLink url={preview.videoUrl} label={{ ar: "فتح الرابط", fr: "Ouvrir le lien", en: "Open the link" }[lang]} />
+            )}
+            {preview?.type === "pdf" && preview.pdfUrl && <iframe src={framable(preview.pdfUrl)} title={preview.title} className="w-full h-[50vh] rounded-xl border border-border" />}
+            {preview?.pdfUrl && <ResourceLink url={preview.pdfUrl} label={{ ar: "فتح ملف PDF", fr: "Ouvrir le PDF", en: "Open the PDF" }[lang]} />}
+            {preview?.description && <p className="text-sm text-foreground/70 whitespace-pre-line">{preview.description}</p>}
+            <Button onClick={handlePrimaryAction} disabled={isPending} className="w-full font-bold">{primaryLabel}</Button>
+          </DialogContent>
+        </Dialog>
     </RoleAwareShell>
   );
 }

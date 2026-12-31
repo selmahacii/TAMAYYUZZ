@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useGetMarketplace, useGetCategories, getGetMarketplaceQueryKey } from "@workspace/api-client-react";
 import { useI18n } from "@/i18n";
 import { t } from "@/i18n/translations";
@@ -7,7 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { RoleAwareShell } from "@/components/shared/RoleAwareShell";
 import { CourseCard } from "@/components/shared/CourseCard";
 import { Button } from "@/components/ui/button";
-import { Search, X, Megaphone, UserPlus, GraduationCap } from "lucide-react";
+import { Search, X, Megaphone, UserPlus, GraduationCap, SlidersHorizontal } from "lucide-react";
 
 interface Announcement {
   id: number; authorId: number; authorName: string; title: string;
@@ -17,6 +18,38 @@ interface Announcement {
 }
 
 const LEVELS = ["beginner", "intermediate", "advanced"] as const;
+const LEVEL_NAMES = {
+  beginner: { ar: "مبتدئ", fr: "Débutant", en: "Beginner" },
+  intermediate: { ar: "متوسط", fr: "Intermédiaire", en: "Intermediate" },
+  advanced: { ar: "متقدم", fr: "Avancé", en: "Advanced" },
+};
+const COURSE_LANGUAGES = { ar: "العربية", fr: "Français", en: "English" };
+const COUNTRIES: Record<string, { ar: string; fr: string; en: string }> = {
+  dz: { ar: "الجزائر", fr: "Algérie", en: "Algeria" },
+  ma: { ar: "المغرب", fr: "Maroc", en: "Morocco" },
+  tn: { ar: "تونس", fr: "Tunisie", en: "Tunisia" },
+  eg: { ar: "مصر", fr: "Égypte", en: "Egypt" },
+  sa: { ar: "السعودية", fr: "Arabie saoudite", en: "Saudi Arabia" },
+  kw: { ar: "الكويت", fr: "Koweït", en: "Kuwait" },
+  jo: { ar: "الأردن", fr: "Jordanie", en: "Jordan" },
+};
+
+/** Une ligne de choix ; la valeur vide veut dire « tout ». */
+function FilterGroup({ title, value, options, onChange }: { title: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
+  return (
+    <fieldset className="border-b border-border pb-4 last:border-0">
+      <legend className="text-xs font-bold uppercase tracking-wider text-foreground mb-2">{title}</legend>
+      <div className="space-y-0.5">
+        {options.map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2.5 min-h-10 lg:min-h-8 text-sm text-foreground/80 cursor-pointer">
+            <input type="radio" name={title} checked={value === key} onChange={() => onChange(key)} className="accent-[#0c3b2e] w-4 h-4" />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function MarketplacePage() {
   const { user } = useAuth();
@@ -26,7 +59,18 @@ export default function MarketplacePage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [level, setLevel] = useState<string>("");
-  const [sortBy, setSortBy] = useState<"newest" | "popular">("newest");
+  const [sortBy, setSortBy] = useState<"newest" | "popular" | "rating">("newest");
+  const [courseLang, setCourseLang] = useState("");
+  const [country, setCountry] = useState("");
+  const [minRating, setMinRating] = useState("");
+  const query = useSearch();
+  useEffect(() => {
+    const p = new URLSearchParams(query);
+    if (p.get("search") !== null) { setSearch(p.get("search")!); setDebouncedSearch(p.get("search")!); }
+    if (p.get("category")) setCategory(p.get("category"));
+    if (p.get("country")) setCountry(p.get("country") === "all" ? "" : p.get("country")!);
+    else if (p.get("filter") === "country") setCountry("dz");
+  }, [query]);
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const { data: rawCategories } = useGetCategories();
@@ -52,18 +96,39 @@ export default function MarketplacePage() {
     search: debouncedSearch || undefined,
     category: category || undefined,
     level: (level || undefined) as "beginner" | "intermediate" | "advanced" | undefined,
-    sortBy,
+    sortBy: sortBy === "popular" ? "popular" as const : "newest" as const,
   };
   const { data: rawCourses, isLoading } = useGetMarketplace(params, {
     query: { queryKey: getGetMarketplaceQueryKey(params) },
   });
-  const courses = Array.isArray(rawCourses) ? rawCourses : [];
+  const matching = (Array.isArray(rawCourses) ? rawCourses : []).filter((c: any) =>
+    (!courseLang || c.language === courseLang) &&
+    (!country || [country, "all"].includes((c.country || "dz").toLowerCase())) &&
+    (!minRating || (c.avgRating ?? 0) >= Number(minRating)));
+  const courses = sortBy === "rating" ? [...matching].sort((a: any, b: any) => (b.avgRating ?? 0) - (a.avgRating ?? 0)) : matching;
 
   const courseHref = (course: { id: number; isEnrolled?: boolean }) =>
     user?.role === "student" && course.isEnrolled ? `/student/learn/${course.id}` : `/course/${course.id}`;
 
-  const hasActiveFilters = search || category || level;
-  const resetFilters = () => { setSearch(""); setCategory(null); setLevel(""); };
+  const activeCount = [category, level, courseLang, country, minRating].filter(Boolean).length;
+  const hasActiveFilters = search || activeCount > 0;
+  const resetFilters = () => { setSearch(""); setCategory(null); setLevel(""); setCourseLang(""); setCountry(""); setMinRating(""); };
+  const all = { ar: "الكل", fr: "Toutes", en: "All" }[lang];
+
+  const filters = (
+    <div className="space-y-4">
+      <FilterGroup title={{ ar: "الفئة", fr: "Catégorie", en: "Category" }[lang]} value={category ?? ""} onChange={(v) => setCategory(v || null)}
+        options={[["", all], ...categories.map((c): [string, string] => [c, c])]} />
+      <FilterGroup title={{ ar: "المستوى", fr: "Niveau", en: "Level" }[lang]} value={level} onChange={setLevel}
+        options={[["", all], ...LEVELS.map((l): [string, string] => [l, LEVEL_NAMES[l][lang]])]} />
+      <FilterGroup title={{ ar: "اللغة", fr: "Langue", en: "Language" }[lang]} value={courseLang} onChange={setCourseLang}
+        options={[["", all], ...Object.entries(COURSE_LANGUAGES) as [string, string][]]} />
+      <FilterGroup title={{ ar: "التقييم", fr: "Note", en: "Rating" }[lang]} value={minRating} onChange={setMinRating}
+        options={[["", all], ["4", "4 ★ +"], ["3", "3 ★ +"]]} />
+      <FilterGroup title={{ ar: "البلد", fr: "Pays", en: "Country" }[lang]} value={country} onChange={setCountry}
+        options={[["", all], ...Object.entries(COUNTRIES).map(([k, v]): [string, string] => [k, v[lang]])]} />
+    </div>
+  );
 
   return (
     <RoleAwareShell
@@ -120,47 +185,32 @@ export default function MarketplacePage() {
         </section>
       )}
 
-      {/* Filters — light, minimal toolbar */}
-      <div className="bg-white border border-border rounded-2xl">
-        <div className="px-3 py-3">
-          <div className="flex flex-col md:flex-row md:items-center gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 scrollbar-none">
-              <button onClick={() => setCategory(null)}
-                className={`shrink-0 text-xs font-semibold px-3 h-10 rounded-full transition-all border ${!category ? "bg-primary text-white border-primary" : "bg-white text-muted-foreground border-border hover:border-foreground/30"}`}>
-                {{ ar: "الكل", fr: "Toutes", en: "All" }[lang]}
-              </button>
-              {(categories ?? []).map((cat) => (
-                <button key={cat} onClick={() => setCategory(cat)}
-                  className={`shrink-0 text-xs font-semibold px-3 h-10 rounded-full transition-all border ${category === cat ? "bg-primary text-white border-primary" : "bg-white text-muted-foreground border-border hover:border-foreground/30"}`}>
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 md:flex items-center gap-2 shrink-0">
-              <select value={level} onChange={(e) => setLevel(e.target.value)}
-                className="text-xs font-medium px-3 h-10 rounded-full outline-none text-foreground bg-white border border-border">
-                <option value="">{{ ar: "كل المستويات", fr: "Tous niveaux", en: "All levels" }[lang]}</option>
-                {LEVELS.map((l) => (
-                  <option key={l} value={l}>
-                    {{ beginner: { ar: "مبتدئ", fr: "Débutant", en: "Beginner" }, intermediate: { ar: "متوسط", fr: "Intermédiaire", en: "Intermediate" }, advanced: { ar: "متقدم", fr: "Avancé", en: "Advanced" } }[l][lang]}
-                  </option>
-                ))}
-              </select>
-
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                className="text-xs font-medium px-3 h-10 rounded-full outline-none text-foreground bg-white border border-border">
-                <option value="newest">{{ ar: "الأحدث", fr: "Plus récent", en: "Newest" }[lang]}</option>
-                <option value="popular">{{ ar: "الأكثر شعبية", fr: "Plus populaire", en: "Most popular" }[lang]}</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Results */}
-      <div className="py-8">
-        <div className="flex items-center justify-between mb-8">
+      <div className="py-4 lg:flex lg:items-start lg:gap-8">
+        <aside className="hidden lg:block w-60 shrink-0 bg-white border border-border rounded-2xl p-4" aria-label={{ ar: "التصفية", fr: "Filtres", en: "Filters" }[lang]}>
+          {filters}
+        </aside>
+        <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 mb-3">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="outline" className="lg:hidden h-10 gap-2 rounded-full font-bold" data-testid="button-filters">
+                <SlidersHorizontal className="w-4 h-4" />{{ ar: "تصفية", fr: "Filtres", en: "Filters" }[lang]}{activeCount > 0 && ` (${activeCount})`}
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto rounded-t-2xl bg-white">
+              <SheetHeader><SheetTitle>{{ ar: "تصفية الدورات", fr: "Filtrer les formations", en: "Filter courses" }[lang]}</SheetTitle></SheetHeader>
+              <div className="mt-4">{filters}</div>
+            </SheetContent>
+          </Sheet>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label={{ ar: "ترتيب", fr: "Trier", en: "Sort" }[lang]}
+            className="ms-auto text-xs font-medium px-3 h-10 rounded-full outline-none text-foreground bg-white border border-border">
+            <option value="newest">{{ ar: "الأحدث", fr: "Plus récent", en: "Newest" }[lang]}</option>
+            <option value="popular">{{ ar: "الأكثر شعبية", fr: "Plus populaire", en: "Most popular" }[lang]}</option>
+            <option value="rating">{{ ar: "الأعلى تقييمًا", fr: "Mieux notées", en: "Top rated" }[lang]}</option>
+          </select>
+        </div>
+        <div className="flex items-center justify-between mb-4">
           <p className="text-muted-foreground text-sm">
             {isLoading
               ? { ar: "جاري التحميل...", fr: "Chargement...", en: "Loading..." }[lang]
@@ -175,7 +225,7 @@ export default function MarketplacePage() {
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="bg-muted/60 rounded-2xl h-72 animate-pulse" />
             ))}
@@ -187,7 +237,7 @@ export default function MarketplacePage() {
             <p className="text-muted-foreground text-sm">{{ ar: "لا توجد دورات مطابقة لمعاييرك", fr: "Aucune formation ne correspond à vos critères", en: "No courses match your criteria" }[lang]}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
             {courses.map((course) => (
               <CourseCard key={course.id} course={course} href={courseHref(course)} showPurchaseState />
             ))}
@@ -217,6 +267,7 @@ export default function MarketplacePage() {
             </div>
           </div>
         )}
+        </div>
       </div>
     </RoleAwareShell>
   );

@@ -16,6 +16,7 @@ interface Course {
   durationHours?: number | null;
   level: string;
   avgRating?: number | null;
+  reviewCount?: number | null;
   isEnrolled?: boolean;
 }
 
@@ -92,7 +93,7 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
       className="group bg-card rounded-2xl border border-card-border overflow-hidden hover:shadow-xl transition-all duration-300 motion-safe:hover:-translate-y-1 cursor-pointer flex flex-col h-full"
       data-testid={`card-course-${course.id}`}
     >
-      <div className={`relative h-44 bg-gradient-to-br ${getGradient(course.id)} overflow-hidden`}>
+      <div className={`relative aspect-video bg-gradient-to-br ${getGradient(course.id)} overflow-hidden`}>
         {course.imageUrl ? (
           <img src={course.imageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" />
         ) : (
@@ -122,22 +123,27 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg ${levelColors[course.level] ?? "bg-gray-100 text-gray-700"}`}>
             {levelLabel[course.level]?.[lang] ?? course.level}
           </span>
-          {course.avgRating != null && (
-            <div className="flex items-center gap-1 text-gold text-xs">
-              <Star className="w-3 h-3 fill-current" />
-              <span className="font-semibold">{course.avgRating}</span>
-            </div>
-          )}
         </div>
       </div>
 
       <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-bold text-foreground line-clamp-2 mb-1.5 group-hover:text-primary transition-colors leading-snug">
+        <h3 className="font-bold text-base sm:text-lg text-foreground line-clamp-2 mb-1.5 group-hover:text-primary transition-colors leading-snug">
           {course.title}
         </h3>
         <p className="text-muted-foreground text-xs mb-2 font-medium">
           {{ ar: "بواسطة", fr: "par", en: "by" }[lang]} <span className="text-foreground/80">{course.coachName}</span>
         </p>
+        {course.avgRating != null ? (
+          <div className="flex items-center gap-1.5 mb-2 text-xs" aria-label={`${course.avgRating} / 5`}>
+            <span className="font-bold text-amber-700">{course.avgRating.toFixed(1)}</span>
+            <span className="flex text-amber-500">
+              {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`w-3.5 h-3.5 ${n <= Math.round(course.avgRating!) ? "fill-current" : "opacity-30"}`} />)}
+            </span>
+            {!!course.reviewCount && <span className="text-muted-foreground">({course.reviewCount})</span>}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground mb-2">{{ ar: "لا تقييم بعد", fr: "Pas encore notée", en: "Not rated yet" }[lang]}</p>
+        )}
         <p className="text-sm text-muted-foreground line-clamp-2 mb-4 leading-relaxed flex-1">{course.description}</p>
 
         <div className="flex items-center justify-between pt-3 border-t border-card-border">
@@ -155,7 +161,7 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
           <div className="flex items-center gap-1 text-xs font-semibold text-primary">
             {showPurchaseState && course.isEnrolled
               ? { ar: "متابعة ←", fr: "Continuer →", en: "Continue →" }[lang]
-              : { ar: "التسجيل ←", fr: "S'inscrire →", en: "Enroll →" }[lang]}
+              : { ar: "ابدئي ←", fr: "Commencer →", en: "Start →" }[lang]}
           </div>
         </div>
       </div>

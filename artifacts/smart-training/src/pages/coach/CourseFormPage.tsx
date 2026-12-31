@@ -1,3 +1,5 @@
+import { MAX_UPLOAD_BYTES } from "@/lib/coachContent";
+import { HeavyVideoNotice } from "@/components/coach/HeavyVideoNotice";
 import { useSmartUpload, canShrink } from "@/lib/smartUpload";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
@@ -117,6 +119,7 @@ export default function CourseFormPage() {
   const [imageMode, setImageMode] = useState<"link" | "upload">("link");
   const [promoVideoUrl, setPromoVideoUrl] = useState("");
   const [promoVideoMode, setPromoVideoMode] = useState<"link" | "upload">("link");
+  const [heavyVideo, setHeavyVideo] = useState(0);
   const [faqList, setFaqList] = useState<CourseFaqItem[]>([]);
 
   const [certificateTemplateId, setCertificateTemplateId] = useState<number | null>(null);
@@ -181,6 +184,13 @@ export default function CourseFormPage() {
   const handleVideoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setHeavyVideo(0);
+    if (file.size > MAX_UPLOAD_BYTES.video) {
+      setHeavyVideo(file.size);
+      setPromoVideoMode("link");
+      e.target.value = "";
+      return;
+    }
     uploadMutation.mutate(
       { data: { file } },
       {
@@ -570,6 +580,8 @@ export default function CourseFormPage() {
               <p className="text-xs text-muted-foreground mb-3">
                 {{ ar: "فيديو قصير يعرف بالدورة ويعرض محتواها للمتدربات.", fr: "Vidéo d'introduction présentant la formation pour inciter les étudiantes à s'inscrire.", en: "Short preview video showcasing the course before enrollment." }[lang]}
               </p>
+
+              {heavyVideo > 0 && <HeavyVideoNotice size={heavyVideo} lang={lang} />}
 
               {promoVideoMode === "link" ? (
                 <Input
