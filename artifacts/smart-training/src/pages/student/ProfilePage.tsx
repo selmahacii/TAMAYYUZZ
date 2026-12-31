@@ -1,5 +1,6 @@
+import { useSmartUpload, canShrink } from "@/lib/smartUpload";
 import { useRef, useState } from "react";
-import { useGetProfile, useUpdateProfile, useGetMyEnrollments, useGetMyCertificates, useUploadFile, useGetCategories, getGetProfileQueryKey } from "@workspace/api-client-react";
+import { useGetProfile, useUpdateProfile, useGetMyEnrollments, useGetMyCertificates, useGetCategories, getGetProfileQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n";
 import { StudentLayout } from "@/components/student/StudentLayout";
@@ -27,7 +28,7 @@ export default function StudentProfilePage() {
     "Entrepreneuriat", "Management", "Other"
   ];
   const updateMutation = useUpdateProfile();
-  const uploadMutation = useUploadFile();
+  const uploadMutation = useSmartUpload();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -66,7 +67,7 @@ export default function StudentProfilePage() {
   const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > MAX_AVATAR_BYTES) {
+    if (file.size > MAX_AVATAR_BYTES && !canShrink(file)) {
       toast({
         title: { ar: "الصورة كبيرة جدًا", fr: "Image trop volumineuse", en: "Image too large" }[lang],
         description: `${{ ar: "الحد الأقصى", fr: "Maximum", en: "Max" }[lang]} ${formatBytes(MAX_AVATAR_BYTES)}`,

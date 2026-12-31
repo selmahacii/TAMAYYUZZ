@@ -1,9 +1,7 @@
+import { useSmartUpload, canShrink } from "@/lib/smartUpload";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
-import {
-  useCreateCourse, useUpdateCourse, useGetCourse, useGetCategories, useUploadFile, useGetCertificateTemplates,
-  getGetMyCoursesQueryKey, getGetCourseQueryKey,
-} from "@workspace/api-client-react";
+import { useCreateCourse, useUpdateCourse, useGetCourse, useGetCategories, useGetCertificateTemplates, getGetMyCoursesQueryKey, getGetCourseQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n";
 import { CoachLayout } from "@/components/coach/CoachLayout";
@@ -99,7 +97,7 @@ export default function CourseFormPage() {
 
   const createMutation = useCreateCourse();
   const updateMutation = useUpdateCourse();
-  const uploadMutation = useUploadFile();
+  const uploadMutation = useSmartUpload();
   const certMutation = useUpdateCourse();
 
   const [title, setTitle] = useState("");
@@ -162,7 +160,7 @@ export default function CourseFormPage() {
   const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > MAX_IMAGE_BYTES) {
+    if (file.size > MAX_IMAGE_BYTES && !canShrink(file)) {
       toast({
         title: { ar: "الصورة كبيرة جدًا", fr: "Image trop volumineuse", en: "Image too large" }[lang],
         description: `${{ ar: "الحد الأقصى", fr: "Maximum", en: "Max" }[lang]} ${formatBytes(MAX_IMAGE_BYTES)}`,

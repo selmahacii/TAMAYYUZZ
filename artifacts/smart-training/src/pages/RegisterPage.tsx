@@ -1,9 +1,10 @@
+import { useSmartUpload } from "@/lib/smartUpload";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useRegister, useGetCategories, useUploadFile } from "@workspace/api-client-react";
+import { useRegister, useGetCategories } from "@workspace/api-client-react";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/components/ui/button";
@@ -81,8 +82,9 @@ function DiplomaListEditor({
   onChange: (items: DiplomaDraft[]) => void;
   lang: "ar" | "fr" | "en";
 }) {
-  const uploadMutation = useUploadFile();
+  const uploadMutation = useSmartUpload();
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const handleFile = (idx: number, file: File) => {
     setUploadingIdx(idx);
@@ -93,7 +95,10 @@ function DiplomaListEditor({
           onChange(items.map((it, ii) => (ii === idx ? { ...it, documentUrl: res.url } : it)));
           setUploadingIdx(null);
         },
-        onError: () => setUploadingIdx(null),
+        onError: (err: any) => {
+          setUploadingIdx(null);
+          toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], description: err?.data?.error, variant: "destructive" });
+        },
       }
     );
   };

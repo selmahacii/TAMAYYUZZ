@@ -1,9 +1,6 @@
+import { useSmartUpload } from "@/lib/smartUpload";
 import { useMemo, useRef, useState } from "react";
-import {
-  useGetCourseChapters, useCreateChapter, useUpdateChapter, useDeleteChapter,
-  useCreateLesson, useUpdateLesson, useDeleteLesson, useUploadFile,
-  getGetCourseChaptersQueryKey,
-} from "@workspace/api-client-react";
+import { useGetCourseChapters, useCreateChapter, useUpdateChapter, useDeleteChapter, useCreateLesson, useUpdateLesson, useDeleteLesson, getGetCourseChaptersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/hooks/use-toast";
@@ -70,7 +67,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const createLessonMutation = useCreateLesson();
   const updateLessonMutation = useUpdateLesson();
   const deleteLessonMutation = useDeleteLesson();
-  const uploadMutation = useUploadFile();
+  const uploadMutation = useSmartUpload();
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: getGetCourseChaptersQueryKey(courseId) });
 

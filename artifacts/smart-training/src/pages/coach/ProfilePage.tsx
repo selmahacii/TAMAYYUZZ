@@ -1,5 +1,6 @@
+import { useSmartUpload, canShrink } from "@/lib/smartUpload";
 import { useRef, useState } from "react";
-import { useGetProfile, useUpdateProfile, useGetMyCourses, useUploadFile, useGetCategories, getGetProfileQueryKey } from "@workspace/api-client-react";
+import { useGetProfile, useUpdateProfile, useGetMyCourses, useGetCategories, getGetProfileQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n";
 import { CoachLayout } from "@/components/coach/CoachLayout";
@@ -35,9 +36,10 @@ function TagListEditor({ items, onChange, placeholder }: { items: string[]; onCh
 // document per diploma; admin reviews it and marks it verified separately.
 function DiplomaListEditor({ items, onChange, lang, uploadMutation }: {
   items: DiplomaDraft[]; onChange: (items: DiplomaDraft[]) => void; lang: "ar" | "fr" | "en";
-  uploadMutation: ReturnType<typeof useUploadFile>;
+  uploadMutation: ReturnType<typeof useSmartUpload>;
 }) {
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const handleFile = (idx: number, file: File) => {
     setUploadingIdx(idx);
@@ -48,7 +50,10 @@ function DiplomaListEditor({ items, onChange, lang, uploadMutation }: {
           onChange(items.map((it, ii) => (ii === idx ? { ...it, documentUrl: res.url, verified: false } : it)));
           setUploadingIdx(null);
         },
-        onError: () => setUploadingIdx(null),
+        onError: (err: any) => {
+          setUploadingIdx(null);
+          toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], description: err?.data?.error, variant: "destructive" });
+        },
       }
     );
   };
@@ -94,7 +99,7 @@ export default function CoachProfilePage() {
     "Entrepreneuriat", "Management", "Other"
   ];
   const updateMutation = useUpdateProfile();
-  const uploadMutation = useUploadFile();
+  const uploadMutation = useSmartUpload();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -154,7 +159,7 @@ export default function CoachProfilePage() {
   const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > MAX_AVATAR_BYTES) {
+    if (file.size > MAX_AVATAR_BYTES && !canShrink(file)) {
       toast({
         title: { ar: "الصورة كبيرة جدًا", fr: "Image trop volumineuse", en: "Image too large" }[lang],
         description: `${{ ar: "الحد الأقصى", fr: "Maximum", en: "Max" }[lang]} ${formatBytes(MAX_AVATAR_BYTES)}`,
