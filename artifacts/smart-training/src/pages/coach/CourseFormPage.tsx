@@ -117,6 +117,10 @@ export default function CourseFormPage() {
   const [durationHours, setDurationHours] = useState<number | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [imageMode, setImageMode] = useState<"link" | "upload">("link");
+  const [brokenImage, setBrokenImage] = useState("");
+  // Un lien Canva ouvre une page, pas une image.
+  const isCanvaLink = /canva\.(com\/design|link)\//i.test(imageUrl);
+  const badImage = !!imageUrl && (isCanvaLink || brokenImage === imageUrl);
   const [promoVideoUrl, setPromoVideoUrl] = useState("");
   const [promoVideoMode, setPromoVideoMode] = useState<"link" | "upload">("link");
   const [heavyVideo, setHeavyVideo] = useState(0);
@@ -211,7 +215,7 @@ export default function CourseFormPage() {
     description: overview.trim(),
     category: category === "__custom__" ? customCategory.trim() : category,
     country,
-    imageUrl: imageUrl || null,
+    imageUrl: badImage ? null : imageUrl || null,
     promoVideoUrl: promoVideoUrl?.trim() || null,
     faq: faqList.filter((f) => f.question?.trim() && f.answer?.trim()),
     durationHours,
@@ -547,8 +551,21 @@ export default function CourseFormPage() {
                     </button>
                   </>
                 )}
-                {imageUrl && (
-                  <img src={imageUrl} alt="" className="mt-2 w-full h-24 object-cover rounded-lg border border-border" />
+                {imageUrl && !badImage && (
+                  <img src={imageUrl} alt="" onError={() => setBrokenImage(imageUrl)} className="mt-2 w-full h-24 object-cover rounded-lg border border-border" />
+                )}
+                {badImage && (
+                  <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
+                    <p className="font-bold">{{ ar: "هذا الرابط ليس صورة", fr: "Ce lien n'est pas une image", en: "This link is not an image" }[lang]}</p>
+                    <p>
+                      {isCanvaLink
+                        ? { ar: "في Canva: «مشاركة» ثم «تنزيل» بصيغة PNG، ثم ارفعي الملف هنا.", fr: "Dans Canva : « Partager », puis « Télécharger » en PNG, puis envoyez le fichier ici.", en: "In Canva: “Share”, then “Download” as PNG, then upload the file here." }[lang]
+                        : { ar: "احفظي الصورة على جهازك ثم ارفعيها هنا.", fr: "Enregistrez l'image sur votre appareil, puis envoyez-la ici.", en: "Save the image to your device, then upload it here." }[lang]}
+                    </p>
+                    <button type="button" onClick={() => { setImageUrl(""); setImageMode("upload"); imageInputRef.current?.click(); }} className="mt-2 font-bold underline">
+                      {{ ar: "رفع الصورة", fr: "Envoyer l'image", en: "Upload the image" }[lang]}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

@@ -880,7 +880,6 @@ export default {
         if (url.pathname === "/api/courses" && request.method === "POST") {
           const user = await requireUser(request);
           if (user.role !== "coach" && user.role !== "admin") return jsonResponse({ error: "Compte formateur requis." }, 403);
-          if (user.role === "coach" && !user.is_approved) return jsonResponse({ error: "Votre compte formateur est en attente d'approbation." }, 403);
 
           const body = await readJson(request);
           const title = text(body.title, 200);
@@ -907,7 +906,7 @@ export default {
             JSON.stringify(list(body.requirements)), JSON.stringify(list(body.targetAudience)),
             user.id, body.certificateTemplateId || null, body.finalExam ? JSON.stringify(body.finalExam) : null,
             text(body.language, 10) || "fr", JSON.stringify(list(body.faq)), safeUrl(body.promoVideoUrl), text(body.country, 10) || "dz",
-            true, // publication automatique : admins et formatrices approuvées
+            true, // publication immédiate, sans accord de l'admin
           ]);
           if (user.role === "coach") {
             await queryNeon(
@@ -926,8 +925,8 @@ export default {
           const courseId = parseInt(courseItemMatch[1]);
           const { user, course } = await requireCourseManager(request, courseId);
           const body = await readJson(request);
-          // La formatrice approuvée publie ses cours elle-même ; l'admin peut toujours les retirer.
-          const publish = typeof body.isPublished === "boolean" && (user.role === "admin" || user.is_approved || body.isPublished === false) ? body.isPublished : null;
+          // La formatrice publie ses cours elle-même ; l'admin peut toujours les retirer.
+          const publish = typeof body.isPublished === "boolean" ? body.isPublished : null;
           const [c] = await queryNeon(`
             UPDATE courses
             SET title = COALESCE($1, title),

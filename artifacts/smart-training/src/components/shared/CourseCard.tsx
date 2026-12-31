@@ -95,7 +95,7 @@ export function CourseCard({ course, href, showPurchaseState }: CourseCardProps)
     >
       <div className={`relative aspect-video bg-gradient-to-br ${getGradient(course.id)} overflow-hidden`}>
         {course.imageUrl ? (
-          <img src={course.imageUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" />
+          <img src={course.imageUrl} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
             <CatIcon className="w-12 h-12 text-white/90" />

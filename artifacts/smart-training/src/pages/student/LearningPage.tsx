@@ -488,7 +488,7 @@ export default function StudentLearningPage() {
 
                   <div className="p-6">
                     {/* Video */}
-                    {activeLesson.type === "video" && (
+                    {(activeLesson.type === "video" || !!activeLesson.videoUrl) && (
                       <div>
                         {activeLesson.videoUrl ? (
                           <div className="space-y-3">

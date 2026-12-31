@@ -201,7 +201,7 @@ export default function CoursePublicDetailPage() {
             {/* Hero */}
             <div className="bg-white border border-border shadow-sm rounded-2xl overflow-hidden">
               <div className="aspect-video sm:aspect-auto sm:h-64 bg-gradient-to-br from-[#144f3e] via-[#0c3b2e] to-[#07241c] relative">
-                {course.imageUrl && <img src={course.imageUrl} alt="" fetchPriority="high" className="w-full h-full object-cover opacity-70" />}
+                {course.imageUrl && <img src={course.imageUrl} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} fetchPriority="high" className="w-full h-full object-cover opacity-70" />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                 <div className="absolute bottom-4 start-4 end-4">
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/20 text-white backdrop-blur-sm me-2">{course.category}</span>

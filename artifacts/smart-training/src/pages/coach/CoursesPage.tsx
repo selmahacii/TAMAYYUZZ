@@ -89,7 +89,7 @@ export default function CoachCoursesPage() {
             </button>
           ))}
         </div>
-        {user?.isApproved && (
+        {user && (
           <Link href="/coach/course/new">
             <Button className="gap-2 bg-primary hover:bg-primary/90 text-white font-bold shadow-sm">
               <Plus className="w-4 h-4" />

@@ -84,7 +84,7 @@ export default function CoachDashboardPage() {
       )}
 
       {/* Quick actions */}
-      {user?.isApproved && (
+      {user && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           <Link href="/coach/course/new">
             <div className="bg-primary text-white rounded-xl p-4 flex items-center justify-between cursor-pointer hover:bg-primary/90 transition-all shadow-sm">
@@ -123,7 +123,7 @@ export default function CoachDashboardPage() {
         <div className="text-center py-16 bg-white border border-border rounded-xl">
           <BookOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
           <h3 className="font-bold text-foreground mb-1 text-sm">{{ ar: "لا توجد دورات بعد", fr: "Aucune formation pour l'instant", en: "No courses yet" }[lang]}</h3>
-          {user?.isApproved ? (
+          {user ? (
             <>
               <p className="text-muted-foreground text-xs mb-4">{{ ar: "أنشئي دورتك الأولى وابدئي التدريس", fr: "Créez votre première formation et commencez à enseigner", en: "Create your first course and start teaching" }[lang]}</p>
               <Link href="/coach/course/new">

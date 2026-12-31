@@ -1,3 +1,6 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { VideoPlayer, ResourceLink, framable } from "@/components/shared/VideoPlayer";
+import { Eye } from "lucide-react";
 import { HeavyVideoNotice } from "@/components/coach/HeavyVideoNotice";
 import { useSmartUpload } from "@/lib/smartUpload";
 import { useMemo, useRef, useState } from "react";
@@ -144,7 +147,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState<number | null>(30);
-  const [type, setType] = useState<LessonKind>("text");
+  const [type, setType] = useState<LessonKind>("video");
   const [mediaUrl, setMediaUrl] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [heavyVideo, setHeavyVideo] = useState(0);
@@ -153,10 +156,12 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([emptyQuizQuestion()]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [previewLesson, setPreviewLesson] = useState<LessonItem | null>(null);
+
   const openCreate = (chapterId: number | 0) => {
     setEditingLesson(null);
     setFormChapterId(chapterId === 0 ? UNASSIGNED : String(chapterId));
-    setTitle(""); setDescription(""); setDurationMinutes(30); setType("text"); setAttachmentUrl(""); setHeavyVideo(0);
+    setTitle(""); setDescription(""); setDurationMinutes(30); setType("video"); setAttachmentUrl(""); setHeavyVideo(0);
     setMediaUrl(""); setUrlMode("link"); setUploadInfo(null);
     setQuizQuestions([emptyQuizQuestion()]);
     setShowForm(true);
@@ -254,6 +259,22 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (uploadMutation.isPending) return;
+
+    // Ce que la coach a ajouté ne doit jamais se perdre à cause du type choisi.
+    let kind: LessonKind = type;
+    let media = mediaUrl.trim();
+    let attachment = attachmentUrl.trim();
+    if (!media && /youtu\.?be|vimeo\.com|\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(attachment)) { media = attachment; attachment = ""; kind = "video"; }
+    if (kind === "text" && media) kind = /\.pdf(\?|#|$)/i.test(media) ? "pdf" : "video";
+    if ((kind === "video" || kind === "pdf") && !media) {
+      toast({
+        title: { ar: "لم تضيفي أي ملف أو رابط", fr: "Vous n'avez ajouté ni fichier ni lien", en: "You added no file or link" }[lang],
+        description: { ar: "الصقي الرابط أو ارفعي الملف، أو اختاري نوع «نص».", fr: "Collez un lien ou envoyez un fichier, ou choisissez le type « Texte ».", en: "Paste a link or upload a file, or choose the “Text” type." }[lang],
+        variant: "destructive",
+      });
+      return;
+    }
 
     if (type === "quiz") {
       const invalid = quizQuestions.some((q) => !q.question.trim() || q.options.filter((o) => o.trim()).length < 2);
@@ -272,9 +293,9 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
       description: description || null,
       chapterId: formChapterId === UNASSIGNED ? null : parseInt(formChapterId, 10),
       durationMinutes,
-      type,
-      videoUrl: type === "video" ? (mediaUrl || null) : null,
-      pdfUrl: type === "pdf" ? (mediaUrl || null) : type === "quiz" ? null : (attachmentUrl.trim() || null),
+      type: kind,
+      videoUrl: kind === "video" ? media : null,
+      pdfUrl: kind === "pdf" ? media : kind === "quiz" ? null : (attachment || null),
       // Backend validates quizData as an object, not a bare array — the actual
       // questions live under the `questions` key (see LearningPage.tsx QuizPlayer).
       // The correct-answer index is reclamped against the filtered options list —
@@ -423,6 +444,9 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                             </button>
                             <button type="button" onClick={() => moveLessonWithinChapter(group.lessons, lesson.id, 1)} disabled={li === group.lessons.length - 1} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30">
                               <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" onClick={() => setPreviewLesson(lesson)} data-testid={`button-view-${lesson.id}`} aria-label={{ ar: "عرض الدرس", fr: "Voir la leçon", en: "View lesson" }[lang]} title={{ ar: "عرض الدرس", fr: "Voir la leçon", en: "View lesson" }[lang]} className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted">
+                              <Eye className="w-3.5 h-3.5" />
                             </button>
                             <button type="button" onClick={() => openEdit(lesson, group.key)} className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted">
                               <Pencil className="w-3.5 h-3.5" />
@@ -685,6 +709,20 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!previewLesson} onOpenChange={(o) => !o && setPreviewLesson(null)}>
+        <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto bg-white">
+          <DialogHeader><DialogTitle className="pe-6 text-start leading-snug">{previewLesson?.title}</DialogTitle></DialogHeader>
+          {previewLesson?.videoUrl && <VideoPlayer url={previewLesson.videoUrl} lessonId={previewLesson.id} lang={lang} />}
+          {previewLesson?.videoUrl && <ResourceLink url={previewLesson.videoUrl} label={{ ar: "فتح الفيديو", fr: "Ouvrir la vidéo", en: "Open the video" }[lang]} />}
+          {previewLesson?.type === "pdf" && previewLesson.pdfUrl && <iframe src={framable(previewLesson.pdfUrl)} title={previewLesson.title} className="w-full h-[50vh] rounded-xl border border-border" />}
+          {previewLesson?.pdfUrl && <ResourceLink url={previewLesson.pdfUrl} label={{ ar: "فتح ملف PDF", fr: "Ouvrir le PDF", en: "Open the PDF" }[lang]} />}
+          {previewLesson?.description && <p className="text-sm text-foreground/70 whitespace-pre-line">{previewLesson.description}</p>}
+          {previewLesson && !previewLesson.videoUrl && !previewLesson.pdfUrl && previewLesson.type !== "quiz" && (
+            <p className="text-sm text-amber-700">{{ ar: "لا يوجد فيديو ولا ملف في هذا الدرس.", fr: "Aucune vidéo ni fichier dans cette leçon.", en: "No video or file in this lesson." }[lang]}</p>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
