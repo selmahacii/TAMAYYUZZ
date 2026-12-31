@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useGetMyCourses, useDeleteCourse, getGetMyCoursesQueryKey } from "@workspace/api-client-react";
+import { useGetMyCourses, useDeleteCourse, useUpdateCourse, getGetMyCoursesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/i18n";
@@ -33,6 +33,7 @@ export default function CoachCoursesPage() {
   const [, setLocation] = useLocation();
   const { data: courses, isLoading } = useGetMyCourses();
   const deleteMutation = useDeleteCourse();
+  const publishMutation = useUpdateCourse();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -143,7 +144,7 @@ export default function CoachCoursesPage() {
                   <span className="flex items-center gap-1"><Users className="w-3 h-3" />{course.enrollmentCount} {{ ar: "طالبة", fr: "étudiantes", en: "students" }[lang]}</span>
                   <span className="flex items-center gap-1">
                     <span className={`w-1.5 h-1.5 rounded-full ${course.isPublished ? "bg-emerald-500" : "bg-amber-500"}`} />
-                    {course.isPublished ? { ar: "منشور", fr: "Publié", en: "Published" }[lang] : { ar: "في انتظار الموافقة", fr: "En attente de validation", en: "Awaiting approval" }[lang]}
+                    {course.isPublished ? { ar: "منشور", fr: "Publié", en: "Published" }[lang] : { ar: "غير منشور", fr: "Non publiée", en: "Not published" }[lang]}
                   </span>
                   <span className="capitalize">{course.level}</span>
                   <span className="font-bold text-foreground">{{ ar: "مجاني", fr: "Gratuit", en: "Free" }[lang]}</span>
@@ -151,6 +152,11 @@ export default function CoachCoursesPage() {
                 </div>
               </div>
               <div className="flex gap-1 shrink-0 w-full sm:w-auto justify-end">
+                {!course.isPublished && (
+                  <Button size="sm" disabled={publishMutation.isPending} onClick={() => publishMutation.mutate({ id: course.id, data: { isPublished: true } as any }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetMyCoursesQueryKey() }) })} className="h-10 text-xs font-bold">
+                    {{ ar: "نشر", fr: "Publier", en: "Publish" }[lang]}
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" title={{ ar: "المحتوى", fr: "Contenu", en: "Content" }[lang]} onClick={() => setLocation(`/coach/course/${course.id}/lessons`)} className="h-10 gap-1.5 text-xs font-bold border-border text-foreground hover:bg-muted">
                   <List className="w-3.5 h-3.5" />
                   {{ ar: "المحتوى", fr: "Contenu", en: "Content" }[lang]}

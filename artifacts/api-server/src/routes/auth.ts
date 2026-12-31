@@ -75,7 +75,12 @@ router.post("/auth/register", rateLimit(10, QUARTER_HOUR), async (req, res): Pro
       phone: phone ?? null,
       domain: domain ?? null,
       // verified is always forced false here — only an admin can flip it, via the dedicated verify endpoint
-      diplomas: role === "coach" ? (diplomas ?? []).map((d) => ({ ...d, verified: false })) : [],
+      diplomas:
+        role === "coach"
+          ? (diplomas ?? [])
+              .filter((d) => d.name.trim() || d.documentUrl)
+              .map((d) => ({ ...d, name: d.name.trim() || "شهادة مرفقة / Diplôme joint", verified: false }))
+          : [],
       priorTrainings: role === "coach" ? (priorTrainings ?? []) : [],
       teachingPlan: role === "coach" ? (teachingPlan ?? null) : null,
       interests: role === "student" ? (interests ?? []) : [],

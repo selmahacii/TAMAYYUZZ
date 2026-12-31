@@ -501,7 +501,7 @@ export default function AdminCoursesPage() {
           </div>
 
           {/* Modal Tab Selector */}
-          <div className="bg-neutral-50 border-b border-border px-6 py-2.5 flex items-center gap-2 shrink-0 overflow-x-auto">
+          <div className="bg-neutral-50 border-b border-border px-4 sm:px-6 py-2.5 flex items-center gap-2 shrink-0 overflow-x-auto [&>button]:shrink-0">
             {[
               {
                 id: "attendance",

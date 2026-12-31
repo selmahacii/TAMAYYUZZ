@@ -63,10 +63,13 @@ router.patch("/users/profile", requireAuth, async (req: AuthenticatedRequest, re
     // verified status is preserved; any new or edited diploma is forced back to unverified.
     const [current] = await db.select({ diplomas: usersTable.diplomas }).from(usersTable).where(eq(usersTable.id, req.user.id));
     const existing = current?.diplomas ?? [];
-    updates.diplomas = updates.diplomas.map((d) => {
-      const match = existing.find((e) => e.name === d.name && e.documentUrl === d.documentUrl);
-      return { ...d, verified: match?.verified ?? false };
-    });
+    updates.diplomas = updates.diplomas
+      .filter((d) => d.name.trim() || d.documentUrl)
+      .map((d) => {
+        const name = d.name.trim() || "شهادة مرفقة / Diplôme joint";
+        const match = existing.find((e) => e.name === name && e.documentUrl === d.documentUrl);
+        return { ...d, name, verified: match?.verified ?? false };
+      });
   }
 
   const [user] = await db

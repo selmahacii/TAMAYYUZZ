@@ -229,7 +229,7 @@ export default function AdminAnnouncementsPage() {
             return (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-4 p-4 bg-white border border-border rounded-xl hover:shadow-2xs transition-all text-foreground"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 bg-white border border-border rounded-xl hover:shadow-2xs transition-all text-foreground"
                 style={!item.isApproved ? { borderLeft: "4px solid #fbbf24" } : undefined}
               >
                 <div className="flex items-center gap-4 min-w-0 flex-1">
@@ -264,7 +264,7 @@ export default function AdminAnnouncementsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
                   {!item.isApproved && (
                     <Button
                       variant="outline"

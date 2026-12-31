@@ -192,9 +192,10 @@ function safeUrl(value) {
   const s = text(value, 2000);
   if (!s) return null;
   if (/^\/(?!\/)/.test(s)) return s;
+  const full = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\//i.test(s) || /^www\./i.test(s) ? `https://${s}` : s;
   try {
-    const { protocol } = new URL(s);
-    if (protocol === "https:" || protocol === "http:") return s;
+    const { protocol } = new URL(full);
+    if (protocol === "https:" || protocol === "http:") return full;
   } catch {}
   throw new HttpError(400, "Lien invalide : utilisez une adresse commençant par https://");
 }
@@ -549,8 +550,13 @@ export default {
 
           // La vérification d'un diplôme appartient à l'administration, jamais au candidat.
           const diplomas = list(body.diplomas, 20)
-            .map((d) => ({ name: text(d?.name, 200), documentUrl: safeUrl(d?.documentUrl), verified: false }))
-            .filter((d) => d.name);
+            .map((d) => {
+              const documentUrl = safeUrl(d?.documentUrl);
+              const name = text(d?.name, 200);
+              if (!name && !documentUrl) return null;
+              return { name: name || "شهادة مرفقة / Diplôme joint", documentUrl, verified: false };
+            })
+            .filter(Boolean);
 
           const [user] = await queryNeon(
             `INSERT INTO users (name, email, password_hash, role, is_approved, phone, domain, diplomas, prior_trainings, teaching_plan, interests, created_at)
@@ -660,8 +666,13 @@ export default {
           const known = new Set((user.diplomas ?? []).filter((d) => d.verified).map((d) => `${d.name}|${d.documentUrl ?? ""}`));
           const diplomas = body.diplomas === undefined ? null : JSON.stringify(
             list(body.diplomas, 20)
-              .map((d) => ({ name: text(d?.name, 200), documentUrl: safeUrl(d?.documentUrl) }))
-              .filter((d) => d.name)
+              .map((d) => {
+                const documentUrl = safeUrl(d?.documentUrl);
+                const name = text(d?.name, 200);
+                if (!name && !documentUrl) return null;
+                return { name: name || "شهادة مرفقة / Diplôme joint", documentUrl };
+              })
+              .filter(Boolean)
               .map((d) => ({ ...d, verified: known.has(`${d.name}|${d.documentUrl ?? ""}`) }))
           );
           const [updated] = await queryNeon(
@@ -896,12 +907,12 @@ export default {
             JSON.stringify(list(body.requirements)), JSON.stringify(list(body.targetAudience)),
             user.id, body.certificateTemplateId || null, body.finalExam ? JSON.stringify(body.finalExam) : null,
             text(body.language, 10) || "fr", JSON.stringify(list(body.faq)), safeUrl(body.promoVideoUrl), text(body.country, 10) || "dz",
-            user.role === "admin", // un cours de formatrice attend la validation de l'admin
+            true, // publication automatique : admins et formatrices approuvées
           ]);
           if (user.role === "coach") {
             await queryNeon(
               `INSERT INTO in_app_notifications (user_id, title, message, type, link, is_read, created_at)
-               SELECT id, 'Formation à valider · دورة للمراجعة', $1, 'warning', '/admin/courses', false, NOW() FROM users WHERE role = 'admin';`,
+               SELECT id, 'Nouvelle formation publiée · دورة جديدة', $1, 'info', '/admin/courses', false, NOW() FROM users WHERE role = 'admin';`,
               [`${user.name} : ${title}`]
             );
           }
@@ -915,8 +926,8 @@ export default {
           const courseId = parseInt(courseItemMatch[1]);
           const { user, course } = await requireCourseManager(request, courseId);
           const body = await readJson(request);
-          // Seule l'admin peut publier ; la formatrice peut seulement retirer son cours.
-          const publish = typeof body.isPublished === "boolean" && (user.role === "admin" || body.isPublished === false) ? body.isPublished : null;
+          // La formatrice approuvée publie ses cours elle-même ; l'admin peut toujours les retirer.
+          const publish = typeof body.isPublished === "boolean" && (user.role === "admin" || user.is_approved || body.isPublished === false) ? body.isPublished : null;
           const [c] = await queryNeon(`
             UPDATE courses
             SET title = COALESCE($1, title),
@@ -994,7 +1005,12 @@ export default {
         // GET /api/coach/announcements
         if (url.pathname === "/api/coach/announcements" && request.method === "GET") {
           const user = await requireUser(request);
-          return jsonResponse(await queryNeon("SELECT * FROM announcements WHERE author_id = $1 ORDER BY created_at DESC;", [user.id]));
+          const own = await queryNeon("SELECT * FROM announcements WHERE author_id = $1 ORDER BY created_at DESC;", [user.id]);
+          return jsonResponse(own.map((a) => ({
+            id: a.id, title: a.title, content: a.content, type: a.type, imageUrl: a.image_url ?? null,
+            isPublished: !!a.is_published, isApproved: !!a.is_approved, isPinned: !!a.is_pinned,
+            createdAt: iso(a.created_at), expiresAt: a.expires_at ? iso(a.expires_at) : null,
+          })));
         }
 
         // GET /api/courses/:id or GET /api/marketplace/:id
@@ -1121,14 +1137,15 @@ export default {
                 "order" = COALESCE($5, "order"),
                 duration_minutes = COALESCE($6, duration_minutes),
                 type = COALESCE($7, type),
-                video_url = COALESCE($8, video_url),
-                pdf_url = COALESCE($9, pdf_url),
+                video_url = CASE WHEN $14::boolean THEN $8 ELSE video_url END,
+                pdf_url = CASE WHEN $15::boolean THEN $9 ELSE pdf_url END,
                 quiz_data = CASE WHEN $10::boolean THEN $11::json ELSE quiz_data END
             WHERE id = $12 AND course_id = $13 RETURNING *;
           `, [
             text(body.title, 200), text(body.description, 50000), body.chapterId !== undefined, await chapterInCourse(body.chapterId, courseId),
             body.order || null, body.durationMinutes ?? null, body.type || null, safeUrl(body.videoUrl), safeUrl(body.pdfUrl),
             body.quizData !== undefined, body.quizData ? JSON.stringify(body.quizData) : null, parseInt(lessonItemMatch[2]), courseId,
+            body.videoUrl !== undefined, body.pdfUrl !== undefined,
           ]);
           if (!l) return jsonResponse({ error: "Leçon introuvable" }, 404);
           return jsonResponse(formatLesson(l, true));
@@ -1584,7 +1601,13 @@ export default {
           if (!rule.magic(bytes)) return jsonResponse({ error: "Le contenu du fichier ne correspond pas à son format." }, 415);
 
           const filename = `${crypto.randomUUID()}${rule.ext}`;
-          await queryNeon("INSERT INTO uploaded_files (filename, mime_type, data, created_at) VALUES ($1, $2, $3, NOW());", [filename, mimeType, toBase64(bytes)]);
+          const save = () => queryNeon("INSERT INTO uploaded_files (filename, mime_type, data, created_at) VALUES ($1, $2, $3, NOW());", [filename, mimeType, toBase64(bytes)]);
+          try {
+            await save();
+          } catch (err) {
+            await queryNeon("CREATE TABLE IF NOT EXISTS uploaded_files (id serial PRIMARY KEY, filename text UNIQUE, mime_type text, data text, created_at timestamptz DEFAULT now());");
+            await save();
+          }
           await audit(request, user?.id ?? null, user ? "UPLOAD" : "UPLOAD_GUEST", "file", null, { filename, size: bytes.length });
           return jsonResponse({ url: `/api/uploads/${filename}`, filename, size: bytes.length, mimetype: mimeType }, 201);
         }

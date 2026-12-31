@@ -148,6 +148,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const [durationMinutes, setDurationMinutes] = useState<number | null>(30);
   const [type, setType] = useState<LessonKind>("text");
   const [mediaUrl, setMediaUrl] = useState("");
+  const [attachmentUrl, setAttachmentUrl] = useState("");
   const [urlMode, setUrlMode] = useState<"upload" | "link">("link");
   const [uploadInfo, setUploadInfo] = useState<{ name: string; size: number } | null>(null);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([emptyQuizQuestion()]);
@@ -156,7 +157,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
   const openCreate = (chapterId: number | 0) => {
     setEditingLesson(null);
     setFormChapterId(chapterId === 0 ? UNASSIGNED : String(chapterId));
-    setTitle(""); setDescription(""); setDurationMinutes(30); setType("text");
+    setTitle(""); setDescription(""); setDurationMinutes(30); setType("text"); setAttachmentUrl("");
     setMediaUrl(""); setUrlMode("link"); setUploadInfo(null);
     setQuizQuestions([emptyQuizQuestion()]);
     setShowForm(true);
@@ -171,6 +172,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
     setType((lesson.type as LessonKind) ?? "text");
     const url = lesson.type === "video" ? lesson.videoUrl : lesson.type === "pdf" ? lesson.pdfUrl : "";
     setMediaUrl(url ?? "");
+    setAttachmentUrl(lesson.type !== "pdf" ? lesson.pdfUrl ?? "" : "");
     setUrlMode("link");
     setUploadInfo(null);
     const existingQuestions = (lesson.quizData as { questions?: QuizQuestion[] } | null)?.questions;
@@ -207,6 +209,23 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
           description: err?.data?.error || err?.message || "Erreur serveur lors du téléversement",
           variant: "destructive",
         }),
+      }
+    );
+  };
+
+  const handleAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES.pdf) {
+      toast({ title: { ar: "الملف كبير جدًا", fr: "Fichier trop volumineux", en: "File too large" }[lang], description: `Max ${formatBytes(MAX_UPLOAD_BYTES.pdf)}`, variant: "destructive" });
+      return;
+    }
+    uploadMutation.mutate(
+      { data: { file } },
+      {
+        onSuccess: (res) => setAttachmentUrl(res.url),
+        onError: (err: any) => toast({ title: { ar: "فشل الرفع", fr: "Échec du téléversement", en: "Upload failed" }[lang], description: err?.data?.error, variant: "destructive" }),
       }
     );
   };
@@ -248,7 +267,7 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
       durationMinutes,
       type,
       videoUrl: type === "video" ? (mediaUrl || null) : null,
-      pdfUrl: type === "pdf" ? (mediaUrl || null) : null,
+      pdfUrl: type === "pdf" ? (mediaUrl || null) : type === "quiz" ? null : (attachmentUrl.trim() || null),
       // Backend validates quizData as an object, not a bare array — the actual
       // questions live under the `questions` key (see LearningPage.tsx QuizPlayer).
       // The correct-answer index is reclamped against the filtered options list —
@@ -509,6 +528,30 @@ export function CourseContentManager({ courseId }: { courseId: number }) {
                       </p>
                     </div>
                   )}
+                </div>
+              )}
+
+              {(type === "video" || type === "text") && (
+                <div className="space-y-2">
+                  <label className="font-bold text-foreground text-xs uppercase tracking-wider block">{{ ar: "ملف PDF للدرس (اختياري)", fr: "PDF de la leçon (optionnel)", en: "Lesson PDF (optional)" }[lang]}</label>
+                  <Input
+                    value={attachmentUrl.startsWith("/api/uploads/") ? "" : attachmentUrl}
+                    onChange={(e) => setAttachmentUrl(e.target.value)}
+                    placeholder={{ ar: "رابط الملف (Google Drive…)", fr: "Lien du PDF (Google Drive…)", en: "PDF link (Google Drive…)" }[lang]}
+                    className="bg-white"
+                  />
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-border text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />{{ ar: "أو رفع ملف (15 ميغا كحد أقصى)", fr: "Ou envoyer un fichier (15 Mo max)", en: "Or upload a file (15 MB max)" }[lang]}
+                      <input type="file" accept="application/pdf" className="hidden" data-testid="lesson-attachment" onChange={handleAttachment} />
+                    </label>
+                    {attachmentUrl && (
+                      <>
+                        <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-emerald-700 underline">{{ ar: "عرض الملف", fr: "Voir le PDF", en: "View PDF" }[lang]}</a>
+                        <button type="button" onClick={() => setAttachmentUrl("")} className="text-xs font-bold text-rose-600">{{ ar: "حذف", fr: "Retirer", en: "Remove" }[lang]}</button>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
 

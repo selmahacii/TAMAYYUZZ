@@ -122,7 +122,14 @@ export default function CoachProfilePage() {
         data: {
           name: form.name, bio: form.bio, avatarUrl: form.avatarUrl || null,
           phone: phone.trim() || null, domain: domain || null,
-          diplomas: diplomas.filter((d) => d.name.trim()).map((d) => ({ ...d, name: d.name.trim() })),
+          diplomas: diplomas
+            .filter((d) => d.name.trim() || d.documentUrl)
+            .map((d) => ({
+              ...d,
+              name:
+                d.name.trim() ||
+                { ar: "شهادة مرفقة", fr: "Diplôme joint", en: "Attached diploma" }[lang],
+            })),
           priorTrainings: priorTrainings.map((t) => t.trim()).filter(Boolean),
           teachingPlan: teachingPlan.trim() || null,
         },

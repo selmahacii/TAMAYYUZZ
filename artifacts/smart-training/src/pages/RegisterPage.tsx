@@ -222,7 +222,14 @@ export default function RegisterPage() {
           domain: finalDomain || null,
           diplomas:
             values.role === "coach"
-              ? diplomas.filter((d) => d.name.trim()).map((d) => ({ ...d, name: d.name.trim() }))
+              ? diplomas
+                  .filter((d) => d.name.trim() || d.documentUrl)
+                  .map((d) => ({
+                    ...d,
+                    name:
+                      d.name.trim() ||
+                      { ar: "شهادة مرفقة", fr: "Diplôme joint", en: "Attached diploma" }[lang],
+                  }))
               : [],
           priorTrainings: values.role === "coach" ? priorTrainings.map((t) => t.trim()).filter(Boolean) : [],
           teachingPlan: values.role === "coach" ? teachingPlan.trim() || null : null,

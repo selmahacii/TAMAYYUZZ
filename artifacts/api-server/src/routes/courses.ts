@@ -103,7 +103,7 @@ router.post("/courses", requireRole("coach"), async (req: AuthenticatedRequest, 
 
   const [course] = await db
     .insert(coursesTable)
-    .values({ ...parsed.data, isFree: true, price: "0", coachId: req.user.id, isPublished: req.user.role === "admin" })
+    .values({ ...parsed.data, isFree: true, price: "0", coachId: req.user.id, isPublished: true })
     .returning();
 
   try {

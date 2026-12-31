@@ -5,7 +5,7 @@ import { StudentLayout } from "@/components/student/StudentLayout";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/i18n";
-import { CheckCircle, Circle, Play, FileText, HelpCircle, BookOpen, ChevronLeft, ChevronRight, Award, ArrowLeft, PartyPopper, Lock } from "lucide-react";
+import { CheckCircle, Circle, Play, FileText, HelpCircle, BookOpen, ChevronLeft, ChevronRight, Award, ArrowLeft, PartyPopper, Lock, ExternalLink } from "lucide-react";
 
 interface Lesson {
   id: number; courseId: number; title: string; description?: string | null;
@@ -99,13 +99,12 @@ function VideoPlayer({ url, lessonId, lang }: { url: string; lessonId: number; l
     }
   };
 
-  const isYoutube = url.includes("youtube.com") || url.includes("youtu.be");
-  if (isYoutube) {
-    const id = url.includes("youtu.be/") ? url.split("youtu.be/")[1]?.split("?")[0] : new URL(url).searchParams.get("v");
+  const youtubeId = /youtu\.?be/.test(url) ? url.match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([\w-]{11})/)?.[1] : null;
+  if (youtubeId) {
     return (
       <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
         <iframe
-          src={`https://www.youtube.com/embed/${id}`}
+          src={`https://www.youtube.com/embed/${youtubeId}`}
           className="absolute inset-0 w-full h-full rounded-xl"
           allowFullScreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         />
@@ -140,6 +139,9 @@ function VideoPlayer({ url, lessonId, lang }: { url: string; lessonId: number; l
       </div>
     );
   }
+
+  // Autre lien (Zoom, Facebook, dossier Drive…) : le bouton « Ouvrir le lien » ci-dessous suffit.
+  if (!url.startsWith("/api/uploads/") && !/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url)) return null;
 
   return (
     <div className="space-y-2">
@@ -176,6 +178,17 @@ function VideoPlayer({ url, lessonId, lang }: { url: string; lessonId: number; l
     </div>
   );
 }
+
+function ResourceLink({ url, label }: { url: string; label: string }) {
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 w-full sm:w-auto sm:inline-flex px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90">
+      <ExternalLink className="w-4 h-4" /> {label}
+    </a>
+  );
+}
+
+// Un lien Drive « /view » ne s'affiche pas dans un cadre ; « /preview » oui.
+const framable = (url: string) => url.replace(/(drive\.google\.com\/file\/d\/[^/]+)\/(view|edit).*$/, "$1/preview");
 
 function QuizPlayer({ quizData, onComplete, lang }: { quizData: QuizQuestion[]; onComplete: () => void; lang: "ar" | "fr" | "en" }) {
   const [current, setCurrent] = useState(0);
@@ -638,7 +651,12 @@ export default function StudentLearningPage() {
                     {activeLesson.type === "video" && (
                       <div>
                         {activeLesson.videoUrl ? (
-                          <VideoPlayer url={activeLesson.videoUrl} lessonId={activeLesson.id} lang={lang} />
+                          <div className="space-y-3">
+                            <VideoPlayer url={activeLesson.videoUrl} lessonId={activeLesson.id} lang={lang} />
+                            {!activeLesson.videoUrl.startsWith("/api/uploads/") && (
+                              <ResourceLink url={activeLesson.videoUrl} label={{ ar: "فتح الرابط", fr: "Ouvrir le lien", en: "Open the link" }[lang]} />
+                            )}
+                          </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center h-48 rounded-xl text-white/30" style={{ background: "rgba(0,0,0,0.3)" }}>
                             <Play className="w-12 h-12 mb-2" />
@@ -653,7 +671,7 @@ export default function StudentLearningPage() {
                       <div>
                         {activeLesson.pdfUrl ? (
                           <div>
-                            <iframe src={activeLesson.pdfUrl} className="w-full rounded-xl" style={{ height: 500, border: "none" }} />
+                            <iframe src={framable(activeLesson.pdfUrl)} className="w-full rounded-xl" style={{ height: 500, border: "none" }} />
                             <a href={activeLesson.pdfUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300">
                               <FileText className="w-4 h-4" /> {{ ar: "فتح الملف بالحجم الكامل", fr: "Ouvrir le PDF en plein écran", en: "Open PDF fullscreen" }[lang]}
                             </a>
@@ -664,6 +682,12 @@ export default function StudentLearningPage() {
                             <p className="text-sm">{{ ar: "لا يوجد ملف PDF متاح", fr: "Aucun PDF disponible", en: "No PDF available" }[lang]}</p>
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {activeLesson.type !== "pdf" && activeLesson.pdfUrl && (
+                      <div className="mt-4">
+                        <ResourceLink url={activeLesson.pdfUrl} label={{ ar: "ملف PDF الخاص بالدرس", fr: "PDF de la leçon", en: "Lesson PDF" }[lang]} />
                       </div>
                     )}
 
